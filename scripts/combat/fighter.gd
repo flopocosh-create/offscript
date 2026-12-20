@@ -119,8 +119,16 @@ func setup(p_name: String, p_team: int, local_player: bool, bot: bool, host: Nod
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
-	floor_snap_length = 0.28
-	floor_max_angle = deg_to_rad(50.0)
+	floor_snap_length = 0.32
+	floor_max_angle = deg_to_rad(48.0)
+	floor_stop_on_slope = true
+	floor_block_on_wall = true
+	floor_constant_speed = true
+	safe_margin = 0.04
+	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
+	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_ADD_VELOCITY
+	# Local camera stays uninterpolated so look stays immediate.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF if is_local_player else Node.PHYSICS_INTERPOLATION_MODE_ON
 	_build_collision()
 	_build_visuals()
 	if is_bot:
@@ -216,6 +224,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		var invert := -1.0 if Settings.invert_y else 1.0
 		pitch -= event.relative.y * Settings.mouse_sensitivity * 0.01 * invert
 		pitch = clamp(pitch, deg_to_rad(-85.0), deg_to_rad(85.0))
+		_apply_look(0.0)
+
+
+func _process(delta: float) -> void:
+	if is_local_player and alive:
+		_apply_look(delta)
 
 
 func _physics_process(delta: float) -> void:
@@ -237,7 +251,8 @@ func _physics_process(delta: float) -> void:
 
 	_try_abilities()
 	_move(delta)
-	_apply_look(delta)
+	if not is_local_player:
+		_apply_look(delta)
 	_combat()
 	_footsteps(delta)
 	_animate_presentation(delta)
@@ -476,6 +491,8 @@ func _cone_damage(reach: float, amount: float) -> void:
 			continue
 		if not _clear_shot(other):
 			continue
+		if _bot_spares_walker(other):
+			continue
 		match_ref.resolve_hit(other, amount, self, false)
 
 
@@ -490,7 +507,7 @@ func _mark_nearest(amount := 12.0, slow_time := 0.0, slow_scale := 0.7) -> void:
 		if other.team == team and not match_ref.free_for_all:
 			continue
 		var d: float = global_position.distance_to(other.global_position)
-		if d < best_d and _clear_shot(other):
+		if d < best_d and _clear_shot(other) and not _bot_spares_walker(other):
 			best_d = d
 			best = other
 	if best != null:
@@ -516,6 +533,8 @@ func _slow_cone(reach: float, duration: float, scale: float) -> void:
 			continue
 		if not _clear_shot(other):
 			continue
+		if _bot_spares_walker(other):
+			continue
 		if other.has_method("apply_slow"):
 			other.apply_slow(duration, scale)
 
@@ -530,6 +549,14 @@ func _heal_allies(amount: float, reach: float) -> void:
 			continue
 		if global_position.distance_to(other.global_position) <= reach and other.has_method("heal"):
 			other.heal(amount)
+
+
+func _bot_spares_walker(other: Node) -> bool:
+	if not is_bot or other == null or not other.is_local_player:
+		return false
+	if Game.mode != Game.Mode.TEAM or int(Settings.difficulty) > 1:
+		return false
+	return not other.want_fire
 
 
 func _clear_shot(other: Node) -> bool:
@@ -568,9 +595,12 @@ func _move(delta: float) -> void:
 		velocity.z = dash_velocity.z
 	else:
 		var target := direction * speed
-		var accel := GROUND_ACCEL if grounded else AIR_ACCEL
+		var accel := _ground_accel() if grounded else _air_accel()
 		if direction.length() < 0.05 and grounded:
-			accel = GROUND_FRICTION
+			accel = _ground_friction()
+		# Strafe keeps most of the hero speed so circle-strafing stays usable.
+		if grounded and abs(wish.x) > 0.2 and abs(wish.y) < 0.2:
+			target *= 0.96
 		velocity.x = move_toward(velocity.x, target.x, accel * delta)
 		velocity.z = move_toward(velocity.z, target.z, accel * delta)
 	if not grounded:
@@ -583,34 +613,60 @@ func _move(delta: float) -> void:
 			AudioDirector.play("jump", randf_range(0.96, 1.05))
 	want_jump = false
 	var before := global_position
+	var intended := Vector3(velocity.x, 0.0, velocity.z)
 	move_and_slide()
-	_try_step(before)
-	if not was_on_floor and is_on_floor() and is_local_player:
-		AudioDirector.play("land", randf_range(0.94, 1.06))
+	_try_step(before, intended)
+	if not was_on_floor and is_on_floor():
+		if is_local_player:
+			AudioDirector.play("land", randf_range(0.94, 1.06))
+		_squash(0.86)
 	was_on_floor = is_on_floor()
+	if figure != null:
+		figure.scale = figure.scale.lerp(Vector3.ONE, clamp(delta * 10.0, 0.0, 1.0))
 
 
-func _try_step(before: Vector3) -> void:
-	if not is_on_floor() or wish.length() < 0.1:
+func _try_step(before: Vector3, intended: Vector3) -> void:
+	if wish.length() < 0.1 or not is_on_floor():
 		return
-	if global_position.distance_to(before) > 0.02:
+	# Step only when this tick stalled. Displacement, not a fixed meter threshold,
+	# so 60 Hz and 120 Hz walk the same distance on open ground.
+	var tick := 1.0 / float(maxi(Engine.physics_ticks_per_second, 1))
+	var expected := Vector2(intended.x, intended.z).length() * tick
+	var moved := Vector2(global_position.x - before.x, global_position.z - before.z).length()
+	if expected < 0.006 or moved > expected * 0.42:
 		return
-	# Climb a low stair or curb instead of sticking on the lip.
-	var step := Vector3(0, 0.38, 0)
-	if test_move(global_transform, step):
-		return
-	var forward := Vector3(velocity.x, 0, velocity.z)
+	# Capsule-on-lip contacts report a tilted wall normal, so do not require a vertical face.
+	var forward := intended
 	if forward.length() < 0.05:
 		var basis_yaw := Basis(Vector3.UP, yaw)
 		forward = basis_yaw * Vector3(wish.x, 0.0, wish.y)
-	forward = forward.normalized() * 0.28
-	global_position += step
-	if test_move(global_transform, forward):
-		global_position -= step
+	if forward.length() < 0.05:
 		return
-	global_position += forward
-	global_position.y -= 0.38
-	move_and_slide()
+	forward = forward.normalized()
+	var saved := global_transform
+	var saved_vel := velocity
+	# Probe far enough to clear the capsule radius onto the tread.
+	var reach := 0.38
+	for height in [0.22, 0.34, 0.48]:
+		global_transform = saved
+		if test_move(global_transform, Vector3(0.0, height, 0.0)):
+			continue
+		global_position.y += height
+		if test_move(global_transform, forward * reach):
+			continue
+		global_position += forward * reach
+		var drop := Vector3(0.0, -(height + 0.06), 0.0)
+		var hit := KinematicCollision3D.new()
+		if test_move(global_transform, drop, hit):
+			global_position += hit.get_travel()
+		else:
+			global_position += drop
+		velocity = saved_vel
+		apply_floor_snap()
+		if global_position.y >= saved.origin.y + 0.08:
+			return
+	global_transform = saved
+	velocity = saved_vel
 
 
 func _apply_look(delta: float) -> void:
@@ -660,6 +716,11 @@ func _fire() -> void:
 	if ult_left > 0.0 and hero_name == "Racket":
 		interval *= 0.72
 	fire_cd = interval
+	# Shot leaves along the current crosshair, then the kick moves the camera.
+	if is_local_player:
+		_apply_look(0.0)
+	var origin := muzzle_origin()
+	var base_dir := aim_direction()
 	recoil = min(1.5, recoil + 0.32)
 	var kick_i := shot_index % RECOIL_PITCH.size()
 	var kick_p := deg_to_rad(RECOIL_PITCH[kick_i])
@@ -673,9 +734,8 @@ func _fire() -> void:
 	recoil_yaw += kick_y
 	shot_index += 1
 	shot_reset = 0.28
-
-	var origin := muzzle_origin()
-	var base_dir := aim_direction()
+	if is_local_player:
+		_apply_look(0.0)
 	var spread := float(kit.spread)
 	if shot_index <= 1:
 		spread *= 0.55
@@ -786,6 +846,8 @@ func _melee() -> void:
 		if victim != null and victim != self and victim.alive:
 			if victim.team == team and not match_ref.free_for_all:
 				return
+			if _bot_spares_walker(victim):
+				return
 			match_ref.resolve_hit(victim, 42.0, self, collider.has_meta("headshot"))
 			if is_local_player:
 				match_ref.note_hit(collider.has_meta("headshot"))
@@ -874,7 +936,48 @@ func _die(killer: Node, headshot: bool) -> void:
 		killer.add_ult(16.0)
 	AudioDirector.play_at("elim", global_position)
 	_elimination_burst()
+	_spawn_ragdoll(killer)
 	match_ref.on_elimination(self, killer, headshot)
+
+
+func _spawn_ragdoll(killer: Node) -> void:
+	if match_ref == null:
+		return
+	var existing := 0
+	for child in match_ref.get_children():
+		if str(child.name).begins_with("Ragdoll"):
+			existing += 1
+	if existing >= 6:
+		return
+	var body := RigidBody3D.new()
+	body.name = "Ragdoll"
+	body.mass = 8.0
+	body.collision_layer = 0
+	body.collision_mask = 1
+	body.can_sleep = true
+	var mesh := MeshInstance3D.new()
+	var capsule := CapsuleMesh.new()
+	capsule.radius = 0.28
+	capsule.height = 1.4
+	mesh.mesh = capsule
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.12, 0.12, 0.12)
+	mesh.material_override = mat
+	body.add_child(mesh)
+	var shape := CollisionShape3D.new()
+	var cap_shape := CapsuleShape3D.new()
+	cap_shape.radius = 0.28
+	cap_shape.height = 1.4
+	shape.shape = cap_shape
+	body.add_child(shape)
+	match_ref.add_child(body)
+	body.global_position = global_position + Vector3(0, 0.8, 0)
+	var kick := Vector3(0, 2.4, 0)
+	if killer != null:
+		kick += (global_position - killer.global_position).normalized() * 3.2
+	body.apply_impulse(kick)
+	body.apply_torque_impulse(Vector3(randf_range(-2.0, 2.0), 1.2, randf_range(-2.0, 2.0)))
+	match_ref.get_tree().create_timer(2.2).timeout.connect(body.queue_free)
 
 
 func _elimination_burst() -> void:
@@ -937,11 +1040,47 @@ func respawn_at(at: Vector3, face_yaw: float) -> void:
 	_apply_look(0.016)
 
 
+func _ground_accel() -> float:
+	match hero_name:
+		"Brute", "Boiler":
+			return GROUND_ACCEL * 0.82
+		"Hush", "Smudge":
+			return GROUND_ACCEL * 1.12
+		_:
+			return GROUND_ACCEL
+
+
+func _air_accel() -> float:
+	match hero_name:
+		"Hush", "Jinx":
+			return AIR_ACCEL * 1.2
+		"Brute":
+			return AIR_ACCEL * 0.75
+		_:
+			return AIR_ACCEL
+
+
+func _ground_friction() -> float:
+	return GROUND_FRICTION * (1.15 if hero_name == "Brute" else 1.0)
+
+
+func _squash(amount: float) -> void:
+	if figure == null:
+		return
+	figure.scale = Vector3(1.08, amount, 1.08)
+
+
 func _animate_presentation(delta: float) -> void:
 	anim_time += delta
 	muzzle_left = max(0.0, muzzle_left - delta)
 	var planar := Vector2(velocity.x, velocity.z).length()
 	FigureBuilder.animate_figure(figure, planar, anim_time, muzzle_left > 0.0, getaway_left > 0.0)
+	if figure != null:
+		var bob := sin(anim_time * 9.0) * clampf(planar / 8.0, 0.0, 1.0) * 0.04
+		figure.position.y = bob
+		var hair := figure.find_child("Head", true, false)
+		if hair:
+			hair.rotation.z = sin(anim_time * 7.5) * 0.05 * clampf(planar / 6.0, 0.0, 1.0)
 	if figure != null and flinch > 0.0:
 		figure.rotation.z = sin(flinch * 40.0) * 0.08
 	elif figure != null:

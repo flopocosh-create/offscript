@@ -67,10 +67,13 @@ func _ready() -> void:
 	add_child(label)
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if moving and alive:
 		move_time += delta
 		global_position.x = move_origin.x + sin(move_time * 1.3) * 3.2
+
+
+func _process(_delta: float) -> void:
 	var tag := get_node_or_null("Tag")
 	if tag:
 		tag.text = "%s\n%d" % [display_name, int(health)]

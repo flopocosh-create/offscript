@@ -191,6 +191,9 @@ func _try_shoot(_delta: float, difficulty: int, fighting: bool) -> void:
 
 
 func _try_abilities(difficulty: int, on_square: bool) -> void:
+	# Ability cones were still tagging a walking player after gunfire was held.
+	if target != null and _passive_walker(target) and difficulty <= 1:
+		return
 	if fighter.health < 90.0 and fighter.cd_shift <= 0.0 and difficulty > 0:
 		fighter.want_ability_shift = true
 	elif target != null and _has_los(target) and fighter.global_position.distance_to(target.global_position) < 8.5 and fighter.cd_q <= 0.0 and randf() < 0.012 + 0.01 * difficulty:

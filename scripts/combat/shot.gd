@@ -67,6 +67,8 @@ static func trace(space: PhysicsDirectSpaceState3D, origin: Vector3, direction: 
 			dir = dir.bounce(normal.normalized()).normalized()
 			from = point + normal.normalized() * 0.04
 			continue
+		if collider != null and collider.has_method("on_shot"):
+			collider.on_shot(point, dir, damage)
 		result.blocked = true
 		return result
 	return result

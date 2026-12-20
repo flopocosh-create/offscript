@@ -1,16 +1,22 @@
 extends Node3D
 
 const FigureBuilder := preload("res://scripts/art/figure_builder.gd")
+const DebrisPoolScript := preload("res://scripts/combat/debris_pool.gd")
+const DestructibleScript := preload("res://scripts/combat/destructible.gd")
+const PlatformScript := preload("res://scripts/combat/moving_platform.gd")
 
 var spawn_points: Array[Vector3] = []
 var team_spawns: Array = [[], []]
 var pickup_points: Array[Vector3] = []
 var target_spots: Array = []
+var debris_pool: Node3D
+var moving_platform: AnimatableBody3D
 
 func build() -> void:
 	_environment()
 	_ground()
 	_lane()
+	_course()
 	_spawns()
 
 
@@ -112,6 +118,89 @@ func _stripe(at: Vector3, size: Vector3) -> void:
 	mesh.material_override = mat
 	mesh.position = at
 	add_child(mesh)
+
+
+func _course() -> void:
+	debris_pool = DebrisPoolScript.new()
+	debris_pool.name = "DebrisPool"
+	add_child(debris_pool)
+	_stairs(Vector3(12.5, 0, 4.5))
+	_slope(Vector3(-13.0, 0, 3.5), 22.0)
+	_platform(Vector3(16.5, 1.15, -6.0))
+	_destructible(Vector3(-16.5, 0.55, 1.2), Vector3(0.28, 0.7, 0.28), 16.0, Color(0.2, 0.22, 0.18), "BOTTLE")
+	_destructible(Vector3(-16.5, 0.45, 2.1), Vector3(0.7, 0.55, 0.55), 28.0, Color(0.55, 0.4, 0.26), "CRATE")
+	_destructible(Vector3(-15.4, 1.35, -1.4), Vector3(1.6, 1.5, 0.08), 18.0, Color(0.42, 0.5, 0.52), "WINDOW")
+	_label(Vector3(12.5, 2.6, 4.5), "STAIRS", 18)
+	_label(Vector3(-13.0, 2.4, 3.5), "SLOPE", 18)
+	_label(Vector3(16.5, 2.8, -6.0), "LIFT", 18)
+	_label(Vector3(-16.2, 2.3, 1.4), "PROPS", 18)
+
+
+func _stairs(at: Vector3) -> void:
+	for i in 6:
+		var height := 0.18 * float(i + 1)
+		var step_at := at + Vector3(0, height * 0.5, -0.38 * float(i))
+		_wall(step_at, Vector3(2.2, height, 0.4), "Wood")
+
+
+func _slope(at: Vector3, degrees: float) -> void:
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(2.6, 0.22, 5.4)
+	mesh.mesh = box
+	mesh.material_override = FigureBuilder.material_for("Wood")
+	mesh.position = at + Vector3(0, 0.7, 0)
+	mesh.rotation_degrees.x = degrees
+	add_child(mesh)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.position = mesh.position
+	body.rotation_degrees.x = degrees
+	var shape := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size = box.size
+	shape.shape = box_shape
+	body.add_child(shape)
+	add_child(body)
+
+
+func _platform(at: Vector3) -> void:
+	moving_platform = PlatformScript.new()
+	moving_platform.name = "Lift"
+	add_child(moving_platform)
+	moving_platform.setup(at)
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(2.8, 0.22, 2.8)
+	mesh.mesh = box
+	mesh.material_override = FigureBuilder.material_for("Metal")
+	moving_platform.add_child(mesh)
+	var shape := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size = box.size
+	shape.shape = box_shape
+	moving_platform.add_child(shape)
+
+
+func _destructible(at: Vector3, size: Vector3, p_health: float, tint: Color, label: String) -> void:
+	var prop: StaticBody3D = DestructibleScript.new()
+	prop.name = label
+	prop.position = at
+	add_child(prop)
+	prop.setup(p_health, tint, debris_pool)
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mesh.material_override = mat
+	prop.add_child(mesh)
+	var shape := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size = size
+	shape.shape = box_shape
+	prop.add_child(shape)
 
 
 func _spawns() -> void:

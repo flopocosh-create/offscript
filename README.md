@@ -9,7 +9,7 @@ Nothing here has been published to Steam.
 ## What you can play
 
 - Main menu, hero select, settings, pause, scoreboard, and a result screen
-- Practice range with stationary targets, a moving target, and a wall that blocks shots
+- Practice range with stationary targets, a moving target, a wall that blocks shots, stairs, a slope, a moving lift, and breakable props
 - Duel, neighborhood brawl, and offline 6v6 Final Cut, where a team scores by holding the town square
 - Hitscan weapons, headshots, reload, abilities, health pickups, eliminations, and respawns
 - Host or join a LAN 1v1 on port 7777
@@ -39,6 +39,8 @@ Windows players can run `OFFSCRIPT.exe` from the Windows package. That executabl
 
 ```bash
 godot --headless --path . --script res://tools/gunplay_test.gd
+godot --headless --path . --script res://tools/gameplay_test.gd
+godot --headless --path . --script res://tools/physics_test.gd
 godot --headless --path . --script res://tools/team_test.gd
 godot --headless --path . --script res://tools/settings_test.gd
 ```
