@@ -1,0 +1,15 @@
+# OFFSCRIPT changelog
+
+## Current slice
+
+- Hitscan weapons, headshots, wall blocking, recoil, reload, and reload interruption.
+- Offline 6v6 Final Cut is now a square-control match. A team scores while it holds the town square and the other team is not contesting it. First to 50.
+- Bots path around the fountain and push the square when they cannot see a target.
+- Pleasantville streets are readable again, with lane paint, crosswalks, a market awning, and a red control ring.
+- Practice range has a sky, boundary walls, a firing bay, fences, and distance marks.
+- First-person weapon shows a receiver, barrel, drum or fittings, gloves, and a sleeve.
+- Other fighters show hero and team nameplates.
+- Main menu title sits clear of the key-art character.
+- Ink hits no longer paste a blot onto the local camera.
+
+This is still a vertical slice. It is not a finished commercial hero shooter.

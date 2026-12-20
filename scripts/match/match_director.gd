@@ -1,10 +1,12 @@
 extends Node3D
 
 const FighterScript := preload("res://scripts/combat/fighter.gd")
+const TargetScript := preload("res://scripts/combat/target_dummy.gd")
 const PleasantvilleScript := preload("res://scripts/world/pleasantville.gd")
+const RangeScript := preload("res://scripts/world/practice_range.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
+const Heroes := preload("res://scripts/combat/heroes.gd")
 
-const SCORE_TO_WIN := 10
 const RESPAWN_TIME := 5.0
 
 var fighters: Array = []
@@ -16,6 +18,7 @@ var world: Node3D
 var hud: CanvasLayer
 var kill_feed: Array[String] = []
 var hit_marker := 0.0
+var hit_was_head := false
 var hurt_marker := 0.0
 var toast_text := ""
 var toast_left := 0.0
@@ -23,30 +26,48 @@ var status_text := ""
 var pickups: Array = []
 var respawn_queue: Array = []
 var winner_name := ""
+var score_to_win := 10
+var team_scores := [0, 0]
+var control_score := [0.0, 0.0]
+var control_owner := -1
+var control_contested := false
+var elapsed := 0.0
+var practice := false
 
 var net_peer: ENetMultiplayerPeer
 var waiting_for_peer := false
-var remote_state := {}
 var remote_peer_id := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	AudioDirector.play_music("music_match")
-	world = PleasantvilleScript.new()
-	world.name = "Pleasantville"
+	practice = Game.mode == Game.Mode.RANGE
+	world = RangeScript.new() if practice else PleasantvilleScript.new()
+	world.name = "World"
 	add_child(world)
 	world.build()
-	_spawn_pickups()
+	if not practice:
+		_spawn_pickups()
 	hud = HudScript.new()
 	hud.match_ref = self
 	add_child(hud)
 	match Game.mode:
+		Game.Mode.RANGE:
+			free_for_all = true
+			score_to_win = 999
+			_start_range()
 		Game.Mode.DUEL:
 			free_for_all = false
+			score_to_win = 10
 			_start_offline(false)
 		Game.Mode.BRAWL:
 			free_for_all = true
+			score_to_win = 10
 			_start_offline(true)
+		Game.Mode.TEAM:
+			free_for_all = false
+			score_to_win = 50
+			_start_team()
 		Game.Mode.HOST:
 			_start_host()
 		Game.Mode.CLIENT:
@@ -54,28 +75,54 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+func _start_range() -> void:
+	local_player = _spawn_fighter(Game.hero.to_upper(), Game.hero, 0, true, false, world.spawn_points[0], 0.0)
+	status_text = "PRACTICE RANGE  ·  %s" % Game.hero.to_upper()
+	for spot in world.target_spots:
+		_spawn_target(spot.name, spot.at, spot.move)
+
+
 func _start_offline(brawl: bool) -> void:
-	local_player = _spawn_fighter("RACKET", 0, true, false, world.spawn_points[0], 0.0)
+	local_player = _spawn_fighter(Game.hero.to_upper(), Game.hero, 0, true, false, world.spawn_points[0], 0.0)
 	if brawl:
 		var names := ["UNDERSTUDY", "STAND-IN", "WALK-ON"]
 		for i in names.size():
-			_spawn_fighter(names[i], i + 1, false, true, world.spawn_points[i + 1], PI)
+			var hero: String = Heroes.ORDER[(i + 1) % Heroes.ORDER.size()]
+			_spawn_fighter(names[i], hero, i + 1, false, true, world.spawn_points[i + 1], PI)
 		status_text = "NEIGHBORHOOD BRAWL  ·  FIRST TO 10"
 	else:
-		_spawn_fighter("THE UNDERSTUDY", 1, false, true, world.spawn_points[1], PI)
+		_spawn_fighter("THE UNDERSTUDY", "Brute", 1, false, true, world.spawn_points[1], PI)
 		status_text = "PLEASANTVILLE DUEL  ·  FIRST TO 10"
 
 
-func _spawn_fighter(p_name: String, team: int, local: bool, bot: bool, at: Vector3, face: float) -> CharacterBody3D:
+func _start_team() -> void:
+	var roster: Array = Heroes.ORDER.duplicate()
+	roster.erase(Game.hero)
+	local_player = _spawn_fighter(Game.hero.to_upper(), Game.hero, 0, true, false, world.team_spawns[0][0], 0.0)
+	for i in 5:
+		var hero: String = roster[i % roster.size()]
+		_spawn_fighter("INK %d" % (i + 1), hero, 0, false, true, world.team_spawns[0][i + 1], 0.0)
+	for i in 6:
+		var hero: String = Heroes.ORDER[i]
+		_spawn_fighter("REEL %d" % (i + 1), hero, 1, false, true, world.team_spawns[1][i], PI)
+	status_text = "FINAL CUT  ·  HOLD THE SQUARE  ·  FIRST TO 50"
+
+
+func _spawn_fighter(p_name: String, hero: String, team: int, local: bool, bot: bool, at: Vector3, face: float) -> CharacterBody3D:
 	var fighter: CharacterBody3D = FighterScript.new()
-	fighter.setup(p_name, team, local, bot, self)
-	if bot:
-		fighter.suit_color = Color(0.22, 0.21, 0.2)
-		fighter.accent_color = Color(0.45, 0.2, 0.18)
+	fighter.setup(p_name, team, local, bot, self, hero)
 	add_child(fighter)
 	fighter.respawn_at(at, face)
 	fighters.append(fighter)
 	return fighter
+
+
+func _spawn_target(p_name: String, at: Vector3, moving: bool) -> void:
+	var target = TargetScript.new()
+	target.setup(p_name, self, moving)
+	target.position = at
+	add_child(target)
+	fighters.append(target)
 
 
 func _spawn_pickups() -> void:
@@ -92,12 +139,12 @@ func _spawn_pickups() -> void:
 		area.add_child(shape)
 		var mesh := MeshInstance3D.new()
 		var bottle := CylinderMesh.new()
-		bottle.top_radius = 0.18
-		bottle.bottom_radius = 0.22
-		bottle.height = 0.55
+		bottle.top_radius = 0.16
+		bottle.bottom_radius = 0.2
+		bottle.height = 0.5
 		mesh.mesh = bottle
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.75, 0.2, 0.18)
+		mat.albedo_color = Color(0.55, 0.12, 0.1)
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mesh.material_override = mat
 		area.add_child(mesh)
@@ -118,7 +165,7 @@ func _on_pickup(body: Node, area: Area3D) -> void:
 			item.ready = false
 			item.timer = 10.0
 			area.visible = false
-			area.monitoring = false
+			area.set_deferred("monitoring", false)
 			AudioDirector.play_at("pickup", area.global_position)
 			if fighter.is_local_player:
 				toast("INK REFILL")
@@ -126,6 +173,10 @@ func _on_pickup(body: Node, area: Area3D) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not match_over:
+		elapsed += delta
+		if Game.mode == Game.Mode.TEAM:
+			_tick_control(delta)
 	hit_marker = max(0.0, hit_marker - delta)
 	hurt_marker = max(0.0, hurt_marker - delta)
 	toast_left = max(0.0, toast_left - delta)
@@ -135,7 +186,7 @@ func _physics_process(delta: float) -> void:
 			if item.timer <= 0.0:
 				item.ready = true
 				item.node.visible = true
-				item.node.monitoring = true
+				item.node.set_deferred("monitoring", true)
 	var still: Array = []
 	for entry in respawn_queue:
 		entry.time -= delta
@@ -165,7 +216,6 @@ func _toggle_pause() -> void:
 
 
 func resolve_hit(victim: Node, amount: float, attacker: Node, headshot: bool) -> void:
-	# Offline fights resolve immediately. LAN damage is applied by the host only.
 	if Game.mode == Game.Mode.CLIENT:
 		return
 	if victim == null or not victim.alive:
@@ -213,7 +263,7 @@ func client_vitals(packet: Array) -> void:
 						fighter.view_gun.visible = false
 				elif not fighter.alive and row.alive:
 					if fighter.is_local_player:
-						fighter.respawn_at(world.spawn_points[1], PI)
+						fighter.respawn_at(world.spawn_points[1], 0.0)
 					else:
 						fighter.alive = true
 						fighter.health = row.hp
@@ -227,14 +277,35 @@ func client_vitals(packet: Array) -> void:
 					fighter.health = row.hp
 
 
+func _tick_control(delta: float) -> void:
+	var counts := [0, 0]
+	for fighter in fighters:
+		if not fighter.alive:
+			continue
+		var flat := Vector2(fighter.global_position.x, fighter.global_position.z)
+		if flat.length() <= 7.6:
+			counts[fighter.team] += 1
+	control_contested = counts[0] > 0 and counts[1] > 0
+	if control_contested or counts[0] == counts[1]:
+		control_owner = -1
+		status_text = "FINAL CUT  ·  SQUARE CONTESTED" if control_contested else "FINAL CUT  ·  HOLD THE SQUARE  ·  FIRST TO 50"
+		return
+	control_owner = 0 if counts[0] > counts[1] else 1
+	control_score[control_owner] += delta * 2.4
+	team_scores[control_owner] = int(control_score[control_owner])
+	status_text = "FINAL CUT  ·  %s HOLDS THE SQUARE" % ("INK" if control_owner == 0 else "REEL")
+	if team_scores[control_owner] >= score_to_win:
+		_end_match("INK" if control_owner == 0 else "REEL")
+
+
 func note_hit(headshot: bool) -> void:
-	hit_marker = 0.12
-	if headshot:
-		AudioDirector.play("headshot", 1.05)
+	hit_marker = 0.14
+	hit_was_head = headshot
+	AudioDirector.play("headshot" if headshot else "hitmark", 1.0 if headshot else 1.08)
 
 
 func note_hurt() -> void:
-	hurt_marker = 0.18
+	hurt_marker = 0.2
 
 
 func toast(text: String) -> void:
@@ -250,10 +321,13 @@ func on_elimination(victim: Node, killer: Node, headshot: bool) -> void:
 	kill_feed.push_front(line)
 	if kill_feed.size() > 5:
 		kill_feed.resize(5)
-	if killer != null and killer.kills >= SCORE_TO_WIN:
+	if practice:
+		return
+	if Game.mode != Game.Mode.TEAM and killer != null and killer.kills >= score_to_win:
 		_end_match(killer.display_name)
 		return
-	respawn_queue.append({"fighter": victim, "time": RESPAWN_TIME})
+	if victim.has_method("respawn_at"):
+		respawn_queue.append({"fighter": victim, "time": RESPAWN_TIME})
 
 
 func respawn_left(fighter: Node) -> float:
@@ -264,11 +338,14 @@ func respawn_left(fighter: Node) -> float:
 
 
 func _respawn(fighter: Node) -> void:
-	if match_over or fighter == null:
+	if match_over or fighter == null or not fighter.has_method("respawn_at"):
 		return
-	var best: Vector3 = world.spawn_points[0]
+	var points: Array = world.spawn_points
+	if Game.mode == Game.Mode.TEAM and world.team_spawns.size() > fighter.team:
+		points = world.team_spawns[fighter.team]
+	var best: Vector3 = points[0]
 	var best_score := -1.0
-	for point in world.spawn_points:
+	for point in points:
 		var nearest := 999.0
 		for other in fighters:
 			if other == fighter or not other.alive:
@@ -277,9 +354,7 @@ func _respawn(fighter: Node) -> void:
 		if nearest > best_score:
 			best_score = nearest
 			best = point
-	var face := PI if best.z < 0.0 else 0.0
-	if abs(best.x) > abs(best.z):
-		face = PI * 0.5 if best.x > 0.0 else -PI * 0.5
+	var face := PI if best.z > 0.0 else 0.0
 	fighter.respawn_at(best, face)
 
 
@@ -305,12 +380,9 @@ func leave_to_menu() -> void:
 	Game.return_to_menu()
 
 
-# --- LAN 1v1 -----------------------------------------------------------------
-# Host is authoritative for damage. Each peer drives its own Racket and
-# replicates pose, shots, health and score.
-
 func _start_host() -> void:
 	free_for_all = false
+	score_to_win = 10
 	net_peer = ENetMultiplayerPeer.new()
 	var err := net_peer.create_server(Game.join_port, 1)
 	if err != OK:
@@ -322,12 +394,13 @@ func _start_host() -> void:
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	waiting_for_peer = true
 	status_text = "HOSTING ON PORT %d  ·  WAITING FOR A RIVAL" % Game.join_port
-	local_player = _spawn_fighter("RACKET", 0, true, false, world.spawn_points[0], PI)
+	local_player = _spawn_fighter("RACKET", Game.hero, 0, true, false, world.spawn_points[0], 0.0)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _start_client() -> void:
 	free_for_all = false
+	score_to_win = 10
 	net_peer = ENetMultiplayerPeer.new()
 	var err := net_peer.create_client(Game.join_address, Game.join_port)
 	if err != OK:
@@ -345,7 +418,7 @@ func _start_client() -> void:
 func _on_peer_connected(id: int) -> void:
 	waiting_for_peer = false
 	status_text = "LAN DUEL  ·  FIRST TO 10"
-	var rival := _spawn_fighter("RIVAL", 1, false, false, world.spawn_points[1], PI)
+	var rival := _spawn_fighter("RIVAL", "Racket", 1, false, false, world.spawn_points[1], PI)
 	remote_peer_id = id
 	rival.set_meta("peer_id", id)
 	rival.set_physics_process(false)
@@ -377,11 +450,9 @@ func _on_peer_disconnected(_id: int) -> void:
 func client_begin(peer_id: int) -> void:
 	waiting_for_peer = false
 	status_text = "LAN DUEL  ·  FIRST TO 10"
-	# Host is already simulated on the server. The client owns the rival body locally
-	# and puppets the host from snapshots.
-	local_player = _spawn_fighter("RACKET", 1, true, false, world.spawn_points[1], 0.0)
+	local_player = _spawn_fighter("RACKET", Game.hero, 1, true, false, world.spawn_points[1], PI)
 	local_player.set_meta("peer_id", peer_id)
-	var host_fighter := _spawn_fighter("HOST", 0, false, false, world.spawn_points[0], PI)
+	var host_fighter := _spawn_fighter("HOST", "Racket", 0, false, false, world.spawn_points[0], 0.0)
 	host_fighter.set_meta("peer_id", 1)
 	host_fighter.set_physics_process(false)
 	host_fighter.set_process_unhandled_input(false)
@@ -405,16 +476,9 @@ func _net_tick() -> void:
 	}
 	if Game.mode == Game.Mode.HOST:
 		if remote_peer_id != 0 and multiplayer.get_peers().has(remote_peer_id):
-			rpc_id(remote_peer_id, "client_snapshot", payload, _host_score_payload())
+			rpc_id(remote_peer_id, "client_snapshot", payload)
 	elif Game.mode == Game.Mode.CLIENT:
 		rpc_id(1, "server_snapshot", payload)
-
-
-func _host_score_payload() -> Dictionary:
-	var scores := {}
-	for fighter in fighters:
-		scores[fighter.display_name] = fighter.kills
-	return scores
 
 
 @rpc("any_peer", "unreliable")
@@ -425,7 +489,7 @@ func server_snapshot(payload: Dictionary) -> void:
 
 
 @rpc("authority", "unreliable")
-func client_snapshot(payload: Dictionary, _scores: Dictionary) -> void:
+func client_snapshot(payload: Dictionary) -> void:
 	if Game.mode != Game.Mode.CLIENT:
 		return
 	_apply_remote(payload)
@@ -466,7 +530,7 @@ func server_shot(origin: Vector3, direction: Vector3, ricochets: int) -> void:
 	if Game.mode != Game.Mode.HOST:
 		return
 	var sender := multiplayer.get_remote_sender_id()
-	_spawn_remote_shot(origin, direction, ricochets, sender)
+	_resolve_remote_shot(origin, direction, ricochets, sender)
 	rpc("client_shot", origin, direction, ricochets, sender)
 
 
@@ -476,17 +540,22 @@ func client_shot(origin: Vector3, direction: Vector3, ricochets: int, shooter_pe
 		return
 	if shooter_peer == multiplayer.get_unique_id():
 		return
-	_spawn_remote_shot(origin, direction, ricochets, shooter_peer)
+	_show_remote_tracer(origin, direction)
 
 
-func _spawn_remote_shot(origin: Vector3, direction: Vector3, ricochets: int, shooter_peer: int) -> void:
+func _resolve_remote_shot(origin: Vector3, direction: Vector3, ricochets: int, shooter_peer: int) -> void:
 	var shooter: Node = null
 	for fighter in fighters:
 		if fighter.has_meta("peer_id") and int(fighter.get_meta("peer_id")) == shooter_peer:
 			shooter = fighter
 	if shooter == null:
 		return
-	var ProjectileScript := preload("res://scripts/combat/projectile.gd")
-	var pellet = ProjectileScript.new()
-	add_child(pellet)
-	pellet.setup(origin, direction, shooter, ricochets, shooter.BODY_DAMAGE, self)
+	var Shot := preload("res://scripts/combat/shot.gd")
+	Shot.trace(get_world_3d().direct_space_state, origin, direction, shooter, self, shooter.BODY_DAMAGE, shooter.HEAD_MULT, float(shooter.kit.range), ricochets, true)
+
+
+func _show_remote_tracer(origin: Vector3, direction: Vector3) -> void:
+	var TracerScript := preload("res://scripts/combat/projectile.gd")
+	var tracer = TracerScript.new()
+	add_child(tracer)
+	tracer.setup_tracer(origin, origin + direction.normalized() * 24.0)

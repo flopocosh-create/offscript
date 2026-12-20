@@ -1,0 +1,164 @@
+extends Node3D
+
+const FigureBuilder := preload("res://scripts/art/figure_builder.gd")
+
+var spawn_points: Array[Vector3] = []
+var team_spawns: Array = [[], []]
+var pickup_points: Array[Vector3] = []
+var target_spots: Array = []
+
+func build() -> void:
+	_environment()
+	_ground()
+	_lane()
+	_spawns()
+
+
+func _environment() -> void:
+	var env := WorldEnvironment.new()
+	var environment := Environment.new()
+	var sky := Sky.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.34, 0.36, 0.38)
+	sky_mat.sky_horizon_color = Color(0.78, 0.75, 0.68)
+	sky_mat.ground_bottom_color = Color(0.28, 0.26, 0.23)
+	sky_mat.ground_horizon_color = Color(0.64, 0.61, 0.54)
+	sky.sky_material = sky_mat
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.62, 0.6, 0.55)
+	environment.ambient_light_energy = 0.7
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.adjustment_enabled = true
+	environment.adjustment_saturation = 0.4
+	environment.adjustment_contrast = 1.06
+	environment.adjustment_brightness = 1.05
+	env.environment = environment
+	add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, 20, 0)
+	sun.light_energy = 1.05
+	sun.shadow_enabled = Settings.graphics_quality > 0
+	add_child(sun)
+
+
+func _ground() -> void:
+	_collider(Vector3(0, -0.5, 0), Vector3(70, 1, 70))
+	var mesh := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(70, 70)
+	mesh.mesh = plane
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/toon.gdshader")
+	mat.set_shader_parameter("albedo", Color(0.76, 0.72, 0.64))
+	mat.set_shader_parameter("albedo_tex", load("res://assets/textures/sidewalk.png"))
+	mat.set_shader_parameter("use_texture", 1.0)
+	mat.set_shader_parameter("uv_scale", 10.0)
+	mesh.material_override = mat
+	add_child(mesh)
+	_wall(Vector3(0, 2, -32), Vector3(70, 4, 1), "Wall")
+	_wall(Vector3(0, 2, 32), Vector3(70, 4, 1), "Wall")
+	_wall(Vector3(-32, 2, 0), Vector3(1, 4, 70), "Wall")
+	_wall(Vector3(32, 2, 0), Vector3(1, 4, 70), "Wall")
+
+
+func _lane() -> void:
+	# A wall between the firing line and the hidden target proves shots stop on cover.
+	_wall(Vector3(-6, 1.5, -4), Vector3(4.5, 3.0, 0.4), "Wood")
+	_label(Vector3(-6, 3.4, -4), "WALL TEST\nNO DAMAGE BEHIND", 22)
+	_label(Vector3(0, 4.2, -28), "PRACTICE RANGE", 36)
+	_label(Vector3(0, 0.2, -8), "8M", 16)
+	_label(Vector3(4.8, 0.2, -14), "14M", 16)
+	_label(Vector3(-3, 0.2, -22), "22M", 16)
+	target_spots = [
+		{"name": "NEAR", "at": Vector3(0, 0, -8), "move": false},
+		{"name": "MID", "at": Vector3(4, 0, -14), "move": false},
+		{"name": "FAR", "at": Vector3(-3, 0, -22), "move": false},
+		{"name": "MOVER", "at": Vector3(8, 0, -12), "move": true},
+		{"name": "BEHIND WALL", "at": Vector3(-6, 0, -8), "move": false},
+	]
+	pickup_points.append(Vector3(3, 0.4, 6))
+	_model("res://assets/models/lamp.glb", Vector3(-10, 0, 4), 0.0)
+	_model("res://assets/models/bench.glb", Vector3(10, 0, 6), 0.0)
+	_model("res://assets/models/fence.glb", Vector3(-14, 0, -2), 90.0)
+	_model("res://assets/models/fence.glb", Vector3(14, 0, -2), 90.0)
+	_bay(Vector3(0, 0, 11))
+	for z in [-8.0, -14.0, -22.0]:
+		_stripe(Vector3(0, 0.03, z), Vector3(18, 0.02, 0.08))
+
+
+func _bay(at: Vector3) -> void:
+	_wall(at + Vector3(0, 1.4, 1.2), Vector3(8.0, 2.8, 0.3), "Wall")
+	_wall(at + Vector3(-4.0, 1.4, -0.4), Vector3(0.3, 2.8, 3.2), "Wall")
+	_wall(at + Vector3(4.0, 1.4, -0.4), Vector3(0.3, 2.8, 3.2), "Wall")
+	var roof := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(8.4, 0.18, 3.6)
+	roof.mesh = box
+	roof.material_override = FigureBuilder.material_for("Roof")
+	roof.position = at + Vector3(0, 2.9, -0.2)
+	add_child(roof)
+
+
+func _stripe(at: Vector3, size: Vector3) -> void:
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.78, 0.72, 0.58)
+	mesh.material_override = mat
+	mesh.position = at
+	add_child(mesh)
+
+
+func _spawns() -> void:
+	spawn_points = [Vector3(0, 0.2, 10), Vector3(0, 0.2, -10)]
+	team_spawns = [[spawn_points[0]], [spawn_points[1]]]
+
+
+func _wall(at: Vector3, size: Vector3, kind: String) -> void:
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	mesh.material_override = FigureBuilder.material_for(kind)
+	mesh.position = at
+	add_child(mesh)
+	_collider(at, size)
+
+
+func _collider(at: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.position = at
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	add_child(body)
+
+
+func _model(path: String, at: Vector3, yaw: float) -> void:
+	var node := FigureBuilder.instance_model(path)
+	node.position = at
+	node.rotation_degrees.y = yaw
+	add_child(node)
+
+
+func _label(at: Vector3, text: String, size: int) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = size
+	label.modulate = Color(0.08, 0.08, 0.08)
+	label.outline_modulate = Color(0.93, 0.9, 0.82)
+	label.outline_size = 8
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = at
+	var font: Font = load("res://assets/fonts/SpecialElite-Regular.ttf")
+	if font:
+		label.font = font
+	add_child(label)

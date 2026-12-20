@@ -1,33 +1,59 @@
 extends Control
 
 const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
+const Heroes := preload("res://scripts/combat/heroes.gd")
 
 var font_body: Font
 var font_title: Font
-var address_field: LineEdit
 var settings_panel: PanelContainer
-var status: Label
+var screen := "home"
+var flicker := 0.0
+var address_field: LineEdit
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	font_body = load("res://assets/fonts/SpecialElite-Regular.ttf")
 	font_title = load("res://assets/fonts/Rye-Regular.ttf")
 	AudioDirector.play_music("music_menu")
-	_build()
+	_rebuild()
 
 
-func _build() -> void:
+func _process(delta: float) -> void:
+	flicker += delta
+	var art := get_node_or_null("KeyArt")
+	if art:
+		var pulse := 0.92 + sin(flicker * 17.0) * 0.015 + sin(flicker * 3.1) * 0.02
+		art.modulate = Color(pulse, pulse, pulse * 0.98)
+
+
+func _rebuild() -> void:
+	for child in get_children():
+		child.queue_free()
+	_backdrop()
+	match screen:
+		"play":
+			_play_screen()
+		"heroes":
+			_heroes_screen()
+		"multi":
+			_multi_screen()
+		_:
+			_home_screen()
+
+
+func _backdrop() -> void:
 	var bg := TextureRect.new()
+	bg.name = "KeyArt"
 	bg.texture = load("res://assets/art/keyart.jpg")
 	bg.set_anchors_preset(PRESET_FULL_RECT)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bg.modulate = Color(0.75, 0.75, 0.75)
 	add_child(bg)
 
 	var shade := ColorRect.new()
-	shade.color = Color(0.05, 0.05, 0.05, 0.28)
+	shade.color = Color(0.02, 0.02, 0.02, 0.28)
 	shade.set_anchors_preset(PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
 
 	var grain := ColorRect.new()
@@ -38,93 +64,125 @@ func _build() -> void:
 	grain.material = grain_mat
 	add_child(grain)
 
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(PRESET_LEFT_WIDE)
-	panel.offset_left = 36
-	panel.offset_top = 28
-	panel.offset_right = 520
-	panel.offset_bottom = -28
-	panel.anchor_right = 0
-	panel.anchor_bottom = 1
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.91, 0.89, 0.83, 0.94)
-	style.border_color = Color(0.05, 0.05, 0.05)
-	style.set_border_width_all(4)
-	style.content_margin_left = 22
-	style.content_margin_right = 22
-	style.content_margin_top = 16
-	style.content_margin_bottom = 16
-	panel.add_theme_stylebox_override("panel", style)
-	add_child(panel)
 
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 8)
-	scroll.add_child(col)
+func _home_screen() -> void:
+	var studio := _label("CHARKOAL STUDIOS", 18, false)
+	studio.position = Vector2(860, 48)
+	add_child(studio)
 
-	var studio := Label.new()
-	studio.text = "CHARKOAL STUDIOS"
-	_style(studio, 16, false)
-	col.add_child(studio)
+	var title := _label("OFFSCRIPT", 78, true)
+	title.position = Vector2(848, 78)
+	title.add_theme_color_override("font_color", Color(0.96, 0.93, 0.86))
+	title.add_theme_color_override("font_outline_color", Color(0.04, 0.04, 0.04))
+	title.add_theme_constant_override("outline_size", 14)
+	add_child(title)
 
-	var title := Label.new()
-	title.text = "OFFSCRIPT"
-	_style(title, 52, true)
-	col.add_child(title)
+	var tag := _label("You were never supposed to leave the frame.", 20, false)
+	tag.position = Vector2(860, 178)
+	tag.add_theme_color_override("font_color", Color(0.93, 0.9, 0.82))
+	add_child(tag)
 
-	var tag := Label.new()
-	tag.text = "You were never supposed to leave the frame."
-	tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_style(tag, 18, false)
-	col.add_child(tag)
+	var nav := VBoxContainer.new()
+	nav.position = Vector2(860, 250)
+	nav.add_theme_constant_override("separation", 6)
+	add_child(nav)
+	nav.add_child(_nav("PLAY", func(): _go("play")))
+	nav.add_child(_nav("HEROES", func(): _go("heroes")))
+	nav.add_child(_nav("SETTINGS", _open_settings))
+	nav.add_child(_nav("EXIT", func(): get_tree().quit()))
 
-	var blurb := Label.new()
-	blurb.text = "Racket is loose in Pleasantville. First to 10 eliminations keeps the reel."
-	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_style(blurb, 16, false)
-	col.add_child(blurb)
+	var cast := _label("NOW CASTING   %s" % Game.hero.to_upper(), 18, false)
+	cast.position = Vector2(860, 620)
+	cast.add_theme_color_override("font_color", Color(0.9, 0.86, 0.78))
+	add_child(cast)
 
-	col.add_child(_button("PLAY THE DUEL", func(): Game.start_duel()))
-	col.add_child(_button("NEIGHBORHOOD BRAWL", func(): Game.start_brawl()))
-	col.add_child(_button("HOST A 1V1", func(): Game.host_lan()))
 
+func _play_screen() -> void:
+	_heading("PLAY")
+	var nav := VBoxContainer.new()
+	nav.position = Vector2(68, 220)
+	nav.add_theme_constant_override("separation", 6)
+	add_child(nav)
+	nav.add_child(_nav("FINAL CUT  ·  6V6", func(): Game.start_team()))
+	nav.add_child(_nav("DUEL", func(): Game.start_duel()))
+	nav.add_child(_nav("NEIGHBORHOOD BRAWL", func(): Game.start_brawl()))
+	nav.add_child(_nav("PRACTICE RANGE", func(): Game.start_range()))
+	nav.add_child(_nav("MULTIPLAYER", func(): _go("multi")))
+	nav.add_child(_nav("BACK", func(): _go("home")))
+
+
+func _heroes_screen() -> void:
+	_heading("HEROES")
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.position = Vector2(68, 200)
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	add_child(grid)
+	for hero_name in Heroes.ORDER:
+		var kit: Dictionary = Heroes.kit(hero_name)
+		var button := _nav("%s\n%s" % [hero_name.to_upper(), kit.role], func():
+			Game.hero = hero_name
+			_rebuild()
+		)
+		button.custom_minimum_size = Vector2(220, 72)
+		if Game.hero == hero_name:
+			button.modulate = Color(1.0, 0.86, 0.82)
+		grid.add_child(button)
+	var kit: Dictionary = Heroes.kit(Game.hero)
+	var blurb := _label("%s\n%s\nQ %s    E %s    SHIFT %s    F %s" % [Game.hero.to_upper(), kit.blurb, kit.q, kit.e, kit.shift, kit.ult], 18, false)
+	blurb.position = Vector2(68, 560)
+	blurb.add_theme_color_override("font_color", Color(0.94, 0.91, 0.84))
+	add_child(blurb)
+	var back := _nav("BACK", func(): _go("home"))
+	back.position = Vector2(68, 680)
+	add_child(back)
+
+
+func _multi_screen() -> void:
+	_heading("LAN 1V1")
+	var note := _label("Host authoritative. Same network only. No online matchmaking.", 18, false)
+	note.position = Vector2(68, 190)
+	note.add_theme_color_override("font_color", Color(0.92, 0.88, 0.8))
+	add_child(note)
+	var host := _nav("HOST", func(): Game.host_lan())
+	host.position = Vector2(68, 250)
+	add_child(host)
 	address_field = LineEdit.new()
-	address_field.placeholder_text = "Rival address, for example 127.0.0.1"
-	address_field.text = "127.0.0.1"
-	address_field.custom_minimum_size = Vector2(0, 36)
-	col.add_child(address_field)
-	col.add_child(_button("JOIN A 1V1", func(): Game.join_lan(address_field.text)))
-	col.add_child(_button("SETTINGS", _open_settings))
-	col.add_child(_button("QUIT", func(): get_tree().quit()))
+	address_field.text = Game.join_address
+	address_field.position = Vector2(68, 320)
+	address_field.custom_minimum_size = Vector2(280, 40)
+	if font_body:
+		address_field.add_theme_font_override("font", font_body)
+	add_child(address_field)
+	var join := _nav("JOIN", func(): Game.join_lan(address_field.text))
+	join.position = Vector2(68, 376)
+	add_child(join)
+	var back := _nav("BACK", func(): _go("play"))
+	back.position = Vector2(68, 450)
+	add_child(back)
 
-	status = Label.new()
-	status.text = "WASD move   ·   mouse aim   ·   click fire   ·   R reload\nQ sidestep   ·   E cooked books   ·   Shift getaway   ·   F ultimate\nV melee   ·   Tab scoreboard   ·   Esc pause"
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_style(status, 14, false)
-	col.add_child(status)
 
-	var footer := Label.new()
-	footer.text = "Vertical slice  ·  Pleasantville  ·  Racket"
-	footer.set_anchors_preset(PRESET_BOTTOM_LEFT)
-	footer.position = Vector2(52, -48)
-	footer.anchor_top = 1.0
-	footer.anchor_bottom = 1.0
-	footer.offset_top = -46
-	footer.offset_bottom = -16
-	_style(footer, 16, false)
-	footer.add_theme_color_override("font_color", Color(0.95, 0.93, 0.88))
-	add_child(footer)
+func _heading(text: String) -> void:
+	var title := _label(text, 64, true)
+	title.position = Vector2(62, 72)
+	title.add_theme_color_override("font_color", Color(0.96, 0.93, 0.86))
+	title.add_theme_color_override("font_outline_color", Color(0.03, 0.03, 0.03))
+	title.add_theme_constant_override("outline_size", 12)
+	add_child(title)
+
+
+func _go(next: String) -> void:
+	screen = next
+	_rebuild()
 
 
 func _open_settings() -> void:
 	if settings_panel != null:
 		return
 	settings_panel = SettingsPanel.new()
-	settings_panel.set_anchors_preset(PRESET_CENTER)
 	add_child(settings_panel)
+	settings_panel.set_anchors_preset(PRESET_CENTER)
 	settings_panel.closed.connect(func():
 		settings_panel.queue_free()
 		settings_panel = null
@@ -137,27 +195,27 @@ func _open_settings() -> void:
 	settings_panel.offset_bottom = size.y * 0.5
 
 
-func _button(text: String, callback: Callable) -> Button:
+func _nav(text: String, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(0, 42)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if font_body:
-		button.add_theme_font_override("font", font_body)
-	button.add_theme_font_size_override("font_size", 18)
-	button.add_theme_color_override("font_color", Color(0.08, 0.08, 0.08))
-	button.add_theme_color_override("font_hover_color", Color(0.08, 0.08, 0.08))
+	button.custom_minimum_size = Vector2(320, 48)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if font_title:
+		button.add_theme_font_override("font", font_title)
+	button.add_theme_font_size_override("font_size", 26)
+	button.add_theme_color_override("font_color", Color(0.95, 0.92, 0.84))
+	button.add_theme_color_override("font_hover_color", Color(0.08, 0.07, 0.06))
+	button.add_theme_color_override("font_pressed_color", Color(0.08, 0.07, 0.06))
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.82, 0.8, 0.74)
-	normal.border_color = Color(0.08, 0.08, 0.08)
-	normal.set_border_width_all(2)
-	normal.content_margin_top = 8
-	normal.content_margin_bottom = 8
-	var hover := normal.duplicate()
-	hover.bg_color = Color(0.72, 0.68, 0.62)
+	normal.bg_color = Color(0.05, 0.05, 0.05, 0.0)
+	normal.content_margin_left = 8
+	var hover := StyleBoxFlat.new()
+	hover.bg_color = Color(0.93, 0.89, 0.8, 0.92)
+	hover.content_margin_left = 16
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", hover)
+	button.add_theme_stylebox_override("focus", normal)
 	button.pressed.connect(func():
 		AudioDirector.play_ui()
 		callback.call()
@@ -165,10 +223,15 @@ func _button(text: String, callback: Callable) -> Button:
 	return button
 
 
-func _style(label: Label, size: int, title: bool) -> void:
+func _label(text: String, size: int, title: bool) -> Label:
+	var label := Label.new()
+	label.text = text
 	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", Color(0.07, 0.07, 0.07))
+	label.add_theme_color_override("font_color", Color(0.95, 0.92, 0.84))
+	label.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02))
+	label.add_theme_constant_override("outline_size", 8)
 	if title and font_title:
 		label.add_theme_font_override("font", font_title)
 	elif font_body:
 		label.add_theme_font_override("font", font_body)
+	return label

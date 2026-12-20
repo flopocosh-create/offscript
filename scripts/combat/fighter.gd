@@ -1,28 +1,33 @@
 extends CharacterBody3D
 
 const FigureBuilder := preload("res://scripts/art/figure_builder.gd")
-const ProjectileScript := preload("res://scripts/combat/projectile.gd")
+const Heroes := preload("res://scripts/combat/heroes.gd")
+const Shot := preload("res://scripts/combat/shot.gd")
+const TracerScript := preload("res://scripts/combat/projectile.gd")
 
-const MAX_HEALTH := 200.0
-const MAG_SIZE := 32
-const BODY_DAMAGE := 15.5
-const HEAD_MULT := 1.9
-const FIRE_INTERVAL := 0.09
-const RELOAD_TIME := 1.45
-const WALK_SPEED := 7.15
-const GRAVITY := 26.0
-const JUMP_VELOCITY := 8.6
-const RESPAWN_PROTECT := 1.1
+const GRAVITY := 28.0
+const JUMP_VELOCITY := 8.8
+const RESPAWN_PROTECT := 1.0
+const COYOTE := 0.1
+const JUMP_BUFFER := 0.12
 
+var hero_name := "Racket"
 var display_name := "RACKET"
 var team := 0
 var is_local_player := false
 var is_bot := false
-var suit_color := Color(0.16, 0.16, 0.17)
-var accent_color := Color(0.55, 0.16, 0.14)
+var kit: Dictionary = {}
 
-var health := MAX_HEALTH
-var ammo := MAG_SIZE
+var MAX_HEALTH := 200.0
+var MAG_SIZE := 32
+var BODY_DAMAGE := 16.0
+var HEAD_MULT := 1.85
+var FIRE_INTERVAL := 0.085
+var RELOAD_TIME := 1.35
+var WALK_SPEED := 7.3
+
+var health := 200.0
+var ammo := 32
 var alive := true
 var kills := 0
 var deaths := 0
@@ -48,6 +53,7 @@ var fire_cd := 0.0
 var cooked_left := 0.0
 var getaway_left := 0.0
 var ult_left := 0.0
+var brace_left := 0.0
 var cd_q := 0.0
 var cd_e := 0.0
 var cd_shift := 0.0
@@ -57,7 +63,18 @@ var melee_cd := 0.0
 var protect_left := 0.0
 var step_timer := 0.0
 var recoil := 0.0
+var recoil_pitch := 0.0
+var recoil_yaw := 0.0
+var shot_index := 0
+var shot_reset := 0.0
+var anim_time := 0.0
+var muzzle_left := 0.0
+var coyote_left := 0.0
+var jump_buffer := 0.0
+var was_on_floor := true
+var look_delta := Vector2.ZERO
 var last_attacker: Node = null
+var flinch := 0.0
 
 var camera: Camera3D
 var head_pivot: Node3D
@@ -66,19 +83,35 @@ var figure: Node3D
 var head_body: StaticBody3D
 var body_shape: CollisionShape3D
 
-func setup(p_name: String, p_team: int, local_player: bool, bot: bool, host: Node) -> void:
+const RECOIL_PITCH := [0.22, 0.26, 0.3, 0.34, 0.32, 0.28, 0.24, 0.22, 0.26, 0.3, 0.28, 0.24]
+const RECOIL_YAW := [0.0, 0.04, -0.05, 0.06, -0.04, 0.03, -0.06, 0.05, -0.03, 0.04, -0.05, 0.02]
+
+
+func setup(p_name: String, p_team: int, local_player: bool, bot: bool, host: Node, p_hero := "Racket") -> void:
+	hero_name = p_hero
+	kit = Heroes.kit(hero_name)
 	display_name = p_name
 	team = p_team
 	is_local_player = local_player
 	is_bot = bot
 	match_ref = host
 	name = p_name.replace(" ", "_")
+	MAX_HEALTH = float(kit.health)
+	MAG_SIZE = int(kit.mag)
+	BODY_DAMAGE = float(kit.damage)
+	HEAD_MULT = float(kit.head)
+	FIRE_INTERVAL = float(kit.interval)
+	RELOAD_TIME = float(kit.reload)
+	WALK_SPEED = float(kit.speed)
+	health = MAX_HEALTH
+	ammo = MAG_SIZE
 
 
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
-	floor_snap_length = 0.2
+	floor_snap_length = 0.28
+	floor_max_angle = deg_to_rad(50.0)
 	_build_collision()
 	_build_visuals()
 	if is_bot:
@@ -91,10 +124,10 @@ func _ready() -> void:
 func _build_collision() -> void:
 	body_shape = CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.38
-	capsule.height = 1.7
+	capsule.radius = 0.36
+	capsule.height = 1.72
 	body_shape.shape = capsule
-	body_shape.position = Vector3(0, 0.85, 0)
+	body_shape.position = Vector3(0, 0.86, 0)
 	add_child(body_shape)
 	set_meta("fighter", self)
 
@@ -106,15 +139,15 @@ func _build_collision() -> void:
 	head_body.set_meta("headshot", true)
 	var head_shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
-	sphere.radius = 0.28
+	sphere.radius = 0.27
 	head_shape.shape = sphere
 	head_body.add_child(head_shape)
-	head_body.position = Vector3(0, 1.68, 0)
+	head_body.position = Vector3(0, 1.66, 0)
 	add_child(head_body)
 
 
 func _build_visuals() -> void:
-	FigureBuilder.add_racket(self, suit_color, accent_color)
+	FigureBuilder.add_hero(self, hero_name)
 	figure = get_node("Figure")
 	head_pivot = Node3D.new()
 	head_pivot.name = "HeadPivot"
@@ -125,11 +158,28 @@ func _build_visuals() -> void:
 		camera = Camera3D.new()
 		camera.current = true
 		camera.fov = Settings.fov
-		camera.near = 0.05
+		camera.near = 0.04
 		head_pivot.add_child(camera)
-		view_gun = FigureBuilder.add_viewmodel(camera)
+		view_gun = FigureBuilder.add_viewmodel(camera, str(kit.gun))
 	else:
 		camera = null
+		_add_nameplate()
+
+
+func _add_nameplate() -> void:
+	var plate := Label3D.new()
+	plate.name = "Nameplate"
+	plate.text = "%s\n%s" % [hero_name.to_upper(), "INK" if team == 0 else "REEL"]
+	plate.font_size = 42
+	plate.position = Vector3(0, 2.28, 0)
+	plate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	plate.modulate = Color(0.93, 0.9, 0.82) if team == 0 else Color(0.78, 0.28, 0.22)
+	plate.outline_modulate = Color(0.05, 0.05, 0.05)
+	plate.outline_size = 8
+	var font: Font = load("res://assets/fonts/SpecialElite-Regular.ttf")
+	if font:
+		plate.font = font
+	add_child(plate)
 
 
 func eye_position() -> Vector3:
@@ -142,10 +192,17 @@ func aim_direction() -> Vector3:
 	return (basis_yaw * pitch_basis * Vector3(0, 0, -1)).normalized()
 
 
+func muzzle_origin() -> Vector3:
+	if is_local_player and camera != null:
+		return camera.global_position
+	return eye_position()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_local_player or not alive or match_ref == null or match_ref.paused_match or match_ref.match_over:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		look_delta = event.relative
 		yaw -= event.relative.x * Settings.mouse_sensitivity * 0.01
 		var invert := -1.0 if Settings.invert_y else 1.0
 		pitch -= event.relative.y * Settings.mouse_sensitivity * 0.01 * invert
@@ -161,7 +218,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if match_ref.match_over or match_ref.paused_match:
 		if is_local_player:
-			_apply_look()
+			_apply_look(delta)
 		return
 
 	if is_local_player:
@@ -171,31 +228,46 @@ func _physics_process(delta: float) -> void:
 
 	_try_abilities()
 	_move(delta)
-	_apply_look()
-	_combat(delta)
+	_apply_look(delta)
+	_combat()
 	_footsteps(delta)
+	_animate_presentation(delta)
 	if camera != null:
 		camera.fov = Settings.fov
 
 
 func _tick_timers(delta: float) -> void:
 	fire_cd = max(0.0, fire_cd - delta)
-	reloading = max(0.0, reloading - delta)
+	if reloading > 0.0:
+		reloading = max(0.0, reloading - delta)
+		if reloading == 0.0:
+			ammo = MAG_SIZE
 	cooked_left = max(0.0, cooked_left - delta)
 	getaway_left = max(0.0, getaway_left - delta)
 	ult_left = max(0.0, ult_left - delta)
+	brace_left = max(0.0, brace_left - delta)
 	cd_q = max(0.0, cd_q - delta)
 	cd_e = max(0.0, cd_e - delta)
 	cd_shift = max(0.0, cd_shift - delta)
 	dash_left = max(0.0, dash_left - delta)
 	melee_cd = max(0.0, melee_cd - delta)
 	protect_left = max(0.0, protect_left - delta)
-	recoil = move_toward(recoil, 0.0, delta * 8.0)
-	if reloading == 0.0 and ammo <= 0 and alive and not want_reload:
-		# Auto-reload when the drum runs dry, after the empty click has had a beat.
-		pass
-	if reloading > 0.0 and reloading <= delta:
-		ammo = MAG_SIZE
+	coyote_left = max(0.0, coyote_left - delta)
+	jump_buffer = max(0.0, jump_buffer - delta)
+	shot_reset = max(0.0, shot_reset - delta)
+	flinch = max(0.0, flinch - delta)
+	recoil = move_toward(recoil, 0.0, delta * 9.0)
+	# Recover the camera kick so the pattern stays readable.
+	var recover := delta * 7.5
+	var pitch_back: float = min(abs(recoil_pitch), recover)
+	pitch -= sign(recoil_pitch) * pitch_back
+	recoil_pitch -= sign(recoil_pitch) * pitch_back
+	var yaw_back: float = min(abs(recoil_yaw), recover * 0.6)
+	yaw -= sign(recoil_yaw) * yaw_back
+	recoil_yaw -= sign(recoil_yaw) * yaw_back
+	if shot_reset <= 0.0:
+		shot_index = 0
+	pass
 
 
 func _read_player_input() -> void:
@@ -205,7 +277,9 @@ func _read_player_input() -> void:
 	)
 	if wish.length() > 1.0:
 		wish = wish.normalized()
-	want_jump = Input.is_action_just_pressed("jump")
+	if Input.is_action_just_pressed("jump"):
+		jump_buffer = JUMP_BUFFER
+	want_jump = jump_buffer > 0.0
 	want_fire = Input.is_action_pressed("fire")
 	want_reload = Input.is_action_just_pressed("reload")
 	want_melee = Input.is_action_just_pressed("melee")
@@ -217,54 +291,187 @@ func _read_player_input() -> void:
 
 func _try_abilities() -> void:
 	if want_ability_q and cd_q <= 0.0:
-		_sidestep()
+		_use_q()
 	if want_ability_e and cd_e <= 0.0:
-		cooked_left = 4.5
-		cd_e = 11.0
-		if is_local_player:
-			AudioDirector.play("dash", 0.8)
-			match_ref.toast("COOKED BOOKS")
+		_use_e()
 	if want_ability_shift and cd_shift <= 0.0:
-		getaway_left = 1.15
-		cd_shift = 7.5
-		if is_local_player:
-			AudioDirector.play("dash", 1.15)
+		_use_shift()
 	if want_ultimate and ult_charge >= 100.0 and ult_left <= 0.0:
-		ult_charge = 0.0
-		ult_left = 7.0
-		AudioDirector.play("ult")
-		if is_local_player:
-			match_ref.toast("BUSINESS EXPENSE")
+		_use_ult()
 	want_ability_q = false
 	want_ability_e = false
 	want_ability_shift = false
 	want_ultimate = false
 
 
-func _sidestep() -> void:
+func _announce(text: String) -> void:
+	AudioDirector.play_at("dash", global_position, randf_range(0.94, 1.12))
+	if is_local_player and match_ref != null:
+		match_ref.toast(text)
+
+
+func _dash(speed: float, duration: float) -> void:
 	var dir := aim_direction()
 	dir.y = 0.0
+	if dir.length() < 0.01:
+		dir = Vector3(0, 0, -1)
 	dir = dir.normalized()
 	var right := Vector3.UP.cross(dir).normalized()
 	var move := Vector3.ZERO
 	if wish.length() > 0.1:
 		move = (right * wish.x + dir * -wish.y).normalized()
 	else:
-		move = right
-	dash_velocity = move * 18.0
-	dash_left = 0.16
+		move = right if hero_name != "Brute" else dir
+	dash_velocity = move * speed
+	dash_left = duration
+
+
+func _use_q() -> void:
 	cd_q = 5.0
-	AudioDirector.play_at("dash", global_position, randf_range(0.95, 1.1))
+	match hero_name:
+		"Brute":
+			cd_q = 6.5
+			_dash(16.0, 0.2)
+			_cone_damage(3.2, 38.0)
+		"Patch":
+			cd_q = 8.0
+			heal(45.0)
+		"Hex":
+			cd_q = 9.0
+			_cone_damage(6.0, 18.0)
+		"Static":
+			cd_q = 7.0
+			if match_ref != null and is_local_player:
+				match_ref.toast("PING")
+		_:
+			_dash(18.5, 0.15)
+	_announce(str(kit.q).to_upper())
+
+
+func _use_e() -> void:
+	cd_e = 11.0
+	match hero_name:
+		"Racket":
+			cooked_left = 4.5
+		"Brute":
+			brace_left = 3.0
+			cd_e = 12.0
+		"Patch":
+			cd_e = 10.0
+			_heal_allies(40.0, 8.0)
+		"Hush":
+			cooked_left = 3.0
+		"Jinx", "Hex", "Smudge":
+			cooked_left = 3.5
+			_mark_nearest()
+		_:
+			cooked_left = 4.0
+	_announce(str(kit.e).to_upper())
+
+
+func _use_shift() -> void:
+	cd_shift = 7.5
+	getaway_left = 1.2
+	if hero_name == "Brute":
+		brace_left = 2.2
+		getaway_left = 0.4
+	elif hero_name == "Hush":
+		getaway_left = 1.6
+		protect_left = max(protect_left, 0.45)
+	_announce(str(kit.shift).to_upper())
+
+
+func _use_ult() -> void:
+	ult_charge = 0.0
+	ult_left = 7.0
+	AudioDirector.play("ult")
+	match hero_name:
+		"Patch":
+			_heal_allies(90.0, 14.0)
+			heal(90.0)
+		"Brute", "Boiler", "Hex", "Static", "Jinx", "Smudge":
+			_cone_damage(9.0, 70.0)
+		"Hush":
+			cooked_left = 7.0
+		_:
+			pass
+	if is_local_player and match_ref != null:
+		match_ref.toast(str(kit.ult).to_upper())
+
+
+func _cone_damage(reach: float, amount: float) -> void:
+	if match_ref == null:
+		return
+	var origin := eye_position()
+	var dir := aim_direction()
+	for other in match_ref.fighters:
+		if other == self or not other.alive:
+			continue
+		if other.team == team and not match_ref.free_for_all:
+			continue
+		var to: Vector3 = other.eye_position() - origin
+		if to.length() > reach:
+			continue
+		if to.normalized().dot(dir) < 0.35:
+			continue
+		if not _clear_shot(other):
+			continue
+		match_ref.resolve_hit(other, amount, self, false)
+
+
+func _mark_nearest() -> void:
+	if match_ref == null:
+		return
+	var best: Node = null
+	var best_d := 18.0
+	for other in match_ref.fighters:
+		if other == self or not other.alive:
+			continue
+		if other.team == team and not match_ref.free_for_all:
+			continue
+		var d: float = global_position.distance_to(other.global_position)
+		if d < best_d and _clear_shot(other):
+			best_d = d
+			best = other
+	if best != null:
+		match_ref.resolve_hit(best, 12.0, self, false)
+
+
+func _heal_allies(amount: float, reach: float) -> void:
+	if match_ref == null:
+		return
+	for other in match_ref.fighters:
+		if not other.alive:
+			continue
+		if other.team != team and not match_ref.free_for_all:
+			continue
+		if global_position.distance_to(other.global_position) <= reach and other.has_method("heal"):
+			other.heal(amount)
+
+
+func _clear_shot(other: Node) -> bool:
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(eye_position(), other.eye_position())
+	query.collision_mask = 1 | 2 | 4
+	query.exclude = [get_rid(), head_body.get_rid()]
+	var hit := space.intersect_ray(query)
+	if hit.is_empty():
+		return true
+	var collider = hit.collider
+	return collider != null and collider.has_meta("fighter") and collider.get_meta("fighter") == other
 
 
 func _move(delta: float) -> void:
+	var grounded := is_on_floor()
+	if grounded:
+		coyote_left = COYOTE
 	var speed := WALK_SPEED
 	if getaway_left > 0.0:
-		speed *= 1.48
-	if ult_left > 0.0:
-		speed *= 1.12
+		speed *= 1.42
+	if ult_left > 0.0 and hero_name == "Racket":
+		speed *= 1.1
 	if cooked_left > 0.0:
-		speed *= 1.06
+		speed *= 1.04
 	var basis_yaw := Basis(Vector3.UP, yaw)
 	var direction := basis_yaw * Vector3(wish.x, 0.0, wish.y)
 	if direction.length() > 1.0:
@@ -274,30 +481,75 @@ func _move(delta: float) -> void:
 		velocity.z = dash_velocity.z
 	else:
 		var target := direction * speed
-		var accel := 48.0 if is_on_floor() else 18.0
+		var accel := 62.0 if grounded else 16.0
+		if direction.length() < 0.05 and grounded:
+			accel = 74.0
 		velocity.x = move_toward(velocity.x, target.x, accel * delta)
 		velocity.z = move_toward(velocity.z, target.z, accel * delta)
-	if not is_on_floor():
+	if not grounded:
 		velocity.y -= GRAVITY * delta
-	elif want_jump:
+	elif want_jump and coyote_left > 0.0:
 		velocity.y = JUMP_VELOCITY
+		jump_buffer = 0.0
+		coyote_left = 0.0
+		if is_local_player:
+			AudioDirector.play("jump", randf_range(0.96, 1.05))
 	want_jump = false
+	var before := global_position
+	move_and_slide()
+	_try_step(before)
+	if not was_on_floor and is_on_floor() and is_local_player:
+		AudioDirector.play("land", randf_range(0.94, 1.06))
+	was_on_floor = is_on_floor()
+
+
+func _try_step(before: Vector3) -> void:
+	if not is_on_floor() or wish.length() < 0.1:
+		return
+	if global_position.distance_to(before) > 0.02:
+		return
+	# Climb a low stair or curb instead of sticking on the lip.
+	var step := Vector3(0, 0.38, 0)
+	if test_move(global_transform, step):
+		return
+	var forward := Vector3(velocity.x, 0, velocity.z)
+	if forward.length() < 0.05:
+		var basis_yaw := Basis(Vector3.UP, yaw)
+		forward = basis_yaw * Vector3(wish.x, 0.0, wish.y)
+	forward = forward.normalized() * 0.28
+	global_position += step
+	if test_move(global_transform, forward):
+		global_position -= step
+		return
+	global_position += forward
+	global_position.y -= 0.38
 	move_and_slide()
 
 
-func _apply_look() -> void:
+func _apply_look(delta: float) -> void:
 	rotation.y = yaw
 	if head_pivot != null:
 		head_pivot.rotation.x = pitch
 	if view_gun != null:
-		view_gun.position = Vector3(0.28, -0.22 - recoil * 0.02, -0.48 + recoil * 0.04)
-		view_gun.rotation_degrees.x = recoil * 4.0
+		var planar := Vector2(velocity.x, velocity.z).length()
+		var bob := sin(anim_time * (10.0 if planar > 1.2 else 2.2)) * (0.012 if planar > 1.2 else 0.004)
+		var sway_x := clampf(-look_delta.x * 0.0007, -0.03, 0.03)
+		var sway_y := clampf(look_delta.y * 0.0006, -0.025, 0.025)
+		look_delta = look_delta.lerp(Vector2.ZERO, clamp(delta * 10.0, 0.0, 1.0))
+		var reload_dip := 0.0
+		if reloading > 0.0:
+			reload_dip = sin((1.0 - reloading / max(RELOAD_TIME, 0.01)) * PI) * 0.14
+		view_gun.position = Vector3(0.22 + sway_x, -0.18 - recoil * 0.02 - reload_dip + bob + sway_y, -0.38 + recoil * 0.04)
+		view_gun.rotation_degrees = Vector3(4.0 + recoil * 6.0 + reload_dip * 28.0, 18.0 + sway_x * 30.0, -4.0 + recoil * 1.4)
 
 
-func _combat(delta: float) -> void:
+func _combat() -> void:
 	if want_reload and reloading <= 0.0 and ammo < MAG_SIZE:
 		_begin_reload()
 	want_reload = false
+	# Firing cancels a reload only when a round is still chambered.
+	if want_fire and reloading > 0.0 and ammo > 0:
+		reloading = 0.0
 	if ammo <= 0 and reloading <= 0.0:
 		_begin_reload()
 	if want_melee and melee_cd <= 0.0:
@@ -307,56 +559,125 @@ func _combat(delta: float) -> void:
 		_fire()
 	elif want_fire and ammo <= 0 and fire_cd <= 0.0 and is_local_player:
 		AudioDirector.play("empty")
-		fire_cd = 0.2
+		fire_cd = 0.22
 
 
 func _begin_reload() -> void:
-	reloading = RELOAD_TIME * (0.7 if ult_left > 0.0 else 1.0)
+	reloading = RELOAD_TIME * (0.72 if ult_left > 0.0 else 1.0)
 	AudioDirector.play_at("reload", global_position, randf_range(0.95, 1.05))
 
 
 func _fire() -> void:
 	ammo -= 1
 	var interval := FIRE_INTERVAL
-	if ult_left > 0.0:
-		interval *= 0.7
+	if ult_left > 0.0 and hero_name == "Racket":
+		interval *= 0.72
 	fire_cd = interval
-	recoil = min(1.4, recoil + 0.35)
-	var dir := aim_direction()
-	var spread := 0.016
+	recoil = min(1.5, recoil + 0.32)
+	var kick_i := shot_index % RECOIL_PITCH.size()
+	var kick_p := deg_to_rad(RECOIL_PITCH[kick_i])
+	var kick_y := deg_to_rad(RECOIL_YAW[kick_i])
 	if ult_left > 0.0:
-		spread = 0.004
+		kick_p *= 0.55
+		kick_y *= 0.55
+	pitch = clamp(pitch + kick_p, deg_to_rad(-85.0), deg_to_rad(85.0))
+	yaw += kick_y
+	recoil_pitch += kick_p
+	recoil_yaw += kick_y
+	shot_index += 1
+	shot_reset = 0.28
+
+	var origin := muzzle_origin()
+	var base_dir := aim_direction()
+	var spread := float(kit.spread)
+	if ult_left > 0.0:
+		spread *= 0.35
 	elif cooked_left > 0.0:
-		spread = 0.01
+		spread *= 0.7
 	if wish.length() > 0.2:
-		spread += 0.008
-	dir = (dir + Vector3(randf_range(-spread, spread), randf_range(-spread, spread), randf_range(-spread, spread))).normalized()
-	var ricochets := 1
-	if cooked_left > 0.0:
+		spread += 0.01
+	if not is_on_floor():
+		spread += 0.012
+	spread += min(0.02, float(shot_index) * 0.0012)
+	var ricochets := 0
+	if hero_name == "Racket" and cooked_left > 0.0:
 		ricochets = 3
-	if ult_left > 0.0:
+	if hero_name == "Racket" and ult_left > 0.0:
 		ricochets = 4
-	var pellet = ProjectileScript.new()
-	match_ref.add_child(pellet)
-	var muzzle := eye_position() + dir * 0.6
-	if is_local_player and camera != null:
-		muzzle = camera.global_position + dir * 0.55
-	pellet.setup(muzzle, dir, self, ricochets, BODY_DAMAGE, match_ref)
-	if match_ref.has_method("request_shot") and (Game.mode == Game.Mode.HOST or Game.mode == Game.Mode.CLIENT):
-		match_ref.request_shot(muzzle, dir, ricochets)
+	var pellets := int(kit.pellets)
+	var reach := float(kit.range)
+	var space := get_world_3d().direct_space_state
+	var any_head := false
+	var any_hit := false
+	for _i in pellets:
+		var dir := base_dir
+		if spread > 0.0:
+			dir = (dir + Vector3(randf_range(-spread, spread), randf_range(-spread, spread), randf_range(-spread, spread))).normalized()
+		# Clients show the tracer, but the host owns damage.
+		var apply := Game.mode != Game.Mode.CLIENT
+		var result := Shot.trace(space, origin, dir, self, match_ref, BODY_DAMAGE, HEAD_MULT, reach, ricochets, apply)
+		_spawn_tracer(origin, result.point)
+		_ink_splat(result.point, result.normal, result.hit)
+		if result.victim != null:
+			any_hit = true
+			any_head = any_head or result.headshot
+	if any_hit and is_local_player and match_ref != null:
+		match_ref.note_hit(any_head)
+	if match_ref != null and match_ref.has_method("request_shot") and (Game.mode == Game.Mode.HOST or Game.mode == Game.Mode.CLIENT):
+		match_ref.request_shot(origin, base_dir, ricochets)
+	muzzle_left = 0.045
+	if view_gun != null:
+		var flash := view_gun.get_node_or_null("Muzzle")
+		if flash:
+			flash.modulate.a = 1.0
+			flash.rotation_degrees.z = randf() * 180.0
 	if is_local_player:
 		AudioDirector.play("gunshot", randf_range(0.94, 1.06))
 	else:
 		AudioDirector.play_at("gunshot", global_position, randf_range(0.92, 1.05))
-	pitch = clamp(pitch + deg_to_rad(0.28 if ult_left <= 0.0 else 0.12), deg_to_rad(-85.0), deg_to_rad(85.0))
+
+
+func _spawn_tracer(from: Vector3, to: Vector3) -> void:
+	if match_ref == null:
+		return
+	var tracer = TracerScript.new()
+	match_ref.add_child(tracer)
+	tracer.setup_tracer(from + (to - from).normalized() * 0.4, to)
+
+
+func _ink_splat(point: Vector3, normal: Vector3, hit: bool) -> void:
+	if not hit or match_ref == null:
+		return
+	# A splat on the local body sits on the camera and covers the view.
+	if match_ref.local_player != null and point.distance_to(match_ref.local_player.eye_position()) < 1.3:
+		return
+	var splat := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.32, 0.32)
+	splat.mesh = quad
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_texture = load("res://assets/fx/ink_splash.png")
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	splat.material_override = mat
+	match_ref.add_child(splat)
+	splat.global_position = point + normal * 0.03
+	if normal.length() > 0.1 and abs(normal.normalized().dot(Vector3.UP)) < 0.98:
+		splat.look_at(point + normal, Vector3.UP)
+	elif normal.y > 0.0:
+		splat.rotation_degrees = Vector3(-90, 0, 0)
+	var tween := match_ref.create_tween()
+	tween.tween_property(splat, "scale", Vector3(1.35, 1.35, 1.35), 0.12)
+	tween.tween_interval(1.1)
+	tween.tween_callback(splat.queue_free)
 
 
 func _melee() -> void:
-	melee_cd = 0.7
-	var origin := eye_position()
+	melee_cd = 0.65
+	var origin := muzzle_origin()
 	var dir := aim_direction()
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * 2.3)
-	query.collision_mask = 2 | 4
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * 2.4)
+	query.collision_mask = 1 | 2 | 4
 	query.exclude = [get_rid(), head_body.get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	AudioDirector.play_at("hit", origin + dir, 0.7)
@@ -368,10 +689,7 @@ func _melee() -> void:
 		if victim != null and victim != self and victim.alive:
 			if victim.team == team and not match_ref.free_for_all:
 				return
-			if match_ref.has_method("resolve_hit"):
-				match_ref.resolve_hit(victim, 42.0, self, collider.has_meta("headshot"))
-			else:
-				victim.apply_damage(42.0, self, collider.has_meta("headshot"))
+			match_ref.resolve_hit(victim, 42.0, self, collider.has_meta("headshot"))
 			if is_local_player:
 				match_ref.note_hit(collider.has_meta("headshot"))
 
@@ -381,10 +699,13 @@ func apply_damage(amount: float, attacker: Node, headshot: bool) -> void:
 		return
 	if attacker != null and attacker.team == team and attacker != self and not match_ref.free_for_all:
 		return
+	if brace_left > 0.0:
+		amount *= 0.55
 	health = max(0.0, health - amount)
 	last_attacker = attacker
+	flinch = 0.12
 	if attacker != null and attacker.has_method("add_ult"):
-		attacker.add_ult(amount * 0.22)
+		attacker.add_ult(amount * 0.2)
 	if is_local_player:
 		match_ref.note_hurt()
 	if health <= 0.0:
@@ -414,13 +735,38 @@ func _die(killer: Node, headshot: bool) -> void:
 	head_body.collision_layer = 0
 	if figure != null:
 		figure.visible = false
+	var plate := get_node_or_null("Nameplate")
+	if plate:
+		plate.visible = false
 	if view_gun != null:
 		view_gun.visible = false
 	if killer != null and killer.has_method("add_ult"):
 		killer.kills += 1
-		killer.add_ult(18.0)
+		killer.add_ult(16.0)
 	AudioDirector.play_at("elim", global_position)
+	_elimination_burst()
 	match_ref.on_elimination(self, killer, headshot)
+
+
+func _elimination_burst() -> void:
+	if match_ref == null:
+		return
+	for i in 8:
+		var blot := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.65, 0.65)
+		blot.mesh = quad
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_texture = load("res://assets/fx/ink_splash.png")
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		blot.material_override = mat
+		match_ref.add_child(blot)
+		blot.global_position = global_position + Vector3(randf_range(-0.4, 0.4), randf_range(0.4, 1.6), randf_range(-0.4, 0.4))
+		var tween := match_ref.create_tween()
+		tween.tween_property(blot, "scale", Vector3(1.5, 1.5, 1.5), 0.16)
+		tween.tween_property(blot, "scale", Vector3(0.05, 0.05, 0.05), 0.4)
+		tween.tween_callback(blot.queue_free)
 
 
 func respawn_at(at: Vector3, face_yaw: float) -> void:
@@ -435,16 +781,37 @@ func respawn_at(at: Vector3, face_yaw: float) -> void:
 	cooked_left = 0.0
 	getaway_left = 0.0
 	ult_left = 0.0
+	brace_left = 0.0
+	recoil_pitch = 0.0
+	recoil_yaw = 0.0
 	protect_left = RESPAWN_PROTECT
 	collision_layer = 2
 	head_body.collision_layer = 4
 	if figure != null:
 		figure.visible = not is_local_player
+	var plate := get_node_or_null("Nameplate")
+	if plate:
+		plate.visible = true
 	if view_gun != null:
 		view_gun.visible = true
 	if camera != null:
 		camera.current = true
-	_apply_look()
+	_apply_look(0.016)
+
+
+func _animate_presentation(delta: float) -> void:
+	anim_time += delta
+	muzzle_left = max(0.0, muzzle_left - delta)
+	var planar := Vector2(velocity.x, velocity.z).length()
+	FigureBuilder.animate_figure(figure, planar, anim_time, muzzle_left > 0.0, getaway_left > 0.0)
+	if figure != null and flinch > 0.0:
+		figure.rotation.z = sin(flinch * 40.0) * 0.08
+	elif figure != null:
+		figure.rotation.z = 0.0
+	if view_gun != null:
+		var flash := view_gun.get_node_or_null("Muzzle")
+		if flash:
+			flash.modulate.a = 1.0 if muzzle_left > 0.0 else 0.0
 
 
 func _footsteps(delta: float) -> void:
@@ -455,5 +822,5 @@ func _footsteps(delta: float) -> void:
 		return
 	step_timer -= delta
 	if step_timer <= 0.0:
-		step_timer = 0.34 if getaway_left <= 0.0 else 0.24
+		step_timer = 0.32 if getaway_left <= 0.0 else 0.22
 		AudioDirector.play_at("footstep", global_position, randf_range(0.85, 1.1))

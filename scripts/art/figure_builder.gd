@@ -1,136 +1,214 @@
 extends RefCounted
 
 static var _outline: ShaderMaterial
-static var _ink_cache: Dictionary = {}
+static var _mats: Dictionary = {}
 
 
-static func toon(color: Color, shade := 0.4) -> ShaderMaterial:
-	var key := "%s_%.2f" % [color.to_html(), shade]
-	if _ink_cache.has(key):
-		return _ink_cache[key]
+static func material_for(kind: String, outlined := true) -> ShaderMaterial:
+	var key := kind + ("" if outlined else "_flat")
+	if _mats.has(key):
+		return _mats[key]
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/toon.gdshader")
-	mat.set_shader_parameter("albedo", color)
-	mat.set_shader_parameter("shade_floor", shade)
-	mat.next_pass = outline_mat()
-	_ink_cache[key] = mat
+	if outlined and Settings.graphics_quality > 0:
+		mat.next_pass = outline_mat()
+	match kind:
+		"Wall":
+			_tex(mat, Color(0.78, 0.74, 0.66), "res://assets/textures/clapboard.png", 1.35)
+		"Roof":
+			_tex(mat, Color(0.55, 0.52, 0.48), "res://assets/textures/shingles.png", 1.8)
+		"Suit":
+			_tex(mat, Color(0.55, 0.55, 0.56), "res://assets/textures/pinstripe.png", 2.6)
+		"Wood":
+			_tex(mat, Color(0.72, 0.58, 0.42), "res://assets/textures/wood.png", 1.6)
+		"Skin":
+			mat.set_shader_parameter("albedo", Color(0.84, 0.8, 0.72))
+		"Metal":
+			mat.set_shader_parameter("albedo", Color(0.42, 0.41, 0.39))
+			mat.set_shader_parameter("shade_floor", 0.28)
+		"Glass":
+			mat.set_shader_parameter("albedo", Color(0.38, 0.4, 0.42))
+			mat.set_shader_parameter("rim_strength", 0.55)
+		"Glow":
+			mat.set_shader_parameter("albedo", Color(0.95, 0.9, 0.72))
+			mat.set_shader_parameter("shade_floor", 0.85)
+		"Leaf":
+			mat.set_shader_parameter("albedo", Color(0.3, 0.3, 0.28))
+		"Accent":
+			mat.set_shader_parameter("albedo", Color(0.5, 0.14, 0.12))
+		"Trim":
+			mat.set_shader_parameter("albedo", Color(0.07, 0.07, 0.07))
+			mat.set_shader_parameter("shade_floor", 0.18)
+		_:
+			mat.set_shader_parameter("albedo", Color(0.12, 0.12, 0.12))
+	_mats[key] = mat
 	return mat
+
+
+static func _tex(mat: ShaderMaterial, color: Color, path: String, scale: float) -> void:
+	mat.set_shader_parameter("albedo", color)
+	mat.set_shader_parameter("albedo_tex", load(path))
+	mat.set_shader_parameter("use_texture", 1.0)
+	mat.set_shader_parameter("uv_scale", scale)
 
 
 static func outline_mat() -> ShaderMaterial:
 	if _outline == null:
 		_outline = ShaderMaterial.new()
 		_outline.shader = load("res://shaders/outline.gdshader")
-		_outline.set_shader_parameter("width", 0.045)
+		_outline.set_shader_parameter("width", 0.018)
 	return _outline
 
 
-static func mesh_instance(mesh: Mesh, color: Color, parent: Node, pos: Vector3, scale := Vector3.ONE, rot := Vector3.ZERO) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = toon(color)
-	mi.position = pos
-	mi.scale = scale
-	mi.rotation_degrees = rot
-	parent.add_child(mi)
-	return mi
+static func apply_look(node: Node, outlined := true) -> void:
+	if node is MeshInstance3D:
+		var mesh_node := node as MeshInstance3D
+		var kind := "Trim"
+		if mesh_node.mesh != null and mesh_node.mesh.get_surface_count() > 0:
+			var src := mesh_node.mesh.surface_get_material(0)
+			if src != null and src.resource_name != "":
+				kind = src.resource_name
+		mesh_node.material_override = material_for(kind, outlined)
+		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for child in node.get_children():
+		apply_look(child, outlined)
 
 
-static func add_racket(parent: Node3D, suit: Color, accent: Color) -> void:
-	# World body. Local first-person hides this and uses the viewmodel instead.
-	var root := Node3D.new()
-	root.name = "Figure"
-	parent.add_child(root)
-
-	var torso := CapsuleMesh.new()
-	torso.radius = 0.28
-	torso.height = 1.05
-	mesh_instance(torso, suit, root, Vector3(0, 1.05, 0))
-
-	var head := SphereMesh.new()
-	head.radius = 0.28
-	head.height = 0.52
-	mesh_instance(head, Color(0.86, 0.84, 0.8), root, Vector3(0, 1.72, 0), Vector3(1.05, 0.95, 1.0))
-
-	var snout := SphereMesh.new()
-	snout.radius = 0.12
-	snout.height = 0.22
-	mesh_instance(snout, Color(0.9, 0.88, 0.84), root, Vector3(0, 1.64, -0.26), Vector3(1.3, 0.7, 1.4))
-
-	var eye_l := SphereMesh.new()
-	eye_l.radius = 0.055
-	eye_l.height = 0.1
-	mesh_instance(eye_l, Color(0.05, 0.05, 0.05), root, Vector3(-0.09, 1.76, -0.22))
-	mesh_instance(eye_l, Color(0.05, 0.05, 0.05), root, Vector3(0.09, 1.76, -0.22))
-
-	var brim := CylinderMesh.new()
-	brim.top_radius = 0.38
-	brim.bottom_radius = 0.38
-	brim.height = 0.04
-	mesh_instance(brim, Color(0.08, 0.08, 0.08), root, Vector3(0, 1.92, 0))
-	var crown := CylinderMesh.new()
-	crown.top_radius = 0.2
-	crown.bottom_radius = 0.24
-	crown.height = 0.22
-	mesh_instance(crown, Color(0.1, 0.1, 0.1), root, Vector3(0, 2.04, 0))
-	var band := CylinderMesh.new()
-	band.top_radius = 0.245
-	band.bottom_radius = 0.245
-	band.height = 0.05
-	mesh_instance(band, accent, root, Vector3(0, 1.95, 0))
-
-	var arm := CapsuleMesh.new()
-	arm.radius = 0.08
-	arm.height = 0.62
-	mesh_instance(arm, suit, root, Vector3(-0.38, 1.15, 0), Vector3.ONE, Vector3(0, 0, 18))
-	mesh_instance(arm, suit, root, Vector3(0.38, 1.12, -0.08), Vector3.ONE, Vector3(12, 0, -28))
-
-	var leg := CapsuleMesh.new()
-	leg.radius = 0.1
-	leg.height = 0.7
-	mesh_instance(leg, Color(0.12, 0.12, 0.13), root, Vector3(-0.14, 0.42, 0))
-	mesh_instance(leg, Color(0.12, 0.12, 0.13), root, Vector3(0.14, 0.42, 0))
-
-	var shoe := SphereMesh.new()
-	shoe.radius = 0.12
-	shoe.height = 0.16
-	mesh_instance(shoe, Color(0.06, 0.06, 0.06), root, Vector3(-0.14, 0.08, -0.06), Vector3(1.1, 0.55, 1.6))
-	mesh_instance(shoe, Color(0.06, 0.06, 0.06), root, Vector3(0.14, 0.08, -0.06), Vector3(1.1, 0.55, 1.6))
-
-	var gun := Node3D.new()
-	gun.name = "WorldGun"
-	gun.position = Vector3(0.28, 1.15, -0.35)
-	root.add_child(gun)
-	_gun_mesh(gun, 1.0)
+static func instance_model(path: String) -> Node3D:
+	var packed: PackedScene = load(path)
+	var node: Node3D = packed.instantiate()
+	apply_look(node)
+	return node
 
 
-static func add_viewmodel(camera: Camera3D) -> Node3D:
+static func add_hero(parent: Node3D, hero_name: String) -> void:
+	var path := "res://assets/models/%s.glb" % hero_name.to_lower()
+	if not ResourceLoader.exists(path):
+		path = "res://assets/models/racket.glb"
+	var figure := instance_model(path)
+	figure.name = "Figure"
+	parent.add_child(figure)
+
+
+static func add_viewmodel(camera: Camera3D, gun_name: String) -> Node3D:
 	var gun := Node3D.new()
 	gun.name = "ViewGun"
-	gun.position = Vector3(0.28, -0.22, -0.48)
+	gun.position = Vector3(0.22, -0.18, -0.38)
+	gun.rotation_degrees = Vector3(4, 18, -4)
 	camera.add_child(gun)
-	_gun_mesh(gun, 0.85)
-	var hand := SphereMesh.new()
-	hand.radius = 0.045
-	hand.height = 0.08
-	mesh_instance(hand, Color(0.78, 0.76, 0.72), gun, Vector3(0.0, -0.09, 0.16), Vector3(0.7, 0.7, 0.7))
+	_gun_part(gun, "Receiver", Vector3(0, 0.01, 0.02), Vector3(0.078, 0.1, 0.36), "Metal")
+	_gun_part(gun, "TopRail", Vector3(0, 0.07, -0.02), Vector3(0.03, 0.025, 0.28), "Trim")
+	_barrel(gun, Vector3(0, 0.02, -0.3), 0.022, 0.34)
+	_gun_part(gun, "Stock", Vector3(0, -0.005, 0.3), Vector3(0.055, 0.08, 0.22), "Wood")
+	_gun_part(gun, "Grip", Vector3(0, -0.11, 0.1), Vector3(0.042, 0.13, 0.055), "Wood")
+	_gun_part(gun, "Guard", Vector3(0, -0.055, 0.02), Vector3(0.03, 0.012, 0.08), "Trim")
+	_gun_part(gun, "Sight", Vector3(0, 0.09, -0.42), Vector3(0.012, 0.04, 0.012), "Trim")
+	if gun_name == "scatter":
+		_gun_part(gun, "Pump", Vector3(0, -0.035, -0.16), Vector3(0.06, 0.055, 0.14), "Wood")
+		_barrel(gun, Vector3(0, 0.045, -0.28), 0.016, 0.3)
+	elif gun_name == "needle":
+		_gun_part(gun, "Scope", Vector3(0, 0.1, -0.04), Vector3(0.028, 0.028, 0.16), "Trim")
+		_barrel(gun, Vector3(0, 0.02, -0.36), 0.014, 0.42)
+	elif gun_name == "sprayer":
+		_gun_part(gun, "Tank", Vector3(0.05, -0.02, 0.02), Vector3(0.05, 0.08, 0.16), "Metal")
+	else:
+		_drum(gun)
+		_gun_part(gun, "Foregrip", Vector3(0, -0.07, -0.14), Vector3(0.03, 0.08, 0.03), "Wood")
+	_glove(gun, "HandR", Vector3(0.015, -0.09, 0.12), Vector3(0.07, 0.055, 0.09))
+	_glove(gun, "HandL", Vector3(-0.02, -0.055, -0.12), Vector3(0.065, 0.05, 0.08))
+	_sleeve(gun, Vector3(0.04, -0.16, 0.22))
+	var flash := Sprite3D.new()
+	flash.name = "Muzzle"
+	flash.texture = load("res://assets/fx/muzzle.jpg")
+	flash.pixel_size = 0.00022
+	flash.position = Vector3(0, 0.02, -0.5)
+	flash.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	flash.modulate = Color(1, 0.96, 0.86, 0)
+	flash.no_depth_test = true
+	gun.add_child(flash)
 	return gun
 
 
-static func _gun_mesh(parent: Node3D, s: float) -> void:
-	var body := BoxMesh.new()
-	body.size = Vector3(0.08, 0.1, 0.42) * s
-	mesh_instance(body, Color(0.12, 0.12, 0.12), parent, Vector3(0, 0, -0.05 * s))
-	var barrel := CylinderMesh.new()
-	barrel.top_radius = 0.025 * s
-	barrel.bottom_radius = 0.03 * s
-	barrel.height = 0.28 * s
-	mesh_instance(barrel, Color(0.18, 0.18, 0.18), parent, Vector3(0, 0.02 * s, -0.34 * s), Vector3.ONE, Vector3(90, 0, 0))
-	var drum := CylinderMesh.new()
-	drum.top_radius = 0.08 * s
-	drum.bottom_radius = 0.08 * s
-	drum.height = 0.07 * s
-	mesh_instance(drum, Color(0.2, 0.2, 0.2), parent, Vector3(0, -0.08 * s, -0.02 * s), Vector3.ONE, Vector3(0, 0, 90))
-	var grip := BoxMesh.new()
-	grip.size = Vector3(0.05, 0.16, 0.07) * s
-	mesh_instance(grip, Color(0.16, 0.1, 0.08), parent, Vector3(0, -0.12 * s, 0.08 * s), Vector3.ONE, Vector3(18, 0, 0))
+static func _gun_part(parent: Node3D, part_name: String, at: Vector3, size: Vector3, kind: String) -> void:
+	var mesh := MeshInstance3D.new()
+	mesh.name = part_name
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	mesh.material_override = material_for(kind, false)
+	mesh.position = at
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mesh)
+
+
+static func _barrel(parent: Node3D, at: Vector3, radius: float, length: float) -> void:
+	var mesh := MeshInstance3D.new()
+	mesh.name = "Barrel"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius
+	cyl.bottom_radius = radius
+	cyl.height = length
+	mesh.mesh = cyl
+	mesh.material_override = material_for("Metal", false)
+	mesh.rotation_degrees = Vector3(90, 0, 0)
+	mesh.position = at
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mesh)
+
+
+static func _drum(parent: Node3D) -> void:
+	var mesh := MeshInstance3D.new()
+	mesh.name = "Drum"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.075
+	cyl.bottom_radius = 0.075
+	cyl.height = 0.055
+	mesh.mesh = cyl
+	mesh.material_override = material_for("Metal", false)
+	mesh.rotation_degrees = Vector3(0, 0, 90)
+	mesh.position = Vector3(0, -0.055, -0.02)
+	parent.add_child(mesh)
+
+
+static func _glove(parent: Node3D, part_name: String, at: Vector3, size: Vector3) -> void:
+	var mesh := MeshInstance3D.new()
+	mesh.name = part_name
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	mesh.material_override = material_for("Skin", false)
+	mesh.position = at
+	parent.add_child(mesh)
+
+
+static func _sleeve(parent: Node3D, at: Vector3) -> void:
+	var mesh := MeshInstance3D.new()
+	mesh.name = "Sleeve"
+	var box := BoxMesh.new()
+	box.size = Vector3(0.08, 0.07, 0.16)
+	mesh.mesh = box
+	mesh.material_override = material_for("Suit", false)
+	mesh.position = at
+	parent.add_child(mesh)
+
+
+static func animate_figure(figure: Node3D, speed: float, time: float, firing: bool, stride := false) -> void:
+	if figure == null:
+		return
+	var amount := clampf(speed / 7.0, 0.0, 1.0)
+	var swing := sin(time * (11.0 if stride else 8.5)) * amount * 0.62
+	var arm_l := figure.find_child("ArmL", true, false)
+	var arm_r := figure.find_child("ArmR", true, false)
+	var leg_l := figure.find_child("LegL", true, false)
+	var leg_r := figure.find_child("LegR", true, false)
+	if arm_l:
+		arm_l.rotation.x = swing
+	if arm_r:
+		arm_r.rotation.x = -swing * 0.25 + (-0.85 if firing else -0.2)
+	if leg_l:
+		leg_l.rotation.x = -swing
+	if leg_r:
+		leg_r.rotation.x = swing
+	var head := figure.find_child("Head", true, false)
+	if head:
+		head.rotation.y = sin(time * 1.4) * 0.04

@@ -161,6 +161,33 @@ def ult():
     return out
 
 
+def jump():
+    n = int(RATE * 0.12)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        out.append((tone(180.0 + t * 220.0, t, "tri") * 0.35 + noise() * 0.08) * math.exp(-t * 16.0))
+    return out
+
+
+def land():
+    n = int(RATE * 0.14)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        out.append((noise() * 0.4 + tone(70.0, t) * 0.45) * math.exp(-t * 22.0))
+    return out
+
+
+def hitmark():
+    n = int(RATE * 0.06)
+    out = []
+    for i in range(n):
+        t = i / RATE
+        out.append(tone(880.0, t, "square") * math.exp(-t * 50.0) * 0.18)
+    return out
+
+
 def empty():
     n = int(RATE * 0.08)
     out = []
@@ -245,6 +272,9 @@ def main():
     write_wav("pickup.wav", pickup())
     write_wav("ult.wav", ult())
     write_wav("empty.wav", empty())
+    write_wav("jump.wav", jump())
+    write_wav("land.wav", land())
+    write_wav("hitmark.wav", hitmark())
     write_wav("music_menu.wav", music(16.0, 11, "menu"))
     write_wav("music_match.wav", music(16.0, 29, "match"))
 

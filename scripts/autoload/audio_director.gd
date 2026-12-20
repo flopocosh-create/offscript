@@ -7,7 +7,7 @@ var _ui: AudioStreamPlayer
 func _ready() -> void:
 	for name in [
 		"gunshot", "ricochet", "reload", "hit", "headshot", "elim", "footstep",
-		"dash", "ui", "pickup", "ult", "empty", "music_menu", "music_match"
+		"dash", "ui", "pickup", "ult", "empty", "jump", "land", "hitmark", "music_menu", "music_match"
 	]:
 		var path := "res://assets/audio/%s.wav" % name
 		if ResourceLoader.exists(path):

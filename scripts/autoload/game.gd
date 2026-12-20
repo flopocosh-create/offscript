@@ -1,11 +1,17 @@
 extends Node
 
-enum Mode { DUEL, BRAWL, HOST, CLIENT }
+enum Mode { DUEL, BRAWL, HOST, CLIENT, RANGE, TEAM }
 
 var mode: Mode = Mode.DUEL
 var join_address := "127.0.0.1"
 var join_port := 7777
 var last_result := ""
+var hero := "Racket"
+
+func start_range() -> void:
+	mode = Mode.RANGE
+	get_tree().change_scene_to_file("res://scenes/match.tscn")
+
 
 func start_duel() -> void:
 	mode = Mode.DUEL
@@ -14,6 +20,11 @@ func start_duel() -> void:
 
 func start_brawl() -> void:
 	mode = Mode.BRAWL
+	get_tree().change_scene_to_file("res://scenes/match.tscn")
+
+
+func start_team() -> void:
+	mode = Mode.TEAM
 	get_tree().change_scene_to_file("res://scenes/match.tscn")
 
 

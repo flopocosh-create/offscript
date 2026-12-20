@@ -3,7 +3,12 @@ extends PanelContainer
 signal closed
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(520, 460)
+	custom_minimum_size = Vector2(540, 560)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.9, 0.87, 0.78, 0.97)
+	style.border_color = Color(0.06, 0.06, 0.06)
+	style.set_border_width_all(2)
+	add_theme_stylebox_override("panel", style)
 	_build()
 
 
@@ -15,12 +20,12 @@ func _build() -> void:
 	margin.add_theme_constant_override("margin_bottom", 18)
 	add_child(margin)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
+	col.add_theme_constant_override("separation", 8)
 	margin.add_child(col)
 
 	var title := Label.new()
 	title.text = "PROJECTION SETTINGS"
-	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_font_size_override("font_size", 26)
 	col.add_child(title)
 
 	_slider(col, "Mouse sensitivity", Settings.mouse_sensitivity, 0.04, 0.35, func(v): Settings.mouse_sensitivity = v)
@@ -28,6 +33,9 @@ func _build() -> void:
 	_slider(col, "Master volume", Settings.master_volume, 0.0, 1.0, func(v): Settings.master_volume = v)
 	_slider(col, "Sound effects", Settings.sfx_volume, 0.0, 1.0, func(v): Settings.sfx_volume = v)
 	_slider(col, "Music", Settings.music_volume, 0.0, 1.0, func(v): Settings.music_volume = v)
+	_slider(col, "Voice", Settings.voice_volume, 0.0, 1.0, func(v): Settings.voice_volume = v)
+	_choice(col, "Difficulty", ["Easy", "Normal", "Hard"], Settings.difficulty, func(v): Settings.difficulty = v)
+	_choice(col, "Graphics", ["Low", "High"], Settings.graphics_quality, func(v): Settings.graphics_quality = v)
 	_check(col, "Fullscreen", Settings.fullscreen, func(v): Settings.fullscreen = v)
 	_check(col, "Invert vertical look", Settings.invert_y, func(v): Settings.invert_y = v)
 	_check(col, "Film grain", Settings.film_grain, func(v): Settings.film_grain = v)
@@ -58,6 +66,24 @@ func _slider(parent: Control, label: String, value: float, lo: float, hi: float,
 		Settings.apply()
 	)
 	row.add_child(slider)
+	parent.add_child(row)
+
+
+func _choice(parent: Control, label: String, options: Array, value: int, setter: Callable) -> void:
+	var row := HBoxContainer.new()
+	var caption := Label.new()
+	caption.text = label
+	caption.custom_minimum_size = Vector2(140, 0)
+	row.add_child(caption)
+	var box := OptionButton.new()
+	for option in options:
+		box.add_item(option)
+	box.selected = clamp(value, 0, options.size() - 1)
+	box.item_selected.connect(func(index):
+		setter.call(index)
+		Settings.apply()
+	)
+	row.add_child(box)
 	parent.add_child(row)
 
 

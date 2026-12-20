@@ -2,18 +2,16 @@
 
 You were never supposed to leave the frame.
 
-OFFSCRIPT is a competitive first-person hero shooter from Charkoal Studios. This repository is the first playable vertical slice: Racket, a compact Pleasantville duel, offline rivals, and a LAN 1v1.
+OFFSCRIPT is a first-person hero shooter from Charkoal Studios. This repository is a playable slice: a nine-hero roster, Pleasantville, a practice range, offline matches, and LAN 1v1.
 
-The full game is planned as a free-to-play Steam release. Heroes stay free. Cosmetics are the only planned purchases. Nothing here has been published to Steam.
+Nothing here has been published to Steam.
 
-## What you can play now
+## What you can play
 
-- Main menu, settings, pause, scoreboard, and a win screen
-- Racket with an automatic rifle, reload, headshots, quick melee, three abilities, and the Business Expense ultimate
-- A compact Pleasantville block: square, church, supermarket, houses, cover, and neighbourhood notices
-- A duel against The Understudy, or a free-for-all against three rivals
-- First to 10 eliminations
-- Health pickups, eliminations, and respawns
+- Main menu, hero select, settings, pause, scoreboard, and a result screen
+- Practice range with stationary targets, a moving target, and a wall that blocks shots
+- Duel, neighborhood brawl, and offline 6v6 Final Cut, where a team scores by holding the town square
+- Hitscan weapons, headshots, reload, abilities, health pickups, eliminations, and respawns
 - Host or join a LAN 1v1 on port 7777
 
 ## Controls
@@ -22,53 +20,27 @@ The full game is planned as a free-to-play Steam release. Heroes stay free. Cosm
 - Mouse: aim
 - Left click: fire
 - R: reload
-- Q: Sidestep
-- E: Cooked Books
-- Shift: Getaway
-- F: Business Expense
+- Q, E, Shift, F: abilities
 - V: melee
 - Tab: scoreboard
 - Esc: pause
 
 ## Run the project
 
-Install [Godot 4.8](https://godotengine.org/download/archive/4.8-stable/) and open this folder as a project. The slice uses the Compatibility renderer.
-
-From a terminal, after Godot is on your PATH:
+Install Godot 4.8 and open this folder. The slice uses the Compatibility renderer.
 
 ```bash
 godot --path .
 ```
 
-## Windows build
+Windows players can run `OFFSCRIPT.exe` from the Windows package. That executable does not need Godot installed.
 
-A Windows export needs the Godot 4.8 export templates installed.
+## Tests
 
 ```bash
-godot --headless --path . --export-release "Windows Desktop" build/windows/OFFSCRIPT.exe
+godot --headless --path . --script res://tools/gunplay_test.gd
+godot --headless --path . --script res://tools/team_test.gd
+godot --headless --path . --script res://tools/settings_test.gd
 ```
 
-The packaged executable is `build/windows/OFFSCRIPT.exe`.
-
-## Why this slice is not an Unreal project
-
-The preferred shipping engine is Unreal Engine 5. This development environment is a Linux machine without a GPU, and it cannot sign in to Epic or run the Unreal editor. The slice is built in Godot 4.8 so it can be written, run, and exported here.
-
-What that choice gives up for now:
-
-- Unreal's Lyra multiplayer framework, replication, and dedicated-server tooling
-- A project that opens directly in the Unreal Editor and Visual Studio setup already installed on the studio Windows machines
-- Unreal-specific rendering tools
-
-What it keeps:
-
-- A playable first-person match with Racket's kit
-- A black-and-white cartoon presentation
-- Source that can be edited, and a Windows executable exported from the project
-- A path to rebuild the same slice in Unreal later, using this slice as the gameplay and art reference
-
-## Later Steam work
-
-Still ahead, and not started in this slice: the other eight heroes, Final Cut, ranked matchmaking, Steamworks, store art beyond the key image, and a trailer. Do not upload a store page or spend the Steam Direct fee until the studio decides to.
-
-Asset licences are listed in `docs/ASSET_LICENSES.md`.
+See `docs/TEST_RESULTS.md`, `docs/KNOWN_ISSUES.md`, and `docs/ASSET_LICENSES.md`.
