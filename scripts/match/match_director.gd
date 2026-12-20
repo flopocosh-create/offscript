@@ -1,0 +1,492 @@
+extends Node3D
+
+const FighterScript := preload("res://scripts/combat/fighter.gd")
+const PleasantvilleScript := preload("res://scripts/world/pleasantville.gd")
+const HudScript := preload("res://scripts/ui/hud.gd")
+
+const SCORE_TO_WIN := 10
+const RESPAWN_TIME := 5.0
+
+var fighters: Array = []
+var local_player: CharacterBody3D = null
+var free_for_all := false
+var match_over := false
+var paused_match := false
+var world: Node3D
+var hud: CanvasLayer
+var kill_feed: Array[String] = []
+var hit_marker := 0.0
+var hurt_marker := 0.0
+var toast_text := ""
+var toast_left := 0.0
+var status_text := ""
+var pickups: Array = []
+var respawn_queue: Array = []
+var winner_name := ""
+
+var net_peer: ENetMultiplayerPeer
+var waiting_for_peer := false
+var remote_state := {}
+var remote_peer_id := 0
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	AudioDirector.play_music("music_match")
+	world = PleasantvilleScript.new()
+	world.name = "Pleasantville"
+	add_child(world)
+	world.build()
+	_spawn_pickups()
+	hud = HudScript.new()
+	hud.match_ref = self
+	add_child(hud)
+	match Game.mode:
+		Game.Mode.DUEL:
+			free_for_all = false
+			_start_offline(false)
+		Game.Mode.BRAWL:
+			free_for_all = true
+			_start_offline(true)
+		Game.Mode.HOST:
+			_start_host()
+		Game.Mode.CLIENT:
+			_start_client()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _start_offline(brawl: bool) -> void:
+	local_player = _spawn_fighter("RACKET", 0, true, false, world.spawn_points[0], 0.0)
+	if brawl:
+		var names := ["UNDERSTUDY", "STAND-IN", "WALK-ON"]
+		for i in names.size():
+			_spawn_fighter(names[i], i + 1, false, true, world.spawn_points[i + 1], PI)
+		status_text = "NEIGHBORHOOD BRAWL  ·  FIRST TO 10"
+	else:
+		_spawn_fighter("THE UNDERSTUDY", 1, false, true, world.spawn_points[1], PI)
+		status_text = "PLEASANTVILLE DUEL  ·  FIRST TO 10"
+
+
+func _spawn_fighter(p_name: String, team: int, local: bool, bot: bool, at: Vector3, face: float) -> CharacterBody3D:
+	var fighter: CharacterBody3D = FighterScript.new()
+	fighter.setup(p_name, team, local, bot, self)
+	if bot:
+		fighter.suit_color = Color(0.22, 0.21, 0.2)
+		fighter.accent_color = Color(0.45, 0.2, 0.18)
+	add_child(fighter)
+	fighter.respawn_at(at, face)
+	fighters.append(fighter)
+	return fighter
+
+
+func _spawn_pickups() -> void:
+	for point in world.pickup_points:
+		var area := Area3D.new()
+		area.collision_layer = 0
+		area.collision_mask = 2
+		area.monitoring = true
+		area.position = point
+		var shape := CollisionShape3D.new()
+		var sphere := SphereShape3D.new()
+		sphere.radius = 0.7
+		shape.shape = sphere
+		area.add_child(shape)
+		var mesh := MeshInstance3D.new()
+		var bottle := CylinderMesh.new()
+		bottle.top_radius = 0.18
+		bottle.bottom_radius = 0.22
+		bottle.height = 0.55
+		mesh.mesh = bottle
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.75, 0.2, 0.18)
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mesh.material_override = mat
+		area.add_child(mesh)
+		area.body_entered.connect(_on_pickup.bind(area))
+		add_child(area)
+		pickups.append({"node": area, "ready": true, "timer": 0.0})
+
+
+func _on_pickup(body: Node, area: Area3D) -> void:
+	if match_over or not body.has_meta("fighter"):
+		return
+	var fighter = body.get_meta("fighter")
+	if fighter == null or not fighter.alive or fighter.health >= fighter.MAX_HEALTH:
+		return
+	for item in pickups:
+		if item.node == area and item.ready:
+			fighter.heal(55.0)
+			item.ready = false
+			item.timer = 10.0
+			area.visible = false
+			area.monitoring = false
+			AudioDirector.play_at("pickup", area.global_position)
+			if fighter.is_local_player:
+				toast("INK REFILL")
+			return
+
+
+func _physics_process(delta: float) -> void:
+	hit_marker = max(0.0, hit_marker - delta)
+	hurt_marker = max(0.0, hurt_marker - delta)
+	toast_left = max(0.0, toast_left - delta)
+	for item in pickups:
+		if not item.ready:
+			item.timer -= delta
+			if item.timer <= 0.0:
+				item.ready = true
+				item.node.visible = true
+				item.node.monitoring = true
+	var still: Array = []
+	for entry in respawn_queue:
+		entry.time -= delta
+		if entry.time <= 0.0:
+			_respawn(entry.fighter)
+		else:
+			still.append(entry)
+	respawn_queue = still
+	if Game.mode == Game.Mode.HOST or Game.mode == Game.Mode.CLIENT:
+		_net_tick()
+		if Game.mode == Game.Mode.HOST and not waiting_for_peer:
+			_broadcast_vitals()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause") and not match_over:
+		_toggle_pause()
+		get_viewport().set_input_as_handled()
+
+
+func _toggle_pause() -> void:
+	paused_match = not paused_match
+	get_tree().paused = paused_match
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused_match else Input.MOUSE_MODE_CAPTURED
+	if hud != null:
+		hud.set_paused(paused_match)
+
+
+func resolve_hit(victim: Node, amount: float, attacker: Node, headshot: bool) -> void:
+	# Offline fights resolve immediately. LAN damage is applied by the host only.
+	if Game.mode == Game.Mode.CLIENT:
+		return
+	if victim == null or not victim.alive:
+		return
+	victim.apply_damage(amount, attacker, headshot)
+	if Game.mode == Game.Mode.HOST:
+		_broadcast_vitals()
+
+
+func _broadcast_vitals() -> void:
+	if Game.mode != Game.Mode.HOST:
+		return
+	var packet: Array = []
+	for fighter in fighters:
+		packet.append({
+			"name": fighter.display_name,
+			"hp": fighter.health,
+			"alive": fighter.alive,
+			"kills": fighter.kills,
+			"deaths": fighter.deaths,
+			"ult": fighter.ult_charge,
+		})
+	rpc("client_vitals", packet)
+
+
+@rpc("authority", "reliable")
+func client_vitals(packet: Array) -> void:
+	if Game.mode != Game.Mode.CLIENT:
+		return
+	for row in packet:
+		for fighter in fighters:
+			if fighter.display_name == row.name:
+				fighter.health = row.hp
+				fighter.kills = row.kills
+				fighter.deaths = row.deaths
+				fighter.ult_charge = row.ult
+				if fighter.alive and not row.alive:
+					fighter.alive = false
+					fighter.collision_layer = 0
+					if fighter.head_body:
+						fighter.head_body.collision_layer = 0
+					if fighter.figure:
+						fighter.figure.visible = false
+					if fighter.view_gun:
+						fighter.view_gun.visible = false
+				elif not fighter.alive and row.alive:
+					if fighter.is_local_player:
+						fighter.respawn_at(world.spawn_points[1], PI)
+					else:
+						fighter.alive = true
+						fighter.health = row.hp
+						fighter.collision_layer = 2
+						if fighter.head_body:
+							fighter.head_body.collision_layer = 4
+						if fighter.figure:
+							fighter.figure.visible = true
+				else:
+					fighter.alive = row.alive
+					fighter.health = row.hp
+
+
+func note_hit(headshot: bool) -> void:
+	hit_marker = 0.12
+	if headshot:
+		AudioDirector.play("headshot", 1.05)
+
+
+func note_hurt() -> void:
+	hurt_marker = 0.18
+
+
+func toast(text: String) -> void:
+	toast_text = text
+	toast_left = 1.4
+
+
+func on_elimination(victim: Node, killer: Node, headshot: bool) -> void:
+	var killer_name := "THE NEIGHBORHOOD"
+	if killer != null:
+		killer_name = killer.display_name
+	var line := "%s   %s   %s" % [killer_name, "HEADLINE" if headshot else "CUT", victim.display_name]
+	kill_feed.push_front(line)
+	if kill_feed.size() > 5:
+		kill_feed.resize(5)
+	if killer != null and killer.kills >= SCORE_TO_WIN:
+		_end_match(killer.display_name)
+		return
+	respawn_queue.append({"fighter": victim, "time": RESPAWN_TIME})
+
+
+func respawn_left(fighter: Node) -> float:
+	for entry in respawn_queue:
+		if entry.fighter == fighter:
+			return entry.time
+	return 0.0
+
+
+func _respawn(fighter: Node) -> void:
+	if match_over or fighter == null:
+		return
+	var best: Vector3 = world.spawn_points[0]
+	var best_score := -1.0
+	for point in world.spawn_points:
+		var nearest := 999.0
+		for other in fighters:
+			if other == fighter or not other.alive:
+				continue
+			nearest = min(nearest, point.distance_to(other.global_position))
+		if nearest > best_score:
+			best_score = nearest
+			best = point
+	var face := PI if best.z < 0.0 else 0.0
+	if abs(best.x) > abs(best.z):
+		face = PI * 0.5 if best.x > 0.0 else -PI * 0.5
+	fighter.respawn_at(best, face)
+
+
+func _end_match(name: String) -> void:
+	match_over = true
+	winner_name = name
+	paused_match = false
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if hud != null:
+		hud.show_result(name)
+	if Game.mode == Game.Mode.HOST:
+		rpc("client_match_over", name)
+
+
+func resume_from_pause() -> void:
+	if paused_match:
+		_toggle_pause()
+
+
+func leave_to_menu() -> void:
+	get_tree().paused = false
+	Game.return_to_menu()
+
+
+# --- LAN 1v1 -----------------------------------------------------------------
+# Host is authoritative for damage. Each peer drives its own Racket and
+# replicates pose, shots, health and score.
+
+func _start_host() -> void:
+	free_for_all = false
+	net_peer = ENetMultiplayerPeer.new()
+	var err := net_peer.create_server(Game.join_port, 1)
+	if err != OK:
+		status_text = "COULD NOT HOST ON PORT %d" % Game.join_port
+		waiting_for_peer = false
+		return
+	multiplayer.multiplayer_peer = net_peer
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	waiting_for_peer = true
+	status_text = "HOSTING ON PORT %d  ·  WAITING FOR A RIVAL" % Game.join_port
+	local_player = _spawn_fighter("RACKET", 0, true, false, world.spawn_points[0], PI)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _start_client() -> void:
+	free_for_all = false
+	net_peer = ENetMultiplayerPeer.new()
+	var err := net_peer.create_client(Game.join_address, Game.join_port)
+	if err != OK:
+		status_text = "COULD NOT REACH %s" % Game.join_address
+		return
+	multiplayer.multiplayer_peer = net_peer
+	multiplayer.connected_to_server.connect(_on_connected_to_server)
+	multiplayer.connection_failed.connect(_on_connection_failed)
+	multiplayer.server_disconnected.connect(_on_server_disconnected)
+	waiting_for_peer = true
+	status_text = "CALLING %s" % Game.join_address
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _on_peer_connected(id: int) -> void:
+	waiting_for_peer = false
+	status_text = "LAN DUEL  ·  FIRST TO 10"
+	var rival := _spawn_fighter("RIVAL", 1, false, false, world.spawn_points[1], PI)
+	remote_peer_id = id
+	rival.set_meta("peer_id", id)
+	rival.set_physics_process(false)
+	local_player.set_meta("peer_id", 1)
+	rpc_id(id, "client_begin", id)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_connected_to_server() -> void:
+	status_text = "CONNECTED  ·  WAITING FOR THE HOST"
+
+
+func _on_connection_failed() -> void:
+	status_text = "THE LINE WENT DEAD"
+	waiting_for_peer = false
+
+
+func _on_server_disconnected() -> void:
+	status_text = "HOST LEFT THE FRAME"
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _on_peer_disconnected(_id: int) -> void:
+	status_text = "RIVAL LEFT THE FRAME"
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+@rpc("authority", "reliable")
+func client_begin(peer_id: int) -> void:
+	waiting_for_peer = false
+	status_text = "LAN DUEL  ·  FIRST TO 10"
+	# Host is already simulated on the server. The client owns the rival body locally
+	# and puppets the host from snapshots.
+	local_player = _spawn_fighter("RACKET", 1, true, false, world.spawn_points[1], 0.0)
+	local_player.set_meta("peer_id", peer_id)
+	var host_fighter := _spawn_fighter("HOST", 0, false, false, world.spawn_points[0], PI)
+	host_fighter.set_meta("peer_id", 1)
+	host_fighter.set_physics_process(false)
+	host_fighter.set_process_unhandled_input(false)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _net_tick() -> void:
+	if waiting_for_peer or local_player == null or multiplayer.multiplayer_peer == null:
+		return
+	if multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return
+	var payload := {
+		"p": local_player.global_position,
+		"yaw": local_player.yaw,
+		"pitch": local_player.pitch,
+		"hp": local_player.health,
+		"ammo": local_player.ammo,
+		"alive": local_player.alive,
+		"kills": local_player.kills,
+		"ult": local_player.ult_charge,
+	}
+	if Game.mode == Game.Mode.HOST:
+		if remote_peer_id != 0 and multiplayer.get_peers().has(remote_peer_id):
+			rpc_id(remote_peer_id, "client_snapshot", payload, _host_score_payload())
+	elif Game.mode == Game.Mode.CLIENT:
+		rpc_id(1, "server_snapshot", payload)
+
+
+func _host_score_payload() -> Dictionary:
+	var scores := {}
+	for fighter in fighters:
+		scores[fighter.display_name] = fighter.kills
+	return scores
+
+
+@rpc("any_peer", "unreliable")
+func server_snapshot(payload: Dictionary) -> void:
+	if Game.mode != Game.Mode.HOST:
+		return
+	_apply_remote(payload)
+
+
+@rpc("authority", "unreliable")
+func client_snapshot(payload: Dictionary, _scores: Dictionary) -> void:
+	if Game.mode != Game.Mode.CLIENT:
+		return
+	_apply_remote(payload)
+
+
+func _apply_remote(payload: Dictionary) -> void:
+	for fighter in fighters:
+		if fighter == local_player:
+			continue
+		fighter.global_position = fighter.global_position.lerp(payload.p, 0.55)
+		fighter.yaw = payload.yaw
+		fighter.pitch = payload.pitch
+		fighter.ammo = payload.ammo
+		if Game.mode != Game.Mode.CLIENT:
+			fighter.health = payload.hp
+			fighter.alive = payload.alive
+			fighter.kills = payload.kills
+			fighter.ult_charge = payload.ult
+		fighter.rotation.y = fighter.yaw
+		if fighter.figure != null:
+			fighter.figure.visible = fighter.alive
+
+
+@rpc("authority", "reliable")
+func client_match_over(name: String) -> void:
+	_end_match(name)
+
+
+func request_shot(origin: Vector3, direction: Vector3, ricochets: int) -> void:
+	if Game.mode == Game.Mode.CLIENT:
+		rpc_id(1, "server_shot", origin, direction, ricochets)
+	elif Game.mode == Game.Mode.HOST:
+		rpc("client_shot", origin, direction, ricochets, 1)
+
+
+@rpc("any_peer", "reliable")
+func server_shot(origin: Vector3, direction: Vector3, ricochets: int) -> void:
+	if Game.mode != Game.Mode.HOST:
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	_spawn_remote_shot(origin, direction, ricochets, sender)
+	rpc("client_shot", origin, direction, ricochets, sender)
+
+
+@rpc("authority", "reliable")
+func client_shot(origin: Vector3, direction: Vector3, ricochets: int, shooter_peer: int) -> void:
+	if Game.mode != Game.Mode.CLIENT:
+		return
+	if shooter_peer == multiplayer.get_unique_id():
+		return
+	_spawn_remote_shot(origin, direction, ricochets, shooter_peer)
+
+
+func _spawn_remote_shot(origin: Vector3, direction: Vector3, ricochets: int, shooter_peer: int) -> void:
+	var shooter: Node = null
+	for fighter in fighters:
+		if fighter.has_meta("peer_id") and int(fighter.get_meta("peer_id")) == shooter_peer:
+			shooter = fighter
+	if shooter == null:
+		return
+	var ProjectileScript := preload("res://scripts/combat/projectile.gd")
+	var pellet = ProjectileScript.new()
+	add_child(pellet)
+	pellet.setup(origin, direction, shooter, ricochets, shooter.BODY_DAMAGE, self)
