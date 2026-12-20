@@ -87,9 +87,23 @@ func _backdrop() -> void:
 	grain.material = grain_mat
 	grain.visible = Settings.film_grain
 	add_child(grain)
+	add_child(UiKit.broadcast_overlay())
 
 	_film_bar(true)
 	_film_bar(false)
+
+	var bug := TextureRect.new()
+	bug.texture = load("res://assets/ui/channel_bug.png")
+	bug.anchor_left = 0.0
+	bug.anchor_top = 0.0
+	bug.offset_left = 36
+	bug.offset_top = 40
+	bug.offset_right = 256
+	bug.offset_bottom = 88
+	bug.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bug.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	bug.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bug)
 
 
 func _film_bar(top: bool) -> void:
@@ -112,12 +126,12 @@ func _film_bar(top: bool) -> void:
 
 
 func _home_screen() -> void:
-	var studio := _label("CHARKOAL STUDIOS", 16, false)
+	var studio := _label("CHARKOAL STUDIOS  ·  LIVE FEED", 16, false)
 	studio.set_anchors_preset(PRESET_TOP_LEFT)
 	studio.offset_left = 48
-	studio.offset_top = 44
-	studio.offset_right = 360
-	studio.offset_bottom = 72
+	studio.offset_top = 108
+	studio.offset_right = 460
+	studio.offset_bottom = 136
 	add_child(studio)
 
 	var title := _label("OFFSCRIPT", 78, true)
@@ -257,9 +271,18 @@ func _heroes_screen() -> void:
 	UiKit.style_label(blurb, 16, false, true)
 	col.add_child(blurb)
 	for pair in [["Q", kit.q], ["E", kit.e], ["SHIFT", kit.shift], ["F", kit.ult]]:
-		var row := Label.new()
-		row.text = "%s    %s" % [pair[0], pair[1]]
-		UiKit.style_label(row, 16, false, true)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var icon := TextureRect.new()
+		icon.texture = UiKit.ability_icon(str(pair[1]))
+		icon.custom_minimum_size = Vector2(28, 28)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(icon)
+		var label := Label.new()
+		label.text = "%s    %s" % [pair[0], pair[1]]
+		UiKit.style_label(label, 16, false, true)
+		row.add_child(label)
 		col.add_child(row)
 
 	var back := UiKit.nav_button("BACK", func(): _go("home"))

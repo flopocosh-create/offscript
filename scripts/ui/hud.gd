@@ -20,10 +20,14 @@ var hit_label: Label
 var hurt: ColorRect
 var hero_portrait: TextureRect
 var hero_name_label: Label
+var health_fill: TextureRect
 var pip_row: HBoxContainer
-var pips: Array[ColorRect] = []
-var ult_fill: ColorRect
+var pips: Array[TextureRect] = []
+var ult_bar: TextureProgressBar
 var ult_label: Label
+var ult_icon: TextureRect
+var ammo_row: HBoxContainer
+var ammo_rounds: Array[TextureRect] = []
 var ability_slots: Array[Dictionary] = []
 var scoreboard_root: Control
 var scoreboard_body: VBoxContainer
@@ -77,13 +81,14 @@ func _build() -> void:
 	crosshair.anchor_right = 0.5
 	crosshair.anchor_top = 0.5
 	crosshair.anchor_bottom = 0.5
-	crosshair.offset_left = -18
-	crosshair.offset_right = 18
-	crosshair.offset_top = -18
-	crosshair.offset_bottom = 18
+	crosshair.offset_left = -28
+	crosshair.offset_right = 28
+	crosshair.offset_top = -28
+	crosshair.offset_bottom = 28
 	crosshair.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	crosshair.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(UiKit.broadcast_overlay())
 	root.add_child(crosshair)
 
 	hit_label = _anchored_label("", 18, Vector2(0.5, 0.56), true)
@@ -95,6 +100,7 @@ func _build() -> void:
 	_build_abilities()
 	_build_ammo()
 	_build_scoreboard()
+	_build_channel_bug()
 
 	toast_label = _anchored_label("", 26, Vector2(0.5, 0.18), true)
 	respawn_label = _anchored_label("", 26, Vector2(0.5, 0.46), true)
@@ -175,8 +181,8 @@ func _build_health() -> void:
 	plate.anchor_top = 0.80
 	plate.anchor_right = 0.02
 	plate.anchor_bottom = 0.80
-	plate.offset_right = 390
-	plate.offset_bottom = 150
+	plate.offset_right = 420
+	plate.offset_bottom = 168
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_theme_stylebox_override("panel", UiKit.ink_panel())
 	root.add_child(plate)
@@ -185,7 +191,7 @@ func _build_health() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(row)
 	hero_portrait = TextureRect.new()
-	hero_portrait.custom_minimum_size = Vector2(84, 84)
+	hero_portrait.custom_minimum_size = Vector2(92, 92)
 	hero_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hero_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	hero_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -204,8 +210,26 @@ func _build_health() -> void:
 	health_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	health_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(health_label)
+	var tube := Control.new()
+	tube.custom_minimum_size = Vector2(220, 22)
+	tube.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(tube)
+	var tube_bg := TextureRect.new()
+	tube_bg.texture = load("res://assets/ui/health_tube.png")
+	tube_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tube_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tube_bg.stretch_mode = TextureRect.STRETCH_SCALE
+	tube_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tube.add_child(tube_bg)
+	health_fill = TextureRect.new()
+	health_fill.texture = load("res://assets/ui/health_fill.png")
+	health_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+	health_fill.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	health_fill.stretch_mode = TextureRect.STRETCH_SCALE
+	health_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tube.add_child(health_fill)
 	pip_row = HBoxContainer.new()
-	pip_row.add_theme_constant_override("separation", 3)
+	pip_row.add_theme_constant_override("separation", 2)
 	pip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(pip_row)
 
@@ -218,8 +242,8 @@ func _build_abilities() -> void:
 	wrap.anchor_bottom = 1.0
 	wrap.offset_left = -230
 	wrap.offset_right = 230
-	wrap.offset_top = -176
-	wrap.offset_bottom = -18
+	wrap.offset_top = -228
+	wrap.offset_bottom = -28
 	wrap.add_theme_constant_override("separation", 8)
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(wrap)
@@ -231,16 +255,22 @@ func _build_abilities() -> void:
 	wrap.add_child(ult_row)
 	var f_chip := _key_chip("F")
 	ult_row.add_child(f_chip)
-	var ult_track := ColorRect.new()
-	ult_track.color = Color(0.05, 0.045, 0.04, 0.85)
-	ult_track.custom_minimum_size = Vector2(260, 16)
-	ult_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ult_row.add_child(ult_track)
-	ult_fill = ColorRect.new()
-	ult_fill.color = Color(0.72, 0.16, 0.12, 0.95)
-	ult_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ult_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ult_track.add_child(ult_fill)
+	ult_bar = TextureProgressBar.new()
+	ult_bar.custom_minimum_size = Vector2(72, 72)
+	ult_bar.min_value = 0
+	ult_bar.max_value = 100
+	ult_bar.value = 0
+	ult_bar.fill_mode = TextureProgressBar.FILL_CLOCKWISE
+	ult_bar.texture_under = load("res://assets/ui/ult_under.png")
+	ult_bar.texture_progress = load("res://assets/ui/ult_progress.png")
+	ult_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ult_row.add_child(ult_bar)
+	ult_icon = TextureRect.new()
+	ult_icon.custom_minimum_size = Vector2(36, 36)
+	ult_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ult_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ult_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ult_row.add_child(ult_icon)
 	ult_label = Label.new()
 	UiKit.style_label(ult_label, 13, false, false)
 	ult_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -257,7 +287,7 @@ func _build_abilities() -> void:
 
 func _ability_slot(key: String) -> Control:
 	var slot := Control.new()
-	slot.custom_minimum_size = Vector2(104, 92)
+	slot.custom_minimum_size = Vector2(108, 100)
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg := TextureRect.new()
 	bg.texture = load("res://assets/ui/ability_slot.png")
@@ -266,6 +296,15 @@ func _ability_slot(key: String) -> Control:
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.add_child(bg)
+	var icon := TextureRect.new()
+	icon.anchor_left = 0.18
+	icon.anchor_right = 0.82
+	icon.anchor_top = 0.16
+	icon.anchor_bottom = 0.68
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(icon)
 	var cd_fill := ColorRect.new()
 	cd_fill.color = Color(0.02, 0.02, 0.02, 0.62)
 	cd_fill.anchor_left = 0.08
@@ -275,21 +314,19 @@ func _ability_slot(key: String) -> Control:
 	cd_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.add_child(cd_fill)
 	var name := Label.new()
-	name.anchor_left = 0.08
-	name.anchor_right = 0.92
-	name.anchor_top = 0.22
-	name.anchor_bottom = 0.70
-	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name.anchor_left = 0.06
+	name.anchor_right = 0.94
+	name.anchor_top = 0.66
+	name.anchor_bottom = 0.84
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UiKit.style_label(name, 12, false, false)
+	UiKit.style_label(name, 10, false, false)
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.add_child(name)
 	var cd := Label.new()
 	cd.anchor_left = 0.08
 	cd.anchor_right = 0.92
-	cd.anchor_top = 0.68
-	cd.anchor_bottom = 0.92
+	cd.anchor_top = 0.82
+	cd.anchor_bottom = 0.98
 	cd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.style_label(cd, 12, true, false)
 	cd.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -297,7 +334,7 @@ func _ability_slot(key: String) -> Control:
 	var chip := _key_chip(key)
 	chip.position = Vector2(4, 4)
 	slot.add_child(chip)
-	ability_slots.append({"root": slot, "name": name, "cd": cd, "fill": cd_fill, "bg": bg})
+	ability_slots.append({"root": slot, "name": name, "cd": cd, "fill": cd_fill, "bg": bg, "icon": icon})
 	return slot
 
 
@@ -329,9 +366,9 @@ func _build_ammo() -> void:
 	plate.anchor_right = 0.98
 	plate.anchor_top = 0.82
 	plate.anchor_bottom = 0.82
-	plate.offset_left = -210
+	plate.offset_left = -250
 	plate.offset_right = 0
-	plate.offset_bottom = 128
+	plate.offset_bottom = 148
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_theme_stylebox_override("panel", UiKit.ink_panel())
 	root.add_child(plate)
@@ -355,6 +392,11 @@ func _build_ammo() -> void:
 	UiKit.style_label(mag_label, 14, false, false)
 	mag_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(mag_label)
+	ammo_row = HBoxContainer.new()
+	ammo_row.alignment = BoxContainer.ALIGNMENT_END
+	ammo_row.add_theme_constant_override("separation", 1)
+	ammo_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(ammo_row)
 
 
 func _build_scoreboard() -> void:
@@ -396,12 +438,48 @@ func _ensure_pips(max_health: float) -> void:
 	pips.clear()
 	pip_count = wanted
 	for i in wanted:
-		var pip := ColorRect.new()
-		pip.custom_minimum_size = Vector2(18, 20)
-		pip.color = Color(0.93, 0.89, 0.78, 0.95)
+		var pip := TextureRect.new()
+		pip.texture = load("res://assets/ui/health_pip.png")
+		pip.custom_minimum_size = Vector2(14, 18)
+		pip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pip.stretch_mode = TextureRect.STRETCH_SCALE
 		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pip_row.add_child(pip)
 		pips.append(pip)
+
+
+func _ensure_rounds(mag: int) -> void:
+	if ammo_rounds.size() == mag:
+		return
+	for child in ammo_row.get_children():
+		child.queue_free()
+	ammo_rounds.clear()
+	var shown := mini(mag, 20)
+	for i in shown:
+		var round := TextureRect.new()
+		round.texture = load("res://assets/ui/ammo_live.png")
+		round.custom_minimum_size = Vector2(8, 16)
+		round.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		round.stretch_mode = TextureRect.STRETCH_SCALE
+		round.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ammo_row.add_child(round)
+		ammo_rounds.append(round)
+
+
+func _build_channel_bug() -> void:
+	var bug := TextureRect.new()
+	bug.texture = load("res://assets/ui/channel_bug.png")
+	bug.anchor_left = 1.0
+	bug.anchor_right = 1.0
+	bug.anchor_top = 0.0
+	bug.offset_left = -236
+	bug.offset_right = -16
+	bug.offset_top = 58
+	bug.offset_bottom = 106
+	bug.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bug.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	bug.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bug)
 
 
 func _process(_delta: float) -> void:
@@ -430,14 +508,15 @@ func _process(_delta: float) -> void:
 	health_label.text = "%d" % int(player.health)
 	_ensure_pips(player.MAX_HEALTH)
 	var ratio: float = clampf(player.health / max(player.MAX_HEALTH, 1.0), 0.0, 1.0)
+	health_fill.anchor_right = ratio
 	var lit := ratio * float(pips.size())
 	for i in pips.size():
 		if float(i) + 1.0 <= lit:
-			pips[i].color = Color(0.93, 0.89, 0.78, 0.95)
+			pips[i].modulate = Color(1, 1, 1, 1)
 		elif float(i) < lit:
-			pips[i].color = Color(0.93, 0.89, 0.78, 0.45)
+			pips[i].modulate = Color(1, 1, 1, 0.45)
 		else:
-			pips[i].color = Color(0.18, 0.16, 0.14, 0.8)
+			pips[i].modulate = Color(0.25, 0.22, 0.2, 0.7)
 	if ratio <= 0.3:
 		health_label.add_theme_color_override("font_color", Color(0.92, 0.38, 0.28))
 	else:
@@ -448,10 +527,17 @@ func _process(_delta: float) -> void:
 		mag_label.text = "REELING"
 	else:
 		mag_label.text = "%d / %d" % [player.ammo, player.MAG_SIZE]
+	_ensure_rounds(player.MAG_SIZE)
+	var live_ratio := 0.0 if player.MAG_SIZE <= 0 else float(player.ammo) / float(player.MAG_SIZE)
+	for i in ammo_rounds.size():
+		var live: bool = float(i) / float(maxi(ammo_rounds.size(), 1)) < live_ratio and player.reloading <= 0.0
+		ammo_rounds[i].texture = load("res://assets/ui/ammo_live.png" if live else "res://assets/ui/ammo_spent.png")
 
 	_refresh_abilities(player)
 	score_label.text = _score_text()
-	ult_fill.anchor_right = clampf(player.ult_charge / 100.0, 0.0, 1.0)
+	ult_bar.value = player.ult_charge
+	ult_icon.texture = UiKit.ability_icon(str(player.kit.ult))
+	ult_bar.modulate = Color(1.15, 1.05, 0.75) if player.ult_charge >= 100.0 else Color.WHITE
 	ult_label.text = "READY" if player.ult_charge >= 100.0 else "%d%%" % int(player.ult_charge)
 	var wait: float = match_ref.respawn_left(player)
 	if not player.alive and wait > 0.0:
@@ -497,6 +583,7 @@ func _refresh_abilities(player: Node) -> void:
 	for i in ability_slots.size():
 		var slot: Dictionary = ability_slots[i]
 		slot.name.text = names[i].to_upper()
+		slot.icon.texture = UiKit.ability_icon(names[i])
 		var value: float = cds[i]
 		if value < 0.0:
 			slot.cd.text = "ON"

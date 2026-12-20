@@ -258,3 +258,22 @@ static func portrait(hero_name: String) -> Texture2D:
 	if ResourceLoader.exists(path):
 		return load(path)
 	return load("res://assets/ui/portraits/racket.png")
+
+
+static func ability_icon(ability_name: String) -> Texture2D:
+	var slug := ability_name.to_lower().replace(" ", "_")
+	var path := "res://assets/ui/abilities/%s.png" % slug
+	if ResourceLoader.exists(path):
+		return load(path)
+	return load("res://assets/ui/ability_slot.png")
+
+
+static func broadcast_overlay() -> ColorRect:
+	var overlay := ColorRect.new()
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.color = Color(1, 1, 1, 1)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/ui/broadcast.gdshader")
+	overlay.material = mat
+	return overlay
