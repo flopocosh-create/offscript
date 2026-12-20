@@ -257,6 +257,10 @@ func _test_reload_motion(match_node: Node) -> void:
 	if drum:
 		drum_y = drum.position.y
 	print("RELOAD gun_pitch=", gun_pitch, " drum_y=", drum_y)
+	var flash = player.view_gun.get_node_or_null("Muzzle")
+	var flash_card: bool = flash is Sprite3D
+	var flash_on: bool = flash != null and flash.visible
+	print("RELOAD flash_card=", flash_card, " flash_visible=", flash_on)
 	player.reloading = 0.0
 	player.ammo = player.MAG_SIZE
 	player._apply_look(0.016)
@@ -264,6 +268,10 @@ func _test_reload_motion(match_node: Node) -> void:
 		_fail("reload did not tip the weapon, pitch=%.1f" % gun_pitch)
 	elif drum != null and drum_y > -0.12:
 		_fail("reload did not drop the drum, y=%.3f" % drum_y)
+	elif flash_card:
+		_fail("reload muzzle is still a textured card")
+	elif flash_on:
+		_fail("reload left the muzzle flash visible")
 	else:
 		print("RELOAD_MOTION_OK")
 
@@ -307,18 +315,22 @@ func _test_ragdoll(match_node: Node) -> void:
 	for child in match_node.get_children():
 		if str(child.name).begins_with("Ragdoll"):
 			ragdoll = child
-	var parts := 0
+	var loose_parts := 0
 	var pins := 0
+	var intact := false
 	if ragdoll != null:
+		intact = ragdoll.find_child("Head", true, false) != null and ragdoll.find_child("Torso", true, false) != null
 		for child in ragdoll.get_children():
 			if child is RigidBody3D:
-				parts += 1
+				loose_parts += 1
 			elif child is PinJoint3D:
 				pins += 1
 	var still_has_head := figure.find_child("Head", true, false) != null
-	print("RAGDOLL parts=", parts, " pins=", pins, " figure_kept=", still_has_head)
-	if ragdoll == null or parts < 4 or pins < 3:
-		_fail("part ragdoll did not assemble, parts=%d pins=%d" % [parts, pins])
+	print("RAGDOLL intact=", intact, " loose_parts=", loose_parts, " pins=", pins, " figure_kept=", still_has_head)
+	if ragdoll == null or not intact:
+		_fail("death body did not stay one readable figure")
+	elif loose_parts > 0 or pins > 0:
+		_fail("loose part ragdoll is still active, parts=%d pins=%d" % [loose_parts, pins])
 	elif not still_has_head:
 		_fail("ragdoll stripped the living figure")
 	else:

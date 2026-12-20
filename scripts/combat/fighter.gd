@@ -96,7 +96,7 @@ var figure: Node3D
 var head_body: StaticBody3D
 var body_shape: CollisionShape3D
 
-const PartRagdoll := preload("res://scripts/combat/part_ragdoll.gd")
+const BodyFall := preload("res://scripts/combat/part_ragdoll.gd")
 # Degrees. The previous 0.22 deg kick was invisible on the crosshair.
 const RECOIL_PITCH := [1.45, 1.7, 1.95, 2.15, 2.0, 1.8, 1.55, 1.45, 1.7, 1.9, 1.75, 1.5]
 const RECOIL_YAW := [0.0, 0.28, -0.34, 0.4, -0.26, 0.22, -0.38, 0.3, -0.2, 0.28, -0.32, 0.14]
@@ -236,7 +236,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	if is_local_player and alive:
+		# Flash lifetime cannot depend on physics ticks. A paused or frozen
+		# fighter must still drop the muzzle flash before reload tips the gun up.
+		muzzle_left = max(0.0, muzzle_left - delta)
 		_apply_look(delta)
+		_update_muzzle_flash()
 
 
 func _physics_process(delta: float) -> void:
@@ -739,6 +743,8 @@ func _combat() -> void:
 
 func _begin_reload() -> void:
 	reloading = RELOAD_TIME * (0.72 if ult_left > 0.0 else 1.0)
+	muzzle_left = 0.0
+	_update_muzzle_flash()
 	AudioDirector.play_at("reload", global_position, randf_range(0.95, 1.05))
 
 
@@ -814,10 +820,10 @@ func _fire() -> void:
 	if match_ref != null and match_ref.has_method("request_shot") and (Game.mode == Game.Mode.HOST or Game.mode == Game.Mode.CLIENT):
 		match_ref.request_shot(origin, base_dir, ricochets)
 	muzzle_left = 0.045
+	_update_muzzle_flash()
 	if view_gun != null:
 		var flash := view_gun.get_node_or_null("Muzzle")
 		if flash:
-			flash.modulate.a = 1.0
 			flash.rotation_degrees.z = randf() * 180.0
 	if is_local_player:
 		AudioDirector.play("gunshot", randf_range(0.94, 1.06))
@@ -981,7 +987,7 @@ func _spawn_ragdoll(killer: Node) -> void:
 	var kick := Vector3(0, 2.6, 0)
 	if killer != null:
 		kick += (global_position - killer.global_position).normalized() * 3.4
-	PartRagdoll.spawn(match_ref, figure, kick)
+	BodyFall.spawn(match_ref, figure, kick)
 
 
 func _elimination_burst() -> void:
@@ -1083,7 +1089,8 @@ func _hose(amount: Vector3) -> void:
 
 func _animate_presentation(delta: float) -> void:
 	anim_time += delta
-	muzzle_left = max(0.0, muzzle_left - delta)
+	if not is_local_player:
+		muzzle_left = max(0.0, muzzle_left - delta)
 	var planar := Vector2(velocity.x, velocity.z).length()
 	FigureBuilder.animate_figure(figure, planar, anim_time, muzzle_left > 0.0, getaway_left > 0.0)
 	if figure != null:
@@ -1096,10 +1103,17 @@ func _animate_presentation(delta: float) -> void:
 		figure.rotation.z = sin(flinch * 40.0) * 0.08
 	elif figure != null:
 		figure.rotation.z = 0.0
-	if view_gun != null:
-		var flash := view_gun.get_node_or_null("Muzzle")
-		if flash:
-			flash.modulate.a = 1.0 if muzzle_left > 0.0 else 0.0
+	_update_muzzle_flash()
+
+
+func _update_muzzle_flash() -> void:
+	if view_gun == null:
+		return
+	var flash := view_gun.get_node_or_null("Muzzle")
+	if flash == null:
+		return
+	# Reload tips the barrel into the camera. Never leave a flash card on screen.
+	flash.visible = muzzle_left > 0.0 and reloading <= 0.0 and alive
 
 
 func _footsteps(delta: float) -> void:

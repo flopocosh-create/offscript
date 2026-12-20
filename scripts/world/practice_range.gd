@@ -193,29 +193,52 @@ func _platform(at: Vector3) -> void:
 
 
 func _bottle(at: Vector3) -> void:
-	var prop := _prop_body(at + Vector3(0, 0.42, 0), 16.0, Color(0.18, 0.28, 0.2), "BOTTLE")
-	_prop_mesh(prop, _cyl(0.11, 0.62), Vector3.ZERO, Color(0.18, 0.32, 0.22))
-	_prop_mesh(prop, _cyl(0.045, 0.18), Vector3(0, 0.38, 0), Color(0.16, 0.24, 0.18))
-	_prop_shape(prop, Vector3(0.24, 0.84, 0.24))
+	var prop := _prop_body(at + Vector3(0, 0.46, 0), 16.0, Color(0.18, 0.28, 0.2), "BOTTLE")
+	var glass := _glass_mat(Color(0.22, 0.42, 0.28))
+	var dark := _glass_mat(Color(0.12, 0.22, 0.16))
+	_prop_mesh_mat(prop, _cyl(0.13, 0.05), Vector3(0, -0.4, 0), dark)
+	_prop_mesh_mat(prop, _taper(0.125, 0.12, 0.5), Vector3(0, -0.12, 0), glass)
+	_prop_mesh_mat(prop, _taper(0.055, 0.12, 0.16), Vector3(0, 0.2, 0), glass)
+	_prop_mesh_mat(prop, _cyl(0.048, 0.2), Vector3(0, 0.36, 0), glass)
+	_prop_mesh_mat(prop, _cyl(0.062, 0.035), Vector3(0, 0.47, 0), dark)
+	_prop_mesh_mat(prop, _cyl(0.05, 0.04), Vector3(0, 0.5, 0), FigureBuilder.material_for("Trim", false))
+	_prop_mesh_mat(prop, _box(Vector3(0.16, 0.14, 0.02)), Vector3(0, -0.1, 0.12), FigureBuilder.material_for("Wood", false))
+	_prop_shape(prop, Vector3(0.28, 0.96, 0.28))
 
 
 func _crate(at: Vector3) -> void:
-	var prop := _prop_body(at + Vector3(0, 0.45, 0), 28.0, Color(0.55, 0.4, 0.26), "CRATE")
-	_prop_mesh(prop, _box(Vector3(0.72, 0.72, 0.72)), Vector3.ZERO, Color(0.58, 0.42, 0.26))
-	_prop_mesh(prop, _box(Vector3(0.76, 0.06, 0.76)), Vector3(0, 0.2, 0), Color(0.32, 0.22, 0.14))
-	_prop_mesh(prop, _box(Vector3(0.76, 0.06, 0.76)), Vector3(0, -0.2, 0), Color(0.32, 0.22, 0.14))
-	_prop_shape(prop, Vector3(0.74, 0.74, 0.74))
+	var prop := _prop_body(at + Vector3(0, 0.42, 0), 28.0, Color(0.55, 0.4, 0.26), "CRATE")
+	var wood := FigureBuilder.material_for("Wood", false)
+	var trim := FigureBuilder.material_for("Trim", false)
+	var metal := FigureBuilder.material_for("Metal", false)
+	_prop_mesh_mat(prop, _box(Vector3(0.7, 0.68, 0.7)), Vector3.ZERO, wood)
+	_prop_mesh_mat(prop, _box(Vector3(0.74, 0.05, 0.74)), Vector3(0, 0.36, 0), wood)
+	for y in [-0.22, 0.0, 0.22]:
+		_prop_mesh_mat(prop, _box(Vector3(0.72, 0.025, 0.72)), Vector3(0, y, 0), trim)
+	for xz in [Vector3(0.34, 0, 0.34), Vector3(0.34, 0, -0.34), Vector3(-0.34, 0, 0.34), Vector3(-0.34, 0, -0.34)]:
+		_prop_mesh_mat(prop, _box(Vector3(0.07, 0.72, 0.07)), xz, trim)
+	_prop_mesh_mat(prop, _box(Vector3(0.76, 0.045, 0.08)), Vector3(0, 0.18, 0.34), metal)
+	_prop_mesh_mat(prop, _box(Vector3(0.76, 0.045, 0.08)), Vector3(0, -0.18, 0.34), metal)
+	_prop_mesh_mat(prop, _box(Vector3(0.08, 0.045, 0.76)), Vector3(0.34, 0.18, 0), metal)
+	_prop_mesh_mat(prop, _box(Vector3(0.08, 0.045, 0.76)), Vector3(-0.34, -0.18, 0), metal)
+	_prop_shape(prop, Vector3(0.76, 0.78, 0.76))
 
 
 func _window(at: Vector3) -> void:
-	var prop := _prop_body(at + Vector3(0, 1.35, 0), 18.0, Color(0.55, 0.62, 0.64), "WINDOW")
-	_prop_mesh(prop, _box(Vector3(1.7, 1.55, 0.06)), Vector3.ZERO, Color(0.55, 0.66, 0.68))
-	_prop_mesh(prop, _box(Vector3(1.86, 0.1, 0.1)), Vector3(0, 0.78, 0), Color(0.42, 0.3, 0.2))
-	_prop_mesh(prop, _box(Vector3(1.86, 0.1, 0.1)), Vector3(0, -0.78, 0), Color(0.42, 0.3, 0.2))
-	_prop_mesh(prop, _box(Vector3(0.1, 1.66, 0.1)), Vector3(-0.88, 0, 0), Color(0.42, 0.3, 0.2))
-	_prop_mesh(prop, _box(Vector3(0.1, 1.66, 0.1)), Vector3(0.88, 0, 0), Color(0.42, 0.3, 0.2))
-	_prop_mesh(prop, _box(Vector3(0.06, 1.5, 0.04)), Vector3.ZERO, Color(0.42, 0.3, 0.2))
-	_prop_shape(prop, Vector3(1.7, 1.55, 0.1))
+	var prop := _prop_body(at + Vector3(0, 1.28, 0), 18.0, Color(0.55, 0.62, 0.64), "WINDOW")
+	var wood := FigureBuilder.material_for("Wood", false)
+	var glass := _glass_mat(Color(0.62, 0.74, 0.78))
+	var trim := FigureBuilder.material_for("Trim", false)
+	_prop_mesh_mat(prop, _box(Vector3(1.92, 0.12, 0.14)), Vector3(0, 0.86, 0), wood)
+	_prop_mesh_mat(prop, _box(Vector3(2.04, 0.1, 0.22)), Vector3(0, -0.9, 0.02), wood)
+	_prop_mesh_mat(prop, _box(Vector3(0.12, 1.72, 0.14)), Vector3(-0.9, 0, 0), wood)
+	_prop_mesh_mat(prop, _box(Vector3(0.12, 1.72, 0.14)), Vector3(0.9, 0, 0), wood)
+	_prop_mesh_mat(prop, _box(Vector3(0.06, 1.6, 0.08)), Vector3.ZERO, wood)
+	_prop_mesh_mat(prop, _box(Vector3(1.68, 0.06, 0.08)), Vector3.ZERO, wood)
+	for pane in [Vector3(-0.42, 0.4, 0.01), Vector3(0.42, 0.4, 0.01), Vector3(-0.42, -0.4, 0.01), Vector3(0.42, -0.4, 0.01)]:
+		_prop_mesh_mat(prop, _box(Vector3(0.76, 0.72, 0.03)), pane, glass)
+		_prop_mesh_mat(prop, _box(Vector3(0.18, 0.03, 0.01)), pane + Vector3(-0.18, 0.16, 0.02), trim)
+	_prop_shape(prop, Vector3(1.92, 1.82, 0.16))
 
 
 func _prop_body(at: Vector3, p_health: float, tint: Color, label: String) -> StaticBody3D:
@@ -228,13 +251,26 @@ func _prop_body(at: Vector3, p_health: float, tint: Color, label: String) -> Sta
 
 
 func _prop_mesh(prop: Node3D, mesh: Mesh, at: Vector3, tint: Color) -> void:
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
+	_prop_mesh_mat(prop, mesh, at, mat)
+
+
+func _prop_mesh_mat(prop: Node3D, mesh: Mesh, at: Vector3, mat: Material) -> void:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
 	node.material_override = mat
 	node.position = at
 	prop.add_child(node)
+
+
+func _glass_mat(color: Color) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/toon.gdshader")
+	mat.set_shader_parameter("albedo", color)
+	mat.set_shader_parameter("shade_floor", 0.42)
+	mat.set_shader_parameter("rim_strength", 0.7)
+	return mat
 
 
 func _prop_shape(prop: Node3D, size: Vector3) -> void:
@@ -252,9 +288,13 @@ func _box(size: Vector3) -> BoxMesh:
 
 
 func _cyl(radius: float, height: float) -> CylinderMesh:
+	return _taper(radius, radius, height)
+
+
+func _taper(top: float, bottom: float, height: float) -> CylinderMesh:
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = radius
-	cyl.bottom_radius = radius
+	cyl.top_radius = top
+	cyl.bottom_radius = bottom
 	cyl.height = height
 	return cyl
 

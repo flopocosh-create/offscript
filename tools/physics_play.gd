@@ -72,6 +72,13 @@ func _initialize() -> void:
 	print("PLAY_RIDE dx=", player.global_position.x - ride_start.x, " lift_x=", lift.global_position.x, " floor=", player.is_on_floor())
 	await _save("04-platform.png")
 
+	player.global_position = Vector3(-16.2, 0.2, 5.4)
+	player.yaw = 0.0
+	player.pitch = deg_to_rad(-10.0)
+	player._apply_look(0.0)
+	await _settle(0.15)
+	await _save("11-props.png")
+
 	var crate = match_node.world.get_node_or_null("CRATE")
 	player.global_position = Vector3(-16.5, 0.2, 6.0)
 	player.yaw = 0.0
@@ -114,40 +121,70 @@ func _initialize() -> void:
 	print("PLAY_KICK pitch_deg=", rad_to_deg(player.pitch), " gun_rot=", player.view_gun.rotation_degrees)
 	await _save("07-recoil-kick.png")
 	player.ammo = 3
+	player.muzzle_left = 0.0
 	player._begin_reload()
 	player.reloading = player.RELOAD_TIME * 0.5
 	player._apply_look(0.016)
-	print("PLAY_RELOAD gun_pitch=", player.view_gun.rotation_degrees.x)
+	player._update_muzzle_flash()
+	var flash = player.view_gun.get_node_or_null("Muzzle")
+	var flash_visible: bool = flash != null and flash.visible
+	var flash_card: bool = flash is Sprite3D
+	print("PLAY_RELOAD gun_pitch=", player.view_gun.rotation_degrees.x, " flash_visible=", flash_visible, " flash_card=", flash_card)
 	await _save("08-reload.png")
 	player.reloading = 0.0
 	player.ammo = player.MAG_SIZE
-	player._hose(Vector3(0.86, 1.22, 0.86))
-	player._apply_look(0.016)
-	await _save("09-jump-stretch.png")
-	player._hose(Vector3.ONE)
 	player.set_physics_process(true)
+	player._apply_look(0.0)
+	var stretch_target = _find(match_node, "NEAR")
+	var rest_target = _find(match_node, "MID")
+	if stretch_target != null:
+		var stretch_figure := stretch_target.get_node_or_null("Figure") as Node3D
+		if stretch_figure:
+			stretch_figure.scale = Vector3(0.78, 1.38, 0.78)
+	if rest_target != null:
+		var rest_figure := rest_target.get_node_or_null("Figure") as Node3D
+		if rest_figure:
+			rest_figure.scale = Vector3.ONE
+	player.global_position = Vector3(1.6, 0.2, -4.6)
+	player.yaw = deg_to_rad(-18.0)
+	player.pitch = _pitch_to(player, stretch_target, 1.35)
+	player.velocity = Vector3.ZERO
+	player._hose(Vector3(0.78, 1.38, 0.78))
+	player._apply_look(0.0)
+	await _settle(0.12)
+	print("PLAY_STRETCH near_scale=", stretch_target.get_node("Figure").scale if stretch_target else Vector3.ZERO, " hose=", player.hose)
+	await _save("09-jump-stretch.png")
+	if stretch_target != null:
+		var reset_figure := stretch_target.get_node_or_null("Figure") as Node3D
+		if reset_figure:
+			reset_figure.scale = Vector3.ONE
+	player._hose(Vector3.ONE)
+	player.global_position = Vector3(0, 0.2, 0)
+	player.yaw = 0.0
+	player.pitch = 0.0
+	player._apply_look(0.0)
 	var victim = _find(match_node, "NEAR")
 	if victim != null and victim.has_method("apply_damage"):
 		victim.apply_damage(999.0, player, false)
 		await physics_frame
 		await physics_frame
 	var ragdolls := 0
+	var loose_parts := 0
 	for child in match_node.get_children():
 		if str(child.name).begins_with("Ragdoll"):
 			ragdolls += 1
-	print("PLAY_RAGDOLL count=", ragdolls)
-	player.global_position = Vector3(0, 0.2, -5.5)
-	player.yaw = 0.0
-	player.pitch = deg_to_rad(-8.0)
+			for part in child.get_children():
+				if part is RigidBody3D:
+					loose_parts += 1
+	print("PLAY_RAGDOLL count=", ragdolls, " loose_parts=", loose_parts)
+	player.global_position = Vector3(2.5, 0.25, -6.6)
+	var fallen := Vector3(0.0, 0.45, -8.0)
+	var look: Vector3 = fallen - player.eye_position()
+	player.yaw = atan2(-look.x, -look.z)
+	player.pitch = atan2(look.y, Vector2(look.x, look.z).length())
 	player._apply_look(0.0)
-	await _settle(0.2)
+	await _settle(0.45)
 	await _save("10-ragdoll.png")
-	player.global_position = Vector3(-16.5, 0.2, 5.2)
-	player.yaw = 0.0
-	player.pitch = deg_to_rad(-8.0)
-	player._apply_look(0.0)
-	await _settle(0.15)
-	await _save("11-props.png")
 	await _profile("range")
 	print("PLAY_OK")
 	quit(0)
