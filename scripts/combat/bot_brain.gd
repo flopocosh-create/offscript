@@ -4,6 +4,8 @@ extends Node
 
 const SQUARE_RADIUS := 7.6
 const HOLD_RADIUS := 5.6
+const FOUNTAIN_HALF := 2.5
+const FOUNTAIN_CLEAR := 1.25
 
 var fighter: CharacterBody3D
 var think_timer := 0.0
@@ -16,6 +18,8 @@ var reaction_left := 0.0
 var burst_left := 0
 var burst_pause := 0.0
 var slot := 0
+var path_waypoint := Vector3.INF
+var path_goal := Vector3.INF
 
 
 func think(delta: float) -> void:
@@ -101,7 +105,7 @@ func _fight_target(delta: float, difficulty: int, on_square: bool, contesting: b
 		fighter.want_reload = fighter.ammo <= 4
 		return
 	elif not los:
-		_seek(_around_fountain(_flank_point(target)), delta)
+		_seek(_flank_point(target), delta)
 		fighter.want_fire = false
 		fighter.want_reload = fighter.ammo <= 4
 		return
@@ -150,6 +154,9 @@ func _push_square(delta: float, _square_state: Array) -> void:
 func _try_shoot(_delta: float, difficulty: int, fighting: bool) -> void:
 	fighter.want_fire = false
 	if target == null or not target.alive:
+		return
+	# A walking player who is not shooting should not eat chip damage on normal.
+	if _passive_walker(target) and difficulty <= 1:
 		return
 	if not _has_los(target):
 		return
@@ -218,7 +225,7 @@ func _should_peel(on_square: bool, square_state: Array) -> bool:
 
 
 func _seek(point: Vector3, delta: float) -> void:
-	point = _around_fountain(point)
+	point = _route_around_fountain(point)
 	var to := point - fighter.global_position
 	var desired_yaw := atan2(-to.x, -to.z)
 	fighter.yaw = lerp_angle(fighter.yaw, desired_yaw, clamp(3.4 * delta, 0.0, 1.0))
@@ -233,24 +240,73 @@ func _hold_point() -> Vector3:
 	return Vector3(cos(angle) * radius, 0.0, sin(angle) * radius + z_bias)
 
 
-func _around_fountain(point: Vector3) -> Vector3:
+func _route_around_fountain(dest: Vector3) -> Vector3:
 	var from: Vector3 = fighter.global_position
-	var flat_from := Vector2(from.x, from.z)
-	var flat_to := Vector2(point.x, point.z)
-	var span := flat_to - flat_from
-	var length := span.length()
-	if length < 0.2:
-		return point
-	var dir := span / length
-	var closest := clampf(-flat_from.dot(dir), 0.0, length)
-	var nearest := flat_from + dir * closest
-	if nearest.length() > 3.4:
-		return point
-	var side := Vector2(-dir.y, dir.x)
-	if side.dot(flat_from) < 0.0:
-		side = -side
-	var waypoint := side.normalized() * 6.2
-	return Vector3(waypoint.x, 0.0, waypoint.y)
+	if path_goal.distance_to(dest) > 1.6:
+		path_waypoint = Vector3.INF
+		path_goal = dest
+	if path_waypoint != Vector3.INF:
+		var remain := Vector2(from.x - path_waypoint.x, from.z - path_waypoint.z).length()
+		if remain > 1.05 and _segment_hits_fountain(from, dest):
+			return path_waypoint
+		path_waypoint = Vector3.INF
+	if not _segment_hits_fountain(from, dest):
+		return dest
+	path_waypoint = _fountain_corner(from, dest)
+	path_goal = dest
+	return path_waypoint
+
+
+func _fountain_corner(from: Vector3, dest: Vector3) -> Vector3:
+	var half := FOUNTAIN_HALF + FOUNTAIN_CLEAR
+	var corners := [
+		Vector3(half, 0.0, half),
+		Vector3(half, 0.0, -half),
+		Vector3(-half, 0.0, half),
+		Vector3(-half, 0.0, -half),
+	]
+	var best: Vector3 = corners[0]
+	var best_cost := 9999.0
+	for corner in corners:
+		if _segment_hits_fountain(from, corner) and Vector2(from.x, from.z).length() > half + 0.2:
+			continue
+		var cost: float = from.distance_to(corner) + corner.distance_to(dest)
+		if cost < best_cost:
+			best_cost = cost
+			best = corner
+	return best
+
+
+func _segment_hits_fountain(from: Vector3, dest: Vector3) -> bool:
+	var half := FOUNTAIN_HALF + FOUNTAIN_CLEAR * 0.35
+	return _segment_hits_aabb(Vector2(from.x, from.z), Vector2(dest.x, dest.z), half)
+
+
+func _segment_hits_aabb(a: Vector2, b: Vector2, half: float) -> bool:
+	var delta := b - a
+	var tmin := 0.0
+	var tmax := 1.0
+	for axis in 2:
+		var origin := a[axis]
+		var dir := delta[axis]
+		var min_b := -half
+		var max_b := half
+		if abs(dir) < 0.0001:
+			if origin < min_b or origin > max_b:
+				return false
+			continue
+		var inv := 1.0 / dir
+		var t1 := (min_b - origin) * inv
+		var t2 := (max_b - origin) * inv
+		if t1 > t2:
+			var tmp := t1
+			t1 = t2
+			t2 = tmp
+		tmin = max(tmin, t1)
+		tmax = min(tmax, t2)
+		if tmin > tmax:
+			return false
+	return tmax >= 0.0 and tmin <= 1.0
 
 
 func _pick_target() -> Node:
@@ -271,6 +327,8 @@ func _pick_target() -> Node:
 		if other.is_local_player:
 			d += 7.5 if difficulty <= 1 else 2.4
 			d += float(_allies_targeting(other)) * 4.5
+			if _passive_walker(other) and difficulty <= 1:
+				d += 22.0
 		if d < best_d:
 			best_d = d
 			best = other
@@ -334,6 +392,14 @@ func _has_los(other: Node) -> bool:
 		return true
 	var collider = hit.collider
 	return collider != null and collider.has_meta("fighter") and collider.get_meta("fighter") == other
+
+
+func _passive_walker(other: Node) -> bool:
+	if other == null or not other.is_local_player:
+		return false
+	if Game.mode != Game.Mode.TEAM:
+		return false
+	return not other.want_fire
 
 
 func _flat_len(pos: Vector3) -> float:

@@ -10,8 +10,11 @@ func _initialize() -> void:
 	await _test_falloff()
 	await _test_bind_slow()
 	await _test_respawn()
+	await _test_movement()
 	await _test_walk_forward_survival()
 	await _test_square_contest()
+	await _test_fountain_route()
+	await _test_match_progress()
 	await _test_full_roster()
 	await _test_hit_leaves_target_clear()
 	_finish()
@@ -40,8 +43,8 @@ func _test_falloff() -> void:
 	var drop: float = before - far.health
 	if drop <= 0.4:
 		_fail("far shot missed, drop=%.2f" % drop)
-	elif drop >= player.BODY_DAMAGE - 0.15:
-		_fail("far shot ignored falloff, dealt %.2f" % drop)
+	elif drop > 13.0:
+		_fail("far shot falloff was too weak, dealt %.2f" % drop)
 	else:
 		print("FALLOFF_OK ", drop)
 	near.health = near.MAX_HEALTH
@@ -120,6 +123,8 @@ func _test_walk_forward_survival() -> void:
 	Input.action_release("move_forward")
 	if not player.alive or player.deaths > 0:
 		_fail("walk-forward player was deleted on normal, hp=%.1f deaths=%d" % [player.health, player.deaths])
+	elif player.health < 190.0:
+		_fail("walk-forward player took chip damage, hp=%.1f" % player.health)
 	else:
 		print("WALK_OK hp=", player.health, " pos=", player.global_position)
 
@@ -151,6 +156,74 @@ func _test_square_contest() -> void:
 		_fail("square was never contested, ink=%d reel=%d" % [ink_seen, reel_seen])
 	else:
 		print("CONTEST_OK ink=", ink_seen, " reel=", reel_seen, " contested_samples=", contested)
+
+
+func _test_movement() -> void:
+	var match_node = await _open_match(root.get_node("Game").Mode.TEAM, "Racket")
+	if match_node == null:
+		return
+	var player = match_node.local_player
+	if player == null:
+		_fail("no player for movement")
+		return
+	var start: Vector3 = player.global_position
+	Input.action_press("move_forward")
+	for i in 24:
+		await physics_frame
+	Input.action_release("move_forward")
+	var moved: float = player.global_position.distance_to(start)
+	if moved < 1.0:
+		_fail("player movement was too short, moved=%.2f" % moved)
+	else:
+		print("MOVE_OK ", moved)
+
+
+func _test_fountain_route() -> void:
+	var match_node = await _open_match(root.get_node("Game").Mode.TEAM, "Racket")
+	if match_node == null:
+		return
+	var jammed := 0
+	var reached := 0
+	var t := 0.0
+	while t < 5.5:
+		await create_timer(0.25).timeout
+		t += 0.25
+		var on_square := 0
+		for fighter in match_node.fighters:
+			if not fighter.alive or not fighter.is_bot:
+				continue
+			var flat := Vector2(fighter.global_position.x, fighter.global_position.z)
+			if flat.length() <= 7.6:
+				on_square += 1
+			var speed := Vector2(fighter.velocity.x, fighter.velocity.z).length()
+			if flat.length() < 3.5 and speed < 0.45:
+				jammed += 1
+		reached = max(reached, on_square)
+	if reached < 6:
+		_fail("bots did not route onto the square, reached=%d jammed=%d" % [reached, jammed])
+	elif jammed > 3:
+		_fail("bots jammed on the fountain, jammed_samples=%d" % jammed)
+	else:
+		print("FOUNTAIN_OK reached=", reached, " jammed=", jammed)
+
+
+func _test_match_progress() -> void:
+	var match_node = await _open_match(root.get_node("Game").Mode.TEAM, "Racket")
+	if match_node == null:
+		return
+	for fighter in match_node.fighters:
+		fighter.set_physics_process(false)
+		if fighter.team == 0:
+			fighter.global_position = Vector3(randf_range(-2.0, 2.0), 0.2, randf_range(-2.0, 2.0))
+		else:
+			fighter.global_position = Vector3(18, 0.2, -18)
+	await create_timer(1.2).timeout
+	if match_node.team_scores[0] < 1:
+		_fail("holding the square did not advance the match, score=%s" % str(match_node.team_scores))
+	elif match_node.team_scores[1] != 0:
+		_fail("empty team scored during match progress check")
+	else:
+		print("PROGRESS_OK score=", match_node.team_scores[0])
 
 
 func _test_full_roster() -> void:

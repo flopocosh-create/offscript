@@ -10,9 +10,9 @@ const JUMP_VELOCITY := 8.6
 const RESPAWN_PROTECT := 1.35
 const COYOTE := 0.12
 const JUMP_BUFFER := 0.14
-const GROUND_ACCEL := 78.0
-const GROUND_FRICTION := 86.0
-const AIR_ACCEL := 24.0
+const GROUND_ACCEL := 92.0
+const GROUND_FRICTION := 98.0
+const AIR_ACCEL := 30.0
 const OUT_OF_COMBAT := 3.4
 const REGEN_PER_SEC := 18.0
 
