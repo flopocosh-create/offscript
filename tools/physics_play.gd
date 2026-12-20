@@ -19,7 +19,7 @@ func _initialize() -> void:
 	await _settle(1.2)
 	var match_node := current_scene
 	var player = match_node.local_player
-	_save("01-range-spawn.png")
+	await _save("01-range-spawn.png")
 	await _profile("spawn")
 
 	player.global_position = Vector3(12.5, 0.25, 6.3)
@@ -40,7 +40,7 @@ func _initialize() -> void:
 	player._apply_look(0.0)
 	await _settle(0.2)
 	print("PLAY_STAIRS peak=", stair_peak, " pos=", player.global_position)
-	_save("02-stairs.png")
+	await _save("02-stairs.png")
 
 	player.global_position = Vector3(-13.0, 0.3, 6.4)
 	player.yaw = 0.0
@@ -58,7 +58,7 @@ func _initialize() -> void:
 	player._apply_look(0.0)
 	await _settle(0.2)
 	print("PLAY_SLOPE peak=", slope_peak, " pos=", player.global_position, " floor=", player.is_on_floor())
-	_save("03-slope.png")
+	await _save("03-slope.png")
 
 	var lift = match_node.world.moving_platform
 	player.global_position = lift.global_position + Vector3(0, 0.3, 0)
@@ -70,12 +70,12 @@ func _initialize() -> void:
 	for i in 36:
 		await physics_frame
 	print("PLAY_RIDE dx=", player.global_position.x - ride_start.x, " lift_x=", lift.global_position.x, " floor=", player.is_on_floor())
-	_save("04-platform.png")
+	await _save("04-platform.png")
 
 	var crate = match_node.world.get_node_or_null("CRATE")
 	player.global_position = Vector3(-16.5, 0.2, 6.0)
 	player.yaw = 0.0
-	player.pitch = _pitch_to(player, crate, 0.45)
+	player.pitch = _pitch_to(player, crate, 0.0)
 	player._apply_look(0.0)
 	player.ammo = player.MAG_SIZE
 	player.reloading = 0.0
@@ -88,7 +88,7 @@ func _initialize() -> void:
 	if match_node.world.debris_pool != null:
 		debris_live = match_node.world.debris_pool.live_count()
 	print("PLAY_PROP broken=", crate.broken, " debris=", debris_live)
-	_save("05-destructible.png")
+	await _save("05-destructible.png")
 
 	var near = _find(match_node, "NEAR")
 	player.global_position = Vector3(0, 0.2, 0)
@@ -102,7 +102,52 @@ func _initialize() -> void:
 	player._fire()
 	await physics_frame
 	print("PLAY_SHOT drop=", before - near.health, " pitch=", player.pitch)
-	_save("06-crosshair-shot.png")
+	await _save("06-crosshair-shot.png")
+	player.pitch = 0.0
+	player.yaw = 0.0
+	player.shot_index = 0
+	player.recoil_pitch = 0.0
+	player._apply_look(0.0)
+	player.set_physics_process(false)
+	player._fire()
+	player._apply_look(0.0)
+	print("PLAY_KICK pitch_deg=", rad_to_deg(player.pitch), " gun_rot=", player.view_gun.rotation_degrees)
+	await _save("07-recoil-kick.png")
+	player.ammo = 3
+	player._begin_reload()
+	player.reloading = player.RELOAD_TIME * 0.5
+	player._apply_look(0.016)
+	print("PLAY_RELOAD gun_pitch=", player.view_gun.rotation_degrees.x)
+	await _save("08-reload.png")
+	player.reloading = 0.0
+	player.ammo = player.MAG_SIZE
+	player._hose(Vector3(0.86, 1.22, 0.86))
+	player._apply_look(0.016)
+	await _save("09-jump-stretch.png")
+	player._hose(Vector3.ONE)
+	player.set_physics_process(true)
+	var victim = _find(match_node, "NEAR")
+	if victim != null and victim.has_method("apply_damage"):
+		victim.apply_damage(999.0, player, false)
+		await physics_frame
+		await physics_frame
+	var ragdolls := 0
+	for child in match_node.get_children():
+		if str(child.name).begins_with("Ragdoll"):
+			ragdolls += 1
+	print("PLAY_RAGDOLL count=", ragdolls)
+	player.global_position = Vector3(0, 0.2, -5.5)
+	player.yaw = 0.0
+	player.pitch = deg_to_rad(-8.0)
+	player._apply_look(0.0)
+	await _settle(0.2)
+	await _save("10-ragdoll.png")
+	player.global_position = Vector3(-16.5, 0.2, 5.2)
+	player.yaw = 0.0
+	player.pitch = deg_to_rad(-8.0)
+	player._apply_look(0.0)
+	await _settle(0.15)
+	await _save("11-props.png")
 	await _profile("range")
 	print("PLAY_OK")
 	quit(0)
@@ -116,6 +161,7 @@ func _settle(seconds: float) -> void:
 
 
 func _save(name: String) -> void:
+	await RenderingServer.frame_post_draw
 	var image := root.get_viewport().get_texture().get_image()
 	var path := OUT.path_join(name)
 	image.save_png(path)

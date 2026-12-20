@@ -78,6 +78,10 @@ var coyote_left := 0.0
 var jump_buffer := 0.0
 var was_on_floor := true
 var look_delta := Vector2.ZERO
+var sway := Vector2.ZERO
+var gun_kick := 0.0
+var hose := Vector3.ONE
+var hose_target := Vector3.ONE
 var last_attacker: Node = null
 var flinch := 0.0
 var slow_left := 0.0
@@ -92,8 +96,11 @@ var figure: Node3D
 var head_body: StaticBody3D
 var body_shape: CollisionShape3D
 
-const RECOIL_PITCH := [0.22, 0.26, 0.3, 0.34, 0.32, 0.28, 0.24, 0.22, 0.26, 0.3, 0.28, 0.24]
-const RECOIL_YAW := [0.0, 0.04, -0.05, 0.06, -0.04, 0.03, -0.06, 0.05, -0.03, 0.04, -0.05, 0.02]
+const PartRagdoll := preload("res://scripts/combat/part_ragdoll.gd")
+# Degrees. The previous 0.22 deg kick was invisible on the crosshair.
+const RECOIL_PITCH := [1.45, 1.7, 1.95, 2.15, 2.0, 1.8, 1.55, 1.45, 1.7, 1.9, 1.75, 1.5]
+const RECOIL_YAW := [0.0, 0.28, -0.34, 0.4, -0.26, 0.22, -0.38, 0.3, -0.2, 0.28, -0.32, 0.14]
+const RECOVER_DEG := 8.4
 
 
 func setup(p_name: String, p_team: int, local_player: bool, bot: bool, host: Node, p_hero := "Racket") -> void:
@@ -285,10 +292,13 @@ func _tick_timers(delta: float) -> void:
 		slow_mult = 1.0
 	dash_resist = max(0.0, dash_resist - delta)
 	combat_left = max(0.0, combat_left - delta)
-	recoil = move_toward(recoil, 0.0, delta * 9.0)
+	recoil = move_toward(recoil, 0.0, delta * 7.5)
+	gun_kick = move_toward(gun_kick, 0.0, delta * 9.0)
+	hose = hose.lerp(hose_target, clamp(delta * 11.0, 0.0, 1.0))
+	hose_target = hose_target.lerp(Vector3.ONE, clamp(delta * 8.0, 0.0, 1.0))
 	# Recover the camera kick after the burst so the spray stays readable.
 	if not want_fire:
-		var recover := delta * 8.2
+		var recover := deg_to_rad(RECOVER_DEG) * delta
 		var pitch_back: float = min(abs(recoil_pitch), recover)
 		pitch -= sign(recoil_pitch) * pitch_back
 		recoil_pitch -= sign(recoil_pitch) * pitch_back
@@ -609,6 +619,7 @@ func _move(delta: float) -> void:
 		velocity.y = JUMP_VELOCITY
 		jump_buffer = 0.0
 		coyote_left = 0.0
+		_hose(Vector3(0.86, 1.22, 0.86))
 		if is_local_player:
 			AudioDirector.play("jump", randf_range(0.96, 1.05))
 	want_jump = false
@@ -619,10 +630,10 @@ func _move(delta: float) -> void:
 	if not was_on_floor and is_on_floor():
 		if is_local_player:
 			AudioDirector.play("land", randf_range(0.94, 1.06))
-		_squash(0.86)
+		_hose(Vector3(1.2, 0.72, 1.2))
 	was_on_floor = is_on_floor()
 	if figure != null:
-		figure.scale = figure.scale.lerp(Vector3.ONE, clamp(delta * 10.0, 0.0, 1.0))
+		figure.scale = hose
 
 
 func _try_step(before: Vector3, intended: Vector3) -> void:
@@ -675,15 +686,36 @@ func _apply_look(delta: float) -> void:
 		head_pivot.rotation.x = pitch
 	if view_gun != null:
 		var planar := Vector2(velocity.x, velocity.z).length()
-		var bob := sin(anim_time * (10.0 if planar > 1.2 else 2.2)) * (0.012 if planar > 1.2 else 0.004)
-		var sway_x := clampf(-look_delta.x * 0.0007, -0.03, 0.03)
-		var sway_y := clampf(look_delta.y * 0.0006, -0.025, 0.025)
-		look_delta = look_delta.lerp(Vector2.ZERO, clamp(delta * 10.0, 0.0, 1.0))
-		var reload_dip := 0.0
+		var bob_amp := 0.028 if planar > 1.2 else 0.008
+		var bob := sin(anim_time * (11.0 if planar > 1.2 else 2.4)) * bob_amp
+		var sway_goal := Vector2(
+			clampf(-look_delta.x * 0.012, -1.0, 1.0),
+			clampf(look_delta.y * 0.01, -1.0, 1.0)
+		)
+		sway = sway.lerp(sway_goal, clamp(delta * 9.0, 0.0, 1.0))
+		look_delta = look_delta.lerp(Vector2.ZERO, clamp(delta * 8.0, 0.0, 1.0))
+		var reload_t := 0.0
 		if reloading > 0.0:
-			reload_dip = sin((1.0 - reloading / max(RELOAD_TIME, 0.01)) * PI) * 0.14
-		view_gun.position = Vector3(0.22 + sway_x, -0.18 - recoil * 0.02 - reload_dip + bob + sway_y, -0.38 + recoil * 0.04)
-		view_gun.rotation_degrees = Vector3(4.0 + recoil * 6.0 + reload_dip * 28.0, 18.0 + sway_x * 30.0, -4.0 + recoil * 1.4)
+			reload_t = sin((1.0 - reloading / max(RELOAD_TIME, 0.01)) * PI)
+		var reload_dip := reload_t * 0.22
+		view_gun.position = Vector3(
+			0.22 + sway.x * 0.045,
+			-0.18 - gun_kick * 0.035 - reload_dip + bob + sway.y * 0.03,
+			-0.38 + gun_kick * 0.07
+		)
+		view_gun.rotation_degrees = Vector3(
+			4.0 + gun_kick * 11.0 + reload_t * 62.0 + sway.y * 6.0,
+			18.0 + sway.x * 14.0,
+			-4.0 + gun_kick * 3.2 + reload_t * 18.0 + sway.x * 8.0
+		)
+		view_gun.scale = Vector3(hose.x, hose.y, hose.z)
+		var drum := view_gun.get_node_or_null("Drum")
+		if drum:
+			drum.position = Vector3(0.0, -0.055 - reload_t * 0.16, -0.02)
+			drum.rotation_degrees.z = reload_t * 80.0
+		var hand_l := view_gun.get_node_or_null("HandL")
+		if hand_l:
+			hand_l.position = Vector3(-0.02, -0.055 - reload_t * 0.12, -0.12 + reload_t * 0.04)
 
 
 func _combat() -> void:
@@ -722,6 +754,7 @@ func _fire() -> void:
 	var origin := muzzle_origin()
 	var base_dir := aim_direction()
 	recoil = min(1.5, recoil + 0.32)
+	gun_kick = min(1.6, gun_kick + 0.55)
 	var kick_i := shot_index % RECOIL_PITCH.size()
 	var kick_p := deg_to_rad(RECOIL_PITCH[kick_i])
 	var kick_y := deg_to_rad(RECOIL_YAW[kick_i])
@@ -865,6 +898,7 @@ func apply_damage(amount: float, attacker: Node, headshot: bool) -> void:
 	health = max(0.0, health - amount)
 	last_attacker = attacker
 	flinch = 0.12
+	_hose(Vector3(1.16, 0.8, 1.16))
 	combat_left = OUT_OF_COMBAT
 	if attacker != null and attacker.has_method("add_ult"):
 		attacker.add_ult(amount * 0.2)
@@ -924,8 +958,6 @@ func _die(killer: Node, headshot: bool) -> void:
 	velocity = Vector3.ZERO
 	collision_layer = 0
 	head_body.collision_layer = 0
-	if figure != null:
-		figure.visible = false
 	var plate := get_node_or_null("Nameplate")
 	if plate:
 		plate.visible = false
@@ -937,47 +969,19 @@ func _die(killer: Node, headshot: bool) -> void:
 	AudioDirector.play_at("elim", global_position)
 	_elimination_burst()
 	_spawn_ragdoll(killer)
+	if figure != null:
+		figure.visible = false
 	match_ref.on_elimination(self, killer, headshot)
 
 
 func _spawn_ragdoll(killer: Node) -> void:
-	if match_ref == null:
+	if match_ref == null or figure == null:
 		return
-	var existing := 0
-	for child in match_ref.get_children():
-		if str(child.name).begins_with("Ragdoll"):
-			existing += 1
-	if existing >= 6:
-		return
-	var body := RigidBody3D.new()
-	body.name = "Ragdoll"
-	body.mass = 8.0
-	body.collision_layer = 0
-	body.collision_mask = 1
-	body.can_sleep = true
-	var mesh := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.28
-	capsule.height = 1.4
-	mesh.mesh = capsule
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.12, 0.12, 0.12)
-	mesh.material_override = mat
-	body.add_child(mesh)
-	var shape := CollisionShape3D.new()
-	var cap_shape := CapsuleShape3D.new()
-	cap_shape.radius = 0.28
-	cap_shape.height = 1.4
-	shape.shape = cap_shape
-	body.add_child(shape)
-	match_ref.add_child(body)
-	body.global_position = global_position + Vector3(0, 0.8, 0)
-	var kick := Vector3(0, 2.4, 0)
+	figure.visible = true
+	var kick := Vector3(0, 2.6, 0)
 	if killer != null:
-		kick += (global_position - killer.global_position).normalized() * 3.2
-	body.apply_impulse(kick)
-	body.apply_torque_impulse(Vector3(randf_range(-2.0, 2.0), 1.2, randf_range(-2.0, 2.0)))
-	match_ref.get_tree().create_timer(2.2).timeout.connect(body.queue_free)
+		kick += (global_position - killer.global_position).normalized() * 3.4
+	PartRagdoll.spawn(match_ref, figure, kick)
 
 
 func _elimination_burst() -> void:
@@ -1028,7 +1032,12 @@ func respawn_at(at: Vector3, face_yaw: float) -> void:
 	reloading = 0.0
 	collision_layer = 2
 	head_body.collision_layer = 4
+	hose = Vector3.ONE
+	hose_target = Vector3.ONE
+	gun_kick = 0.0
+	sway = Vector2.ZERO
 	if figure != null:
+		figure.scale = Vector3.ONE
 		figure.visible = not is_local_player
 	var plate := get_node_or_null("Nameplate")
 	if plate:
@@ -1064,10 +1073,12 @@ func _ground_friction() -> float:
 	return GROUND_FRICTION * (1.15 if hero_name == "Brute" else 1.0)
 
 
-func _squash(amount: float) -> void:
-	if figure == null:
-		return
-	figure.scale = Vector3(1.08, amount, 1.08)
+func _hose(amount: Vector3) -> void:
+	hose = amount
+	hose_target = amount
+	if figure != null:
+		figure.scale = amount
+	# Collision stays on the capsule. Only the drawn body stretches.
 
 
 func _animate_presentation(delta: float) -> void:

@@ -10,7 +10,7 @@ func _initialize() -> void:
 	var match_node := current_scene
 	if match_node == null or match_node.local_player == null:
 		_fail("range did not load")
-		_finish()
+		await _finish()
 		return
 	await _test_crosshair(match_node)
 	await _test_jump(match_node)
@@ -20,9 +20,12 @@ func _initialize() -> void:
 	await _test_ride(match_node)
 	await _test_destructible(match_node)
 	await _test_recoil(match_node)
+	await _test_reload_motion(match_node)
+	await _test_hose(match_node)
+	await _test_ragdoll(match_node)
 	var dist_60 := await _test_move_distance(match_node)
 	await _benchmark_ticks(match_node, dist_60)
-	_finish()
+	await _finish()
 
 
 func _check_engine() -> void:
@@ -164,7 +167,7 @@ func _test_destructible(match_node: Node) -> void:
 		return
 	player.global_position = Vector3(-16.5, 0.2, 6.0)
 	player.yaw = 0.0
-	player.pitch = _pitch_to(player, crate, 0.45)
+	player.pitch = _pitch_to(player, crate, 0.0)
 	player._apply_look(0.0)
 	player.ammo = player.MAG_SIZE
 	player.reloading = 0.0
@@ -223,18 +226,106 @@ func _test_recoil(match_node: Node) -> void:
 	player._apply_look(0.0)
 	player._fire()
 	var kicked: float = player.pitch
-	print("RECOIL pitch_after_shot=", kicked, " yaw=", player.yaw)
-	if kicked <= 0.001:
-		_fail("shot did not kick the camera")
+	var kicked_deg := rad_to_deg(kicked)
+	print("RECOIL pitch_deg=", kicked_deg, " yaw_deg=", rad_to_deg(player.yaw), " gun_kick=", player.gun_kick)
+	if kicked_deg < 1.0:
+		_fail("camera kick too small to read, %.2f deg" % kicked_deg)
 		return
 	player.want_fire = false
-	for i in 24:
+	await physics_frame
+	var mid_deg := rad_to_deg(player.pitch)
+	for i in 28:
 		await physics_frame
-	print("RECOIL recovered_pitch=", player.pitch)
-	if player.pitch > kicked * 0.45:
-		_fail("recoil did not recover, pitch=%.4f" % player.pitch)
+	var recovered_deg := rad_to_deg(player.pitch)
+	print("RECOIL mid_deg=", mid_deg, " recovered_deg=", recovered_deg)
+	if recovered_deg > kicked_deg * 0.45:
+		_fail("recoil did not recover, pitch=%.2f deg" % recovered_deg)
 	else:
 		print("RECOIL_OK")
+
+
+func _test_reload_motion(match_node: Node) -> void:
+	var player = match_node.local_player
+	player.ammo = 4
+	player.reloading = 0.0
+	player._begin_reload()
+	player.reloading = player.RELOAD_TIME * 0.5
+	player._apply_look(0.016)
+	var gun_pitch: float = player.view_gun.rotation_degrees.x
+	var drum = player.view_gun.get_node_or_null("Drum")
+	var drum_y := 0.0
+	if drum:
+		drum_y = drum.position.y
+	print("RELOAD gun_pitch=", gun_pitch, " drum_y=", drum_y)
+	player.reloading = 0.0
+	player.ammo = player.MAG_SIZE
+	player._apply_look(0.016)
+	if gun_pitch < 30.0:
+		_fail("reload did not tip the weapon, pitch=%.1f" % gun_pitch)
+	elif drum != null and drum_y > -0.12:
+		_fail("reload did not drop the drum, y=%.3f" % drum_y)
+	else:
+		print("RELOAD_MOTION_OK")
+
+
+func _test_hose(match_node: Node) -> void:
+	var player = match_node.local_player
+	player.global_position = Vector3(0, 0.2, 8)
+	player.velocity = Vector3.ZERO
+	player.hose = Vector3.ONE
+	await physics_frame
+	Input.action_press("jump")
+	await physics_frame
+	Input.action_release("jump")
+	var jump_scale: Vector3 = player.hose
+	var peak_stretch := jump_scale.y
+	for i in 24:
+		await physics_frame
+		peak_stretch = max(peak_stretch, player.hose.y)
+	var landed: Vector3 = player.hose
+	var capsule: CapsuleShape3D = player.body_shape.shape
+	print("HOSE jump=", jump_scale, " peak_y=", peak_stretch, " after=", landed, " capsule_r=", capsule.radius, " capsule_h=", capsule.height)
+	if peak_stretch < 1.08 and jump_scale.y < 1.08:
+		_fail("jump did not stretch the body, y=%.2f" % peak_stretch)
+	elif abs(capsule.radius - 0.34) > 0.001 or abs(capsule.height - 1.38) > 0.001:
+		_fail("hose changed the hitbox")
+	elif player.body_shape.scale != Vector3.ONE:
+		_fail("hose scaled the body collision shape")
+	else:
+		print("HOSE_OK")
+
+
+func _test_ragdoll(match_node: Node) -> void:
+	var player = match_node.local_player
+	var figure: Node3D = player.figure
+	var before := 0
+	for child in match_node.get_children():
+		if str(child.name).begins_with("Ragdoll"):
+			before += 1
+	player._spawn_ragdoll(null)
+	var ragdoll: Node = null
+	for child in match_node.get_children():
+		if str(child.name).begins_with("Ragdoll"):
+			ragdoll = child
+	var parts := 0
+	var pins := 0
+	if ragdoll != null:
+		for child in ragdoll.get_children():
+			if child is RigidBody3D:
+				parts += 1
+			elif child is PinJoint3D:
+				pins += 1
+	var still_has_head := figure.find_child("Head", true, false) != null
+	print("RAGDOLL parts=", parts, " pins=", pins, " figure_kept=", still_has_head)
+	if ragdoll == null or parts < 4 or pins < 3:
+		_fail("part ragdoll did not assemble, parts=%d pins=%d" % [parts, pins])
+	elif not still_has_head:
+		_fail("ragdoll stripped the living figure")
+	else:
+		print("RAGDOLL_OK")
+	if ragdoll != null:
+		ragdoll.queue_free()
+	player.figure.visible = false
 
 
 func _test_move_distance(match_node: Node) -> float:
@@ -244,7 +335,11 @@ func _test_move_distance(match_node: Node) -> float:
 	player.pitch = 0.0
 	player.velocity = Vector3.ZERO
 	player.wish = Vector2.ZERO
-	await physics_frame
+	player.hose = Vector3.ONE
+	for i in 20:
+		await physics_frame
+		if player.is_on_floor() and player.global_position.y < 0.05:
+			break
 	var start: Vector3 = player.global_position
 	var t0 := Time.get_ticks_msec()
 	Input.action_press("move_forward")
@@ -252,7 +347,7 @@ func _test_move_distance(match_node: Node) -> float:
 		await physics_frame
 	Input.action_release("move_forward")
 	var moved: float = player.global_position.distance_to(start)
-	print("MOVE_60HZ dist=", moved, " ticks=", Engine.physics_ticks_per_second, " elapsed_ms=", Time.get_ticks_msec() - t0, " speed=", Vector2(player.velocity.x, player.velocity.z).length())
+	print("MOVE_60HZ dist=", moved, " ticks=", Engine.physics_ticks_per_second, " elapsed_ms=", Time.get_ticks_msec() - t0, " speed=", Vector2(player.velocity.x, player.velocity.z).length(), " start=", start, " end=", player.global_position, " floor=", player.is_on_floor(), " slow=", player.slow_left)
 	if moved < 2.0:
 		_fail("60 Hz movement too short, dist=%.2f" % moved)
 	else:
@@ -269,7 +364,8 @@ func _benchmark_ticks(match_node: Node, dist_60: float) -> void:
 	player.global_position = Vector3(0, 0.2, 8)
 	player.velocity = Vector3.ZERO
 	player.wish = Vector2.ZERO
-	await physics_frame
+	for i in 4:
+		await physics_frame
 	var start: Vector3 = player.global_position
 	var t0 := Time.get_ticks_msec()
 	Input.action_press("move_forward")
@@ -311,6 +407,15 @@ func _fail(message: String) -> void:
 
 
 func _finish() -> void:
+	var audio = root.get_node_or_null("AudioDirector")
+	if audio != null:
+		audio.shutdown()
+		print("AUDIO_SHUTDOWN music=", audio._music.playing, " ambience=", audio._ambience.playing)
+	if current_scene != null:
+		current_scene.queue_free()
+		current_scene = null
+	await process_frame
+	await process_frame
 	if failures.is_empty():
 		print("PHYSICS_OK")
 		quit(0)

@@ -42,6 +42,7 @@ func play_ambience() -> void:
 func stop_ambience() -> void:
 	if _ambience:
 		_ambience.stop()
+		_ambience.stream = null
 
 
 func play_music(name: String) -> void:
@@ -59,7 +60,30 @@ func play_music(name: String) -> void:
 
 
 func stop_music() -> void:
-	_music.stop()
+	if _music:
+		_music.stop()
+		_music.stream = null
+
+
+func shutdown() -> void:
+	stop_music()
+	stop_ambience()
+	if _ambience:
+		_ambience.stream = null
+	if _ui:
+		_ui.stop()
+		_ui.stream = null
+	for child in get_children():
+		if child is AudioStreamPlayer:
+			(child as AudioStreamPlayer).stop()
+			(child as AudioStreamPlayer).stream = null
+		elif child is AudioStreamPlayer3D:
+			(child as AudioStreamPlayer3D).stop()
+			(child as AudioStreamPlayer3D).stream = null
+
+
+func _exit_tree() -> void:
+	shutdown()
 
 
 func play(name: String, pitch := 1.0) -> void:

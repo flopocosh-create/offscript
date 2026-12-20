@@ -127,9 +127,9 @@ func _course() -> void:
 	_stairs(Vector3(12.5, 0, 4.5))
 	_slope(Vector3(-13.0, 0, 3.5), 22.0)
 	_platform(Vector3(16.5, 1.15, -6.0))
-	_destructible(Vector3(-16.5, 0.55, 1.2), Vector3(0.28, 0.7, 0.28), 16.0, Color(0.2, 0.22, 0.18), "BOTTLE")
-	_destructible(Vector3(-16.5, 0.45, 2.1), Vector3(0.7, 0.55, 0.55), 28.0, Color(0.55, 0.4, 0.26), "CRATE")
-	_destructible(Vector3(-15.4, 1.35, -1.4), Vector3(1.6, 1.5, 0.08), 18.0, Color(0.42, 0.5, 0.52), "WINDOW")
+	_bottle(Vector3(-17.15, 0.0, 2.15))
+	_crate(Vector3(-16.5, 0.0, 2.1))
+	_window(Vector3(-15.4, 0.0, -1.4))
 	_label(Vector3(12.5, 2.6, 4.5), "STAIRS", 18)
 	_label(Vector3(-13.0, 2.4, 3.5), "SLOPE", 18)
 	_label(Vector3(16.5, 2.8, -6.0), "LIFT", 18)
@@ -141,6 +141,8 @@ func _stairs(at: Vector3) -> void:
 		var height := 0.18 * float(i + 1)
 		var step_at := at + Vector3(0, height * 0.5, -0.38 * float(i))
 		_wall(step_at, Vector3(2.2, height, 0.4), "Wood")
+	_wall(at + Vector3(-1.18, 0.62, -0.95), Vector3(0.1, 1.24, 2.3), "Wood")
+	_wall(at + Vector3(1.18, 0.62, -0.95), Vector3(0.1, 1.24, 2.3), "Wood")
 
 
 func _slope(at: Vector3, degrees: float) -> void:
@@ -175,11 +177,86 @@ func _platform(at: Vector3) -> void:
 	mesh.mesh = box
 	mesh.material_override = FigureBuilder.material_for("Metal")
 	moving_platform.add_child(mesh)
+	for offset in [Vector3(0, 0.16, 1.32), Vector3(0, 0.16, -1.32), Vector3(1.32, 0.16, 0), Vector3(-1.32, 0.16, 0)]:
+		var rail := MeshInstance3D.new()
+		var rail_box := BoxMesh.new()
+		rail_box.size = Vector3(2.8 if abs(offset.z) > 0.1 else 0.08, 0.12, 2.8 if abs(offset.x) > 0.1 else 0.08)
+		rail.mesh = rail_box
+		rail.material_override = FigureBuilder.material_for("Trim")
+		rail.position = offset
+		moving_platform.add_child(rail)
 	var shape := CollisionShape3D.new()
 	var box_shape := BoxShape3D.new()
 	box_shape.size = box.size
 	shape.shape = box_shape
 	moving_platform.add_child(shape)
+
+
+func _bottle(at: Vector3) -> void:
+	var prop := _prop_body(at + Vector3(0, 0.42, 0), 16.0, Color(0.18, 0.28, 0.2), "BOTTLE")
+	_prop_mesh(prop, _cyl(0.11, 0.62), Vector3.ZERO, Color(0.18, 0.32, 0.22))
+	_prop_mesh(prop, _cyl(0.045, 0.18), Vector3(0, 0.38, 0), Color(0.16, 0.24, 0.18))
+	_prop_shape(prop, Vector3(0.24, 0.84, 0.24))
+
+
+func _crate(at: Vector3) -> void:
+	var prop := _prop_body(at + Vector3(0, 0.45, 0), 28.0, Color(0.55, 0.4, 0.26), "CRATE")
+	_prop_mesh(prop, _box(Vector3(0.72, 0.72, 0.72)), Vector3.ZERO, Color(0.58, 0.42, 0.26))
+	_prop_mesh(prop, _box(Vector3(0.76, 0.06, 0.76)), Vector3(0, 0.2, 0), Color(0.32, 0.22, 0.14))
+	_prop_mesh(prop, _box(Vector3(0.76, 0.06, 0.76)), Vector3(0, -0.2, 0), Color(0.32, 0.22, 0.14))
+	_prop_shape(prop, Vector3(0.74, 0.74, 0.74))
+
+
+func _window(at: Vector3) -> void:
+	var prop := _prop_body(at + Vector3(0, 1.35, 0), 18.0, Color(0.55, 0.62, 0.64), "WINDOW")
+	_prop_mesh(prop, _box(Vector3(1.7, 1.55, 0.06)), Vector3.ZERO, Color(0.55, 0.66, 0.68))
+	_prop_mesh(prop, _box(Vector3(1.86, 0.1, 0.1)), Vector3(0, 0.78, 0), Color(0.42, 0.3, 0.2))
+	_prop_mesh(prop, _box(Vector3(1.86, 0.1, 0.1)), Vector3(0, -0.78, 0), Color(0.42, 0.3, 0.2))
+	_prop_mesh(prop, _box(Vector3(0.1, 1.66, 0.1)), Vector3(-0.88, 0, 0), Color(0.42, 0.3, 0.2))
+	_prop_mesh(prop, _box(Vector3(0.1, 1.66, 0.1)), Vector3(0.88, 0, 0), Color(0.42, 0.3, 0.2))
+	_prop_mesh(prop, _box(Vector3(0.06, 1.5, 0.04)), Vector3.ZERO, Color(0.42, 0.3, 0.2))
+	_prop_shape(prop, Vector3(1.7, 1.55, 0.1))
+
+
+func _prop_body(at: Vector3, p_health: float, tint: Color, label: String) -> StaticBody3D:
+	var prop: StaticBody3D = DestructibleScript.new()
+	prop.name = label
+	prop.position = at
+	add_child(prop)
+	prop.setup(p_health, tint, debris_pool)
+	return prop
+
+
+func _prop_mesh(prop: Node3D, mesh: Mesh, at: Vector3, tint: Color) -> void:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	node.material_override = mat
+	node.position = at
+	prop.add_child(node)
+
+
+func _prop_shape(prop: Node3D, size: Vector3) -> void:
+	var shape := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size = size
+	shape.shape = box_shape
+	prop.add_child(shape)
+
+
+func _box(size: Vector3) -> BoxMesh:
+	var box := BoxMesh.new()
+	box.size = size
+	return box
+
+
+func _cyl(radius: float, height: float) -> CylinderMesh:
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius
+	cyl.bottom_radius = radius
+	cyl.height = height
+	return cyl
 
 
 func _destructible(at: Vector3, size: Vector3, p_health: float, tint: Color, label: String) -> void:

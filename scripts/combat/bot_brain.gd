@@ -130,7 +130,7 @@ func _fight_target(delta: float, difficulty: int, on_square: bool, contesting: b
 	var planar := Vector2(fighter.velocity.x, fighter.velocity.z).length()
 	if fighter.is_on_floor() and move.length() > 0.2 and planar < 0.45:
 		move = Vector2(strafe_sign, 0.0)
-	fighter.wish = move
+	fighter.wish = _clear_fountain(move)
 	fighter.want_jump = los and difficulty > 1 and randf() < 0.006
 	_try_shoot(delta, difficulty, true)
 	fighter.want_reload = fighter.ammo <= max(2, int(fighter.MAG_SIZE * 0.2)) and not fighter.want_fire
@@ -232,13 +232,24 @@ func _seek(point: Vector3, delta: float) -> void:
 	var to := point - fighter.global_position
 	var desired_yaw := atan2(-to.x, -to.z)
 	fighter.yaw = lerp_angle(fighter.yaw, desired_yaw, clamp(3.4 * delta, 0.0, 1.0))
-	fighter.wish = Vector2(0, -1)
+	fighter.wish = _clear_fountain(Vector2(0, -1))
 	fighter.want_jump = false
+
+
+func _clear_fountain(move: Vector2) -> Vector2:
+	var flat := Vector2(fighter.global_position.x, fighter.global_position.z)
+	# Capsule contact sits near 2.84 m on a face and farther on a corner.
+	if flat.length() > 3.7 or flat.length() < 0.05:
+		return move
+	var away := flat.normalized()
+	var local := Basis(Vector3.UP, fighter.yaw).inverse() * Vector3(away.x, 0.0, away.y)
+	return Vector2(local.x, local.z).normalized()
 
 
 func _hold_point() -> Vector3:
 	var angle := float(slot) * 0.9
-	var radius := 3.1 + float(slot % 3) * 0.55
+	# Stay outside the fountain lip. A 3.1 m hold sat on the capsule contact ring.
+	var radius := 4.45 + float(slot % 3) * 0.35
 	var z_bias := 1.4 if fighter.team == 0 else -1.4
 	return Vector3(cos(angle) * radius, 0.0, sin(angle) * radius + z_bias)
 

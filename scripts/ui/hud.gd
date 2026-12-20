@@ -56,6 +56,7 @@ func _build() -> void:
 	crosshair = Control.new()
 	crosshair.set_anchors_preset(Control.PRESET_CENTER)
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crosshair.pivot_offset = Vector2.ZERO
 	root.add_child(crosshair)
 	_cross_arm(Vector2(-15, -2), Vector2(10, 4), Color(0.05, 0.05, 0.05, 0.85))
 	_cross_arm(Vector2(5, -2), Vector2(10, 4), Color(0.05, 0.05, 0.05, 0.85))
@@ -177,6 +178,11 @@ func _process(_delta: float) -> void:
 	scoreboard.visible = Input.is_action_pressed("scoreboard") and not match_ref.paused_match
 	if scoreboard.visible:
 		scoreboard.text = _board_text()
+	var kick := 0.0
+	if player.get("gun_kick") != null:
+		kick = float(player.gun_kick)
+	crosshair.scale = Vector2.ONE * (1.0 + kick * 0.55)
+	crosshair.rotation = kick * 0.08
 
 
 func show_intro(text: String) -> void:

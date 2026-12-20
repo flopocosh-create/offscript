@@ -94,6 +94,12 @@ func apply_damage(amount: float, attacker: Node, headshot: bool) -> void:
 	if health <= 0.0:
 		alive = false
 		deaths += 1
+		var figure := get_node_or_null("Figure") as Node3D
+		var kick := Vector3(0, 2.4, 0)
+		if attacker != null:
+			kick += (global_position - attacker.global_position).normalized() * 3.2
+		if figure != null and match_ref != null:
+			preload("res://scripts/combat/part_ragdoll.gd").spawn(match_ref, figure, kick)
 		visible = false
 		if attacker != null:
 			attacker.kills += 1
