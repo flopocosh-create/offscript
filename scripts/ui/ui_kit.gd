@@ -1,0 +1,260 @@
+extends RefCounted
+
+const PAPER := Color(0.91, 0.88, 0.80)
+const CREAM := Color(0.96, 0.93, 0.86)
+const INK := Color(0.05, 0.045, 0.04)
+const BRASS := Color(0.77, 0.60, 0.29)
+const RED := Color(0.61, 0.13, 0.10)
+const REEL := Color(0.24, 0.31, 0.36)
+
+static var font_body: Font
+static var font_title: Font
+
+
+static func fonts() -> void:
+	if font_body == null:
+		font_body = load("res://assets/fonts/SpecialElite-Regular.ttf")
+	if font_title == null:
+		font_title = load("res://assets/fonts/Rye-Regular.ttf")
+
+
+static func tex(path: String) -> Texture2D:
+	return load(path)
+
+
+static func nine(path: String, margin: int = 16) -> StyleBoxTexture:
+	var box := StyleBoxTexture.new()
+	box.texture = load(path)
+	box.texture_margin_left = margin
+	box.texture_margin_right = margin
+	box.texture_margin_top = margin
+	box.texture_margin_bottom = margin
+	box.content_margin_left = 16
+	box.content_margin_right = 16
+	box.content_margin_top = 10
+	box.content_margin_bottom = 10
+	return box
+
+
+static func paper_panel() -> StyleBoxTexture:
+	var box := nine("res://assets/ui/panel_paper.png", 18)
+	box.content_margin_left = 22
+	box.content_margin_right = 22
+	box.content_margin_top = 18
+	box.content_margin_bottom = 18
+	return box
+
+
+static func ink_panel() -> StyleBoxTexture:
+	var box := nine("res://assets/ui/panel_ink.png", 16)
+	box.content_margin_left = 16
+	box.content_margin_right = 16
+	box.content_margin_top = 12
+	box.content_margin_bottom = 12
+	return box
+
+
+static func button_idle() -> StyleBoxTexture:
+	var box := nine("res://assets/ui/button_idle.png", 12)
+	box.content_margin_left = 18
+	box.content_margin_right = 14
+	box.content_margin_top = 8
+	box.content_margin_bottom = 8
+	return box
+
+
+static func button_hover() -> StyleBoxTexture:
+	var box := nine("res://assets/ui/button_hover.png", 12)
+	box.content_margin_left = 22
+	box.content_margin_right = 14
+	box.content_margin_top = 8
+	box.content_margin_bottom = 8
+	return box
+
+
+static func play_idle() -> StyleBoxTexture:
+	var box := nine("res://assets/ui/button_play.png", 12)
+	box.content_margin_left = 18
+	box.content_margin_right = 14
+	return box
+
+
+static func play_hover() -> StyleBoxTexture:
+	var box := nine("res://assets/ui/button_play_hover.png", 12)
+	box.content_margin_left = 22
+	box.content_margin_right = 14
+	return box
+
+
+static func style_label(label: Label, size: int, title: bool, ink_on_paper: bool = false) -> void:
+	fonts()
+	label.add_theme_font_size_override("font_size", size)
+	if title and font_title:
+		label.add_theme_font_override("font", font_title)
+	elif font_body:
+		label.add_theme_font_override("font", font_body)
+	if ink_on_paper:
+		label.add_theme_color_override("font_color", INK)
+		label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0))
+		label.add_theme_constant_override("outline_size", 0)
+	else:
+		label.add_theme_color_override("font_color", CREAM)
+		label.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02))
+		label.add_theme_constant_override("outline_size", 8)
+
+
+static func nav_button(text: String, callback: Callable, play: bool = false) -> Button:
+	fonts()
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(340, 56 if play else 50)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if font_title:
+		button.add_theme_font_override("font", font_title)
+	button.add_theme_font_size_override("font_size", 30 if play else 24)
+	button.add_theme_color_override("font_color", CREAM)
+	button.add_theme_color_override("font_hover_color", INK)
+	button.add_theme_color_override("font_pressed_color", INK)
+	button.add_theme_color_override("font_focus_color", CREAM)
+	var idle := play_idle() if play else button_idle()
+	var hover := play_hover() if play else button_hover()
+	button.add_theme_stylebox_override("normal", idle)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", hover)
+	button.add_theme_stylebox_override("focus", idle)
+	button.pressed.connect(func():
+		AudioDirector.play_ui()
+		callback.call()
+	)
+	return button
+
+
+static func paper_button(text: String, callback: Callable) -> Button:
+	fonts()
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(280, 44)
+	if font_title:
+		button.add_theme_font_override("font", font_title)
+	button.add_theme_font_size_override("font_size", 20)
+	button.add_theme_color_override("font_color", INK)
+	button.add_theme_color_override("font_hover_color", CREAM)
+	button.add_theme_color_override("font_pressed_color", CREAM)
+	button.add_theme_stylebox_override("normal", button_hover())
+	button.add_theme_stylebox_override("hover", button_idle())
+	button.add_theme_stylebox_override("pressed", button_idle())
+	button.add_theme_stylebox_override("focus", button_hover())
+	button.pressed.connect(func():
+		AudioDirector.play_ui()
+		callback.call()
+	)
+	return button
+
+
+static func make_theme() -> Theme:
+	fonts()
+	var theme := Theme.new()
+	if font_body:
+		theme.default_font = font_body
+	theme.default_font_size = 16
+	var idle := button_idle()
+	var hover := button_hover()
+	theme.set_stylebox("normal", "Button", hover)
+	theme.set_stylebox("hover", "Button", idle)
+	theme.set_stylebox("pressed", "Button", idle)
+	theme.set_stylebox("focus", "Button", hover)
+	theme.set_color("font_color", "Button", INK)
+	theme.set_color("font_hover_color", "Button", CREAM)
+	theme.set_color("font_pressed_color", "Button", CREAM)
+	if font_title:
+		theme.set_font("font", "Button", font_title)
+	theme.set_font_size("font_size", "Button", 18)
+
+	theme.set_color("font_color", "Label", INK)
+	if font_body:
+		theme.set_font("font", "Label", font_body)
+	theme.set_font_size("font_size", "Label", 16)
+
+	var track := StyleBoxTexture.new()
+	track.texture = load("res://assets/ui/slider_track.png")
+	track.texture_margin_left = 6
+	track.texture_margin_right = 6
+	track.texture_margin_top = 4
+	track.texture_margin_bottom = 4
+	var fill := StyleBoxTexture.new()
+	fill.texture = load("res://assets/ui/slider_fill.png")
+	fill.texture_margin_left = 6
+	fill.texture_margin_right = 6
+	fill.texture_margin_top = 4
+	fill.texture_margin_bottom = 4
+	theme.set_stylebox("slider", "HSlider", track)
+	theme.set_stylebox("grabber_area", "HSlider", fill)
+	theme.set_stylebox("grabber_area_highlight", "HSlider", fill)
+	theme.set_icon("grabber", "HSlider", load("res://assets/ui/slider_grab.png"))
+	theme.set_icon("grabber_highlight", "HSlider", load("res://assets/ui/slider_grab.png"))
+	theme.set_constant("center_grabber", "HSlider", 1)
+
+	theme.set_icon("unchecked", "CheckBox", load("res://assets/ui/check_off.png"))
+	theme.set_icon("checked", "CheckBox", load("res://assets/ui/check_on.png"))
+	theme.set_icon("unchecked_disabled", "CheckBox", load("res://assets/ui/check_off.png"))
+	theme.set_icon("checked_disabled", "CheckBox", load("res://assets/ui/check_on.png"))
+	theme.set_color("font_color", "CheckBox", INK)
+	theme.set_color("font_hover_color", "CheckBox", RED)
+	theme.set_color("font_pressed_color", "CheckBox", INK)
+	if font_body:
+		theme.set_font("font", "CheckBox", font_body)
+	var empty := StyleBoxEmpty.new()
+	theme.set_stylebox("normal", "CheckBox", empty)
+	theme.set_stylebox("hover", "CheckBox", empty)
+	theme.set_stylebox("pressed", "CheckBox", empty)
+	theme.set_stylebox("focus", "CheckBox", empty)
+
+	var option_idle := button_hover()
+	var option_hover := button_idle()
+	theme.set_stylebox("normal", "OptionButton", option_idle)
+	theme.set_stylebox("hover", "OptionButton", option_hover)
+	theme.set_stylebox("pressed", "OptionButton", option_hover)
+	theme.set_stylebox("focus", "OptionButton", option_idle)
+	theme.set_color("font_color", "OptionButton", INK)
+	theme.set_color("font_hover_color", "OptionButton", CREAM)
+	theme.set_color("font_pressed_color", "OptionButton", CREAM)
+	if font_body:
+		theme.set_font("font", "OptionButton", font_body)
+
+	var popup := StyleBoxFlat.new()
+	popup.bg_color = PAPER
+	popup.border_color = INK
+	popup.set_border_width_all(2)
+	popup.content_margin_left = 8
+	popup.content_margin_right = 8
+	popup.content_margin_top = 6
+	popup.content_margin_bottom = 6
+	theme.set_stylebox("panel", "PopupMenu", popup)
+	theme.set_color("font_color", "PopupMenu", INK)
+	theme.set_color("font_hover_color", "PopupMenu", CREAM)
+	var popup_hover := StyleBoxFlat.new()
+	popup_hover.bg_color = INK
+	theme.set_stylebox("hover", "PopupMenu", popup_hover)
+
+	var line := StyleBoxTexture.new()
+	line.texture = load("res://assets/ui/panel_paper.png")
+	line.texture_margin_left = 14
+	line.texture_margin_right = 14
+	line.texture_margin_top = 14
+	line.texture_margin_bottom = 14
+	line.content_margin_left = 10
+	line.content_margin_right = 10
+	theme.set_stylebox("normal", "LineEdit", line)
+	theme.set_stylebox("focus", "LineEdit", line)
+	theme.set_color("font_color", "LineEdit", INK)
+	theme.set_color("caret_color", "LineEdit", RED)
+	if font_body:
+		theme.set_font("font", "LineEdit", font_body)
+	return theme
+
+
+static func portrait(hero_name: String) -> Texture2D:
+	var path := "res://assets/ui/portraits/%s.png" % hero_name.to_lower()
+	if ResourceLoader.exists(path):
+		return load(path)
+	return load("res://assets/ui/portraits/racket.png")
