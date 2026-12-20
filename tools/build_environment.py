@@ -383,7 +383,8 @@ def build_house(variant=0):
     parent(box("Belt", (0, 0, 3.05), (width + 0.08, depth + 0.08, 0.12), mats["Cream"]), root)
     for x in (-width * 0.5 + 0.08, width * 0.5 - 0.08):
         parent(box("Corner", (x, 0, height * 0.5 + 0.28), (0.14, depth + 0.06, height), mats["Cream"]), root)
-    gable_roof(root, mats, width, depth, height + 0.28, 2.15, "RoofSlate", wall)
+    gable_roof(root, mats, width, depth, height + 0.28, 2.85, "RoofSlate", wall)
+    parent(box("EaveTrim", (0, -depth * 0.5 - 0.42, height + 0.22), (width + 0.9, 0.12, 0.16), mats["Cream"], do_bevel=False), root)
     # Porch with a pitched roof so the street face is not a flat slab.
     y = -depth * 0.5
     parent(box("Deck", (0, y - 1.15, 0.28), (4.4, 2.2, 0.16), mats["Wood"]), root)
@@ -696,30 +697,31 @@ def build_statue():
     parent(sphere("SoleR", (0.4, -0.16, 1.92), 0.3, mats["Cream"], (1.15, 1.9, 0.2), 12), root)
     hose(root, "LegL", (-0.24, -0.02, 2.28), (-0.22, 0.0, 2.95), 0.16, mats["Trim"])
     hose(root, "LegR", (0.26, -0.02, 2.28), (0.24, 0.0, 2.95), 0.16, mats["Trim"])
-    parent(sphere("Shorts", (0.0, 0.0, 3.08), 0.58, mats["Trim"], (1.15, 0.86, 0.7), 16), root)
-    parent(box("ShortCuffL", (-0.24, -0.04, 2.78), (0.34, 0.3, 0.12), mats["Trim"], do_bevel=False), root)
-    parent(box("ShortCuffR", (0.24, -0.04, 2.78), (0.34, 0.3, 0.12), mats["Trim"], do_bevel=False), root)
+    parent(sphere("Shorts", (0.0, 0.0, 3.08), 0.58, mats["Cream"], (1.15, 0.86, 0.7), 16), root)
+    parent(box("ShortCuffL", (-0.24, -0.04, 2.78), (0.34, 0.3, 0.12), mats["Cream"], do_bevel=False), root)
+    parent(box("ShortCuffR", (0.24, -0.04, 2.78), (0.34, 0.3, 0.12), mats["Cream"], do_bevel=False), root)
     parent(sphere("Body", (0.0, 0.02, 3.62), 0.62, mats["Trim"], (0.92, 0.76, 1.22), 20), root)
-    parent(sphere("Belly", (0.0, -0.22, 3.42), 0.32, mats["Trim"], (1.15, 0.72, 0.95), 12), root)
+    parent(sphere("Belly", (0.0, -0.28, 3.42), 0.34, mats["Cream"], (1.2, 0.7, 0.95), 12), root)
     parent(box("BowL", (-0.28, -0.55, 4.12), (0.4, 0.1, 0.22), mats["Accent"]), root)
     parent(box("BowR", (0.28, -0.55, 4.12), (0.4, 0.1, 0.22), mats["Accent"]), root)
     parent(sphere("BowKnot", (0.0, -0.6, 4.12), 0.11, mats["Accent"]), root)
     parent(cyl("Neck", (0.0, -0.02, 4.22), 0.18, 0.24, mats["Trim"], verts=12), root)
-    parent(sphere("Head", (0.0, -0.06, 4.95), 0.95, mats["Cream"], (1.08, 0.94, 1.02), 24), root)
-    parent(sphere("EarL", (-0.92, 0.02, 5.02), 0.28, mats["Cream"], (0.62, 1.05, 1.28), 14), root)
-    parent(sphere("EarR", (0.92, 0.02, 5.02), 0.28, mats["Cream"], (0.62, 1.05, 1.28), 14), root)
-    pie_eye(root, mats, (-0.32, -0.86, 5.12), 1.85)
-    pie_eye(root, mats, (0.32, -0.86, 5.12), 1.85)
-    parent(sphere("Nose", (0.0, -0.98, 4.72), 0.13, mats["Ink"], (1.2, 0.85, 0.9), 12), root)
-    smile(root, mats, (0.0, -0.92, 4.42), 0.92)
-    parent(sphere("CheekL", (-0.55, -0.76, 4.62), 0.12, mats["WallRose"], (1.3, 0.32, 0.78), 10), root)
-    parent(sphere("CheekR", (0.55, -0.76, 4.62), 0.12, mats["WallRose"], (1.3, 0.32, 0.78), 10), root)
-    hose(root, "ArmL", (-0.48, -0.02, 3.72), (-0.95, -0.28, 3.22), 0.13, mats["Trim"])
-    hose(root, "ArmL2", (-0.95, -0.28, 3.22), (-0.72, -0.42, 3.02), 0.12, mats["Trim"])
-    glove(root, mats, (-0.62, -0.5, 2.95), 1.35, wave=False)
-    hose(root, "ArmR", (0.46, -0.02, 3.78), (0.92, -0.22, 4.35), 0.13, mats["Trim"])
-    hose(root, "ArmR2", (0.92, -0.22, 4.35), (1.12, -0.42, 4.85), 0.12, mats["Trim"])
-    glove(root, mats, (1.22, -0.52, 5.12), 1.45, wave=True)
+    parent(sphere("Head", (0.0, 0.12, 5.02), 0.92, mats["Trim"], (1.02, 0.88, 1.0), 24), root)
+    parent(sphere("Face", (0.0, -0.62, 4.98), 0.84, mats["Cream"], (1.08, 0.55, 1.02), 20), root)
+    parent(sphere("EarL", (-0.92, 0.12, 5.12), 0.3, mats["Trim"], (0.7, 1.05, 1.25), 14), root)
+    parent(sphere("EarR", (0.92, 0.12, 5.12), 0.3, mats["Trim"], (0.7, 1.05, 1.25), 14), root)
+    pie_eye(root, mats, (-0.28, -1.02, 5.16), 1.55)
+    pie_eye(root, mats, (0.28, -1.02, 5.16), 1.55)
+    parent(sphere("Nose", (0.0, -1.08, 4.8), 0.11, mats["Ink"], (1.2, 0.85, 0.9), 12), root)
+    smile(root, mats, (0.0, -1.02, 4.5), 0.8)
+    parent(sphere("CheekL", (-0.46, -0.92, 4.7), 0.1, mats["WallRose"], (1.3, 0.32, 0.78), 10), root)
+    parent(sphere("CheekR", (0.46, -0.92, 4.7), 0.1, mats["WallRose"], (1.3, 0.32, 0.78), 10), root)
+    hose(root, "ArmL", (-0.5, -0.04, 3.78), (-1.05, -0.32, 3.28), 0.14, mats["Trim"])
+    hose(root, "ArmL2", (-1.05, -0.32, 3.28), (-0.78, -0.48, 3.05), 0.13, mats["Trim"])
+    glove(root, mats, (-0.68, -0.55, 2.98), 1.45, wave=False)
+    hose(root, "ArmR", (0.48, -0.04, 3.85), (1.15, -0.18, 4.55), 0.14, mats["Trim"])
+    hose(root, "ArmR2", (1.15, -0.18, 4.55), (1.28, -0.38, 5.25), 0.13, mats["Trim"])
+    glove(root, mats, (1.38, -0.48, 5.55), 1.7, wave=True)
     export("fountain.glb", root)
 
 
@@ -960,6 +962,34 @@ def build_yard():
     export("yard.glb", root)
 
 
+def build_cartoon_tree(name, bare=False):
+    reset()
+    mats = palette()
+    root = empty("Tree")
+    hose(root, "Trunk", (0.0, 0.0, 0.15), (0.18, 0.1, 2.2), 0.42, mats["Wood"], 10)
+    hose(root, "TrunkB", (0.18, 0.1, 2.2), (-0.16, -0.06, 3.7), 0.24, mats["Wood"], 10)
+    hose(root, "BranchL", (-0.05, 0.0, 3.1), (-1.35, 0.15, 4.0), 0.08, mats["Wood"], 8)
+    hose(root, "BranchR", (0.05, 0.02, 3.4), (1.25, -0.2, 4.35), 0.08, mats["Wood"], 8)
+    if bare:
+        hose(root, "TwigA", (-1.35, 0.15, 4.0), (-1.9, 0.35, 4.8), 0.04, mats["Wood"], 6)
+        hose(root, "TwigB", (1.25, -0.2, 4.35), (1.85, -0.4, 5.1), 0.04, mats["Wood"], 6)
+        hose(root, "TwigC", (-0.12, -0.05, 4.3), (0.2, 0.3, 5.3), 0.045, mats["Wood"], 6)
+    else:
+        clumps = [
+            ((0.05, 0.0, 4.85), 1.7, (1.35, 1.1, 0.72)),
+            ((-1.55, 0.3, 4.25), 1.25, (1.25, 0.9, 0.68)),
+            ((1.6, -0.25, 4.4), 1.15, (1.2, 0.95, 0.66)),
+            ((-0.45, -1.2, 4.55), 1.05, (1.1, 0.85, 0.64)),
+            ((0.6, 1.2, 5.05), 1.0, (1.05, 0.9, 0.62)),
+            ((-1.0, 0.6, 5.35), 0.85, (1.15, 0.85, 0.58)),
+            ((1.15, -0.8, 5.0), 0.8, (1.0, 0.85, 0.58)),
+            ((0.2, 0.15, 5.7), 0.7, (1.2, 0.8, 0.5)),
+        ]
+        for i, (loc, radius, scale) in enumerate(clumps):
+            parent(sphere("Leaf%d" % i, loc, radius, mats["Leaf"], scale, 12), root)
+    export(name, root)
+
+
 def build_billboard(index, lines):
     reset()
     mats = palette()
@@ -985,6 +1015,11 @@ def main():
             "theatre": build_theatre,
             "factory": build_factory,
             "planter": build_planter,
+            "house0": lambda: build_house(0),
+            "house1": lambda: build_house(1),
+            "house2": lambda: build_house(2),
+            "tree": lambda: build_cartoon_tree("cartoon_tree.glb", False),
+            "tree_bare": lambda: build_cartoon_tree("cartoon_tree_bare.glb", True),
         }
         for name in only:
             builders[name]()

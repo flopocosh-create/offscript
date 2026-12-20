@@ -48,8 +48,8 @@ func _environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.5, 0.4, 0.4)
-	environment.ambient_light_energy = 0.58
+	environment.ambient_light_color = Color(0.46, 0.36, 0.38)
+	environment.ambient_light_energy = 0.32
 	environment.fog_enabled = true
 	environment.fog_light_color = Color(0.46, 0.32, 0.34)
 	environment.fog_density = 0.0032
@@ -57,26 +57,32 @@ func _environment() -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.adjustment_enabled = true
 	environment.adjustment_saturation = 0.82
-	environment.adjustment_contrast = 1.18
+	environment.adjustment_contrast = 1.24
 	environment.adjustment_brightness = 1.0
 	env.environment = environment
 	add_child(env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-16, 38, 0)
-	sun.light_color = Color(1.0, 0.74, 0.52)
-	sun.light_energy = 0.92
+	sun.rotation_degrees = Vector3(-22, 52, 0)
+	sun.light_color = Color(1.0, 0.7, 0.46)
+	sun.light_energy = 1.28
 	sun.shadow_enabled = true
-	sun.shadow_opacity = 0.5
+	sun.shadow_opacity = 0.74
 	sun.directional_shadow_max_distance = 78.0
 	add_child(sun)
 
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-8, -150, 0)
 	fill.light_color = Color(0.38, 0.4, 0.58)
-	fill.light_energy = 0.22
+	fill.light_energy = 0.34
 	fill.shadow_enabled = false
 	add_child(fill)
+	var square_key := OmniLight3D.new()
+	square_key.position = Vector3(3.2, 6.4, 5.4)
+	square_key.light_color = Color(1.0, 0.82, 0.58)
+	square_key.light_energy = 2.2
+	square_key.omni_range = 14.0
+	add_child(square_key)
 	_sky_dressing()
 
 
@@ -301,9 +307,9 @@ func _ground() -> void:
 	_plane(Vector3(0, 0.02, 0), Vector2(16.5, 16.5), "res://assets/textures/stone.png", Color(1, 1, 1), 0.42)
 	# Stop the roads at the square so the control area stays stone paving.
 	for z in [-24.0, 24.0]:
-		_plane(Vector3(0, 0.028, z), Vector2(10.4, 32.0), "res://assets/textures/asphalt.png", Color(1.35, 1.28, 1.22), 0.38)
+		_plane(Vector3(0, 0.028, z), Vector2(10.4, 32.0), "res://assets/textures/asphalt.png", Color(1.7, 1.45, 1.15), 0.38)
 	for x in [-24.0, 24.0]:
-		_plane(Vector3(x, 0.028, 0), Vector2(32.0, 10.4), "res://assets/textures/asphalt.png", Color(1.35, 1.28, 1.22), 0.38)
+		_plane(Vector3(x, 0.028, 0), Vector2(32.0, 10.4), "res://assets/textures/asphalt.png", Color(1.7, 1.45, 1.15), 0.38)
 	_road_paint()
 	_curb(Vector3(5.5, 0.08, 0), Vector3(0.28, 0.16, 78))
 	_curb(Vector3(-5.5, 0.08, 0), Vector3(0.28, 0.16, 78))
@@ -388,7 +394,8 @@ func _curb(at: Vector3, size: Vector3) -> void:
 
 
 func _square() -> void:
-	_model("res://assets/models/fountain.glb", Vector3(0, 0, 0), 0.0)
+	var statue := _model("res://assets/models/fountain.glb", Vector3(0, 0, 0), 0.0)
+	statue.scale = Vector3.ONE * 1.18
 	_water = MeshInstance3D.new()
 	var basin := CylinderMesh.new()
 	basin.top_radius = 2.2
@@ -399,7 +406,7 @@ func _square() -> void:
 	_water.position = Vector3(0, 0.64, 0)
 	add_child(_water)
 	_collider(Vector3(0, 0.55, 0), Vector3(4.6, 1.1, 4.6))
-	_collider(Vector3(0, 3.5, 0), Vector3(1.8, 4.6, 1.8))
+	_collider(Vector3(0, 3.8, 0), Vector3(1.8, 5.4, 1.8))
 	_control_ring()
 	pickup_points.append(Vector3(6.2, 0.4, 6.2))
 	for p in [Vector3(4.2, 0, 3.2), Vector3(-4.2, 0, -3.2), Vector3(3.4, 0, -4.4), Vector3(-3.6, 0, 4.0)]:
@@ -492,8 +499,8 @@ func _props() -> void:
 		var light := OmniLight3D.new()
 		light.position = p + Vector3(0, 4.4, 0)
 		light.light_color = Color(1.0, 0.78, 0.46)
-		light.light_energy = 1.15
-		light.omni_range = 11.0
+		light.light_energy = 1.7
+		light.omni_range = 12.0
 		light.shadow_enabled = false
 		add_child(light)
 		_lamps.append(light)
@@ -565,22 +572,23 @@ func _props() -> void:
 
 func _vegetation() -> void:
 	var trees := [
-		[Vector3(16, 0, -10), "res://assets/models/tree.glb", 12.0, 1.0],
-		[Vector3(-16, 0, 16), "res://assets/models/tree_pine.glb", 40.0, 1.05],
-		[Vector3(9, 0, 24), "res://assets/models/tree_b.glb", 80.0, 0.95],
-		[Vector3(-12, 0, -20), "res://assets/models/tree_bare.glb", 18.0, 1.05],
-		[Vector3(18, 0, 16), "res://assets/models/tree.glb", 55.0, 0.9],
-		[Vector3(-32, 0, -10), "res://assets/models/tree_b.glb", 8.0, 1.0],
-		[Vector3(30, 0, 4), "res://assets/models/tree_pine.glb", 22.0, 1.0],
-		[Vector3(-8, 0, -30), "res://assets/models/tree_bare.glb", 70.0, 1.0],
-		[Vector3(8, 0, 34), "res://assets/models/tree_b.glb", 14.0, 1.0],
-		[Vector3(-34, 0, 22), "res://assets/models/tree_pine.glb", 30.0, 0.9],
-		[Vector3(36, 0, -8), "res://assets/models/tree.glb", 48.0, 1.0],
-		[Vector3(-18, 0, 34), "res://assets/models/tree.glb", 6.0, 0.95],
+		[Vector3(16, 0, -10), "res://assets/models/cartoon_tree.glb", 12.0, 1.05],
+		[Vector3(-16, 0, 16), "res://assets/models/cartoon_tree.glb", 40.0, 1.15],
+		[Vector3(9, 0, 24), "res://assets/models/cartoon_tree_bare.glb", 80.0, 1.0],
+		[Vector3(-12, 0, -20), "res://assets/models/cartoon_tree_bare.glb", 18.0, 1.1],
+		[Vector3(18, 0, 16), "res://assets/models/cartoon_tree.glb", 55.0, 0.95],
+		[Vector3(-32, 0, -10), "res://assets/models/cartoon_tree.glb", 8.0, 1.05],
+		[Vector3(30, 0, 4), "res://assets/models/cartoon_tree.glb", 22.0, 1.1],
+		[Vector3(-8, 0, -30), "res://assets/models/cartoon_tree_bare.glb", 70.0, 1.05],
+		[Vector3(8, 0, 34), "res://assets/models/cartoon_tree.glb", 14.0, 1.0],
+		[Vector3(-34, 0, 22), "res://assets/models/cartoon_tree_bare.glb", 30.0, 0.95],
+		[Vector3(36, 0, -8), "res://assets/models/cartoon_tree.glb", 48.0, 1.05],
+		[Vector3(-18, 0, 34), "res://assets/models/cartoon_tree.glb", 6.0, 1.0],
 	]
 	for item in trees:
 		var p: Vector3 = item[0]
-		_nature(item[1], p, item[2], item[3])
+		var tree := _model(item[1], p, item[2])
+		tree.scale = Vector3.ONE * float(item[3])
 		_collider(p + Vector3(0, 1.8, 0), Vector3(0.7, 3.6, 0.7))
 	var tufts := [
 		Vector3(9.5, 0, 9.5), Vector3(-9.5, 0, 9.2), Vector3(9.8, 0, -9.4), Vector3(-9.2, 0, -9.6),
@@ -728,7 +736,8 @@ func _town_mat(kind: String, outlined := true) -> ShaderMaterial:
 		"Brick":
 			_tex(mat, "res://assets/textures/brick_factory.png", 0.55)
 		"Roof", "RoofSlate":
-			_tex(mat, "res://assets/textures/roof_slate.png", 0.48)
+			_tex(mat, "res://assets/textures/roof_slate.png", 0.62)
+			mat.set_shader_parameter("albedo", Color(1.15, 1.05, 1.0))
 		"Wood":
 			_tex(mat, "res://assets/textures/wood.png", 0.7)
 		"Stone":
@@ -754,7 +763,8 @@ func _town_mat(kind: String, outlined := true) -> ShaderMaterial:
 			mat.set_shader_parameter("albedo", Color(0.62, 0.5, 0.32))
 			mat.set_shader_parameter("rim_strength", 0.2)
 			mat.set_shader_parameter("shade_floor", 0.45)
-			mat.set_shader_parameter("glow", 0.28)
+			mat.set_shader_parameter("glow", 0.85)
+			mat.set_shader_parameter("albedo", Color(1.0, 0.72, 0.38))
 		"Glow":
 			mat.set_shader_parameter("albedo", Color(1.0, 0.86, 0.48))
 			mat.set_shader_parameter("shade_floor", 0.9)
@@ -764,8 +774,9 @@ func _town_mat(kind: String, outlined := true) -> ShaderMaterial:
 		"Accent":
 			mat.set_shader_parameter("albedo", Color(0.7, 0.32, 0.3))
 		"Trim":
-			mat.set_shader_parameter("albedo", Color(0.12, 0.1, 0.09))
-			mat.set_shader_parameter("shade_floor", 0.18)
+			mat.set_shader_parameter("albedo", Color(0.16, 0.13, 0.12))
+			mat.set_shader_parameter("shade_floor", 0.34)
+			mat.set_shader_parameter("rim_strength", 0.42)
 		_:
 			mat.set_shader_parameter("albedo", Color(0.3, 0.26, 0.22))
 	_mats[key] = mat

@@ -9,6 +9,7 @@
 - Pleasantville was rebuilt with original Blender buildings, shops, props, trees, hedges, warmer lighting, colored surfaces, and ink outlines. Spawn points and the town-square control area are unchanged.
 - Pleasantville now follows the 1930s cartoon town sheet: clapboard houses, diner, theatre, factory, brick tunnel, town-square statue, water tower, and globe lamps. Team spawns, pickup points, and square control are unchanged. Nature models are Quaternius CC0. Surface maps are tinted HoaKit CC0.
 - Pleasantville dusk pass: warmer low sun, cast shadows, lamp glow, a smiling moon, drifting clouds, a small airship, cartoon brick, a cream diner, a readable theatre blade, and a clearer square statue. Spawns and the 7.6 m control square are unchanged.
+- Pleasantville street pass: the square statue now reads as a waving rubber-hose mascot with a cream face, pie eyes, grin, bow, cream shorts, and white gloves. Houses have steeper pitched roofs and glowing windows. Street trees use twisted trunks and clustered canopies. The overview camera looks down the main street instead of across foreground roofs. Spawns, pickups, and the 7.6 m control square are unchanged.
 - Practice range has a sky, boundary walls, a firing bay, fences, and distance marks.
 - First-person weapon shows a receiver, barrel, drum or fittings, gloves, and a sleeve.
 - Other fighters show hero and team nameplates.
