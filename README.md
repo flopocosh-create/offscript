@@ -41,6 +41,7 @@ Windows players can run `OFFSCRIPT.exe` from the Windows package. That executabl
 godot --headless --path . --script res://tools/gunplay_test.gd
 godot --headless --path . --script res://tools/team_test.gd
 godot --headless --path . --script res://tools/settings_test.gd
+godot --headless --path . --script res://tools/audio_fx_check.gd
 ```
 
 See `docs/TEST_RESULTS.md`, `docs/KNOWN_ISSUES.md`, and `docs/ASSET_LICENSES.md`.

@@ -11,5 +11,8 @@
 - Other fighters show hero and team nameplates.
 - Main menu title sits clear of the key-art character.
 - Ink hits no longer paste a blot onto the local camera.
+- Weapon, footstep, UI, and Pleasantville ambience audio were regenerated as original layered effects. Guns now have distinct tommy, scatter, needle, and sprayer reports.
+- Combat presentation adds readable muzzle flashes, ink body hits, world impacts, and elimination bursts.
+- Body hits use a small spark and ink flecks so the target stays visible.
 
 This is still a vertical slice. It is not a finished commercial hero shooter.

@@ -304,7 +304,7 @@ func _tick_control(delta: float) -> void:
 func note_hit(headshot: bool) -> void:
 	hit_marker = 0.14
 	hit_was_head = headshot
-	AudioDirector.play("headshot" if headshot else "hitmark", 1.0 if headshot else 1.08)
+	AudioDirector.play("headshot_mark" if headshot else "hitmark", 1.0 if headshot else 1.08, -1.5)
 
 
 func note_hurt() -> void:

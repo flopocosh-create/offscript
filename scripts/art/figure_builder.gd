@@ -119,11 +119,11 @@ static func add_viewmodel(camera: Camera3D, gun_name: String) -> Node3D:
 	_sleeve(gun, Vector3(0.04, -0.16, 0.22))
 	var flash := Sprite3D.new()
 	flash.name = "Muzzle"
-	flash.texture = load("res://assets/fx/muzzle.jpg")
-	flash.pixel_size = 0.00022
+	flash.texture = load("res://assets/fx/muzzle.png")
+	flash.pixel_size = 0.00115
 	flash.position = Vector3(0, 0.02, -0.5)
 	flash.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	flash.modulate = Color(1, 0.96, 0.86, 0)
+	flash.modulate = Color(1, 0.95, 0.8, 0)
 	flash.no_depth_test = true
 	gun.add_child(flash)
 	return gun

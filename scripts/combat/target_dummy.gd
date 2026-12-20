@@ -1,5 +1,6 @@
 extends Node3D
 
+const CombatFx := preload("res://scripts/fx/combat_fx.gd")
 const MAX_HEALTH := 200.0
 
 var display_name := "TARGET"
@@ -94,6 +95,11 @@ func apply_damage(amount: float, attacker: Node, headshot: bool) -> void:
 		visible = false
 		if attacker != null:
 			attacker.kills += 1
+		AudioDirector.play_at("elim", global_position)
+		if attacker != null and attacker.get("is_local_player") == true:
+			AudioDirector.play("elim", 1.0, -1.5)
+		if match_ref != null:
+			CombatFx.elimination(match_ref, global_position)
 		match_ref.on_elimination(self, attacker, headshot)
 		get_tree().create_timer(2.0).timeout.connect(_revive)
 
