@@ -7,8 +7,9 @@ uniform float use_texture = 0.0;
 uniform float uv_scale = 1.0;
 uniform float use_triplanar = 0.0;
 uniform float use_world_uv = 0.0;
-uniform float shade_floor = 0.24;
-uniform float rim_strength = 0.16;
+uniform float shade_floor = 0.16;
+uniform float rim_strength = 0.12;
+uniform float glow = 0.0;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -43,21 +44,21 @@ void fragment() {
 	ALBEDO = base;
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
-	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.6);
-	EMISSION = vec3(rim * rim_strength * 0.06);
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4);
+	EMISSION = base * glow + vec3(rim * rim_strength * 0.04);
 }
 
 void light() {
 	float ndotl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 	float band = shade_floor;
-	if (ndotl > 0.82) {
+	if (ndotl > 0.78) {
 		band = 1.0;
-	} else if (ndotl > 0.55) {
-		band = 0.74;
-	} else if (ndotl > 0.28) {
-		band = 0.48;
-	} else if (ndotl > 0.08) {
-		band = 0.32;
+	} else if (ndotl > 0.48) {
+		band = 0.62;
+	} else if (ndotl > 0.22) {
+		band = 0.36;
+	} else if (ndotl > 0.06) {
+		band = 0.22;
 	}
 	DIFFUSE_LIGHT += band * ATTENUATION * LIGHT_COLOR * ALBEDO;
 }

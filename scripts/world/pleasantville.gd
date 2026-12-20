@@ -8,6 +8,12 @@ var pickup_points: Array[Vector3] = []
 
 var _mats: Dictionary = {}
 var _outline: ShaderMaterial
+var _time := 0.0
+var _clouds: Array[Node3D] = []
+var _lamps: Array[OmniLight3D] = []
+var _smoke: Array[MeshInstance3D] = []
+var _water: MeshInstance3D
+var _ship: Node3D
 
 
 func build() -> void:
@@ -32,58 +38,272 @@ func _environment() -> void:
 	var environment := Environment.new()
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.28, 0.24, 0.42)
-	sky_mat.sky_horizon_color = Color(0.86, 0.62, 0.58)
-	sky_mat.ground_bottom_color = Color(0.22, 0.2, 0.18)
-	sky_mat.ground_horizon_color = Color(0.55, 0.46, 0.4)
-	sky_mat.sun_angle_max = 18.0
-	sky_mat.sun_curve = 0.1
+	sky_mat.sky_top_color = Color(0.16, 0.12, 0.28)
+	sky_mat.sky_horizon_color = Color(0.78, 0.46, 0.42)
+	sky_mat.ground_bottom_color = Color(0.08, 0.07, 0.07)
+	sky_mat.ground_horizon_color = Color(0.55, 0.36, 0.34)
+	sky_mat.sun_angle_max = 12.0
+	sky_mat.sun_curve = 0.08
 	sky.sky_material = sky_mat
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.62, 0.54, 0.5)
-	environment.ambient_light_energy = 0.62
+	environment.ambient_light_color = Color(0.5, 0.4, 0.4)
+	environment.ambient_light_energy = 0.58
 	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.62, 0.5, 0.52)
-	environment.fog_density = 0.0014
-	environment.fog_sky_affect = 0.22
+	environment.fog_light_color = Color(0.46, 0.32, 0.34)
+	environment.fog_density = 0.0032
+	environment.fog_sky_affect = 0.35
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.adjustment_enabled = true
-	environment.adjustment_saturation = 0.9
-	environment.adjustment_contrast = 1.08
-	environment.adjustment_brightness = 1.02
+	environment.adjustment_saturation = 0.82
+	environment.adjustment_contrast = 1.18
+	environment.adjustment_brightness = 1.0
 	env.environment = environment
 	add_child(env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-28, 42, 0)
-	sun.light_color = Color(1.0, 0.82, 0.66)
-	sun.light_energy = 1.05
-	sun.shadow_enabled = Settings.graphics_quality > 0
-	sun.shadow_opacity = 0.7
-	sun.directional_shadow_max_distance = 72.0
+	sun.rotation_degrees = Vector3(-16, 38, 0)
+	sun.light_color = Color(1.0, 0.74, 0.52)
+	sun.light_energy = 0.92
+	sun.shadow_enabled = true
+	sun.shadow_opacity = 0.5
+	sun.directional_shadow_max_distance = 78.0
 	add_child(sun)
 
 	var fill := DirectionalLight3D.new()
-	fill.rotation_degrees = Vector3(-12, -140, 0)
-	fill.light_color = Color(0.46, 0.5, 0.68)
-	fill.light_energy = 0.32
+	fill.rotation_degrees = Vector3(-8, -150, 0)
+	fill.light_color = Color(0.38, 0.4, 0.58)
+	fill.light_energy = 0.22
 	fill.shadow_enabled = false
 	add_child(fill)
+	_sky_dressing()
+
+
+func _sky_dressing() -> void:
+	var moon := Node3D.new()
+	moon.position = Vector3(14, 22, -42)
+	add_child(moon)
+	var disc := MeshInstance3D.new()
+	var moon_mesh := SphereMesh.new()
+	moon_mesh.radius = 4.2
+	moon_mesh.height = 8.4
+	disc.mesh = moon_mesh
+	var moon_mat := StandardMaterial3D.new()
+	moon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	moon_mat.albedo_color = Color(0.96, 0.9, 0.72)
+	disc.material_override = moon_mat
+	moon.add_child(disc)
+	_moon_face(moon)
+	var clouds := [
+		Vector3(-34, 27, -52),
+		Vector3(-6, 29, -58),
+		Vector3(28, 26, -46),
+		Vector3(46, 25, -8),
+		Vector3(-46, 26, 24),
+		Vector3(8, 28, 54),
+	]
+	for at in clouds:
+		_clouds.append(_cloud(at, 2.4))
+	_skyline()
+	_airship()
+	_factory_smoke()
+
+
+func _moon_face(moon: Node3D) -> void:
+	var ink := StandardMaterial3D.new()
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.albedo_color = Color(0.12, 0.09, 0.08)
+	for x in [-0.85, 0.85]:
+		var eye := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.72
+		mesh.height = 1.6
+		eye.mesh = mesh
+		eye.material_override = ink
+		eye.position = Vector3(x * 1.35, 0.85, 3.55)
+		eye.scale = Vector3(0.7, 1.25, 0.35)
+		moon.add_child(eye)
+	for i in 7:
+		var t := (float(i) / 6.0) * 2.0 - 1.0
+		var bit := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.28
+		mesh.height = 0.5
+		bit.mesh = mesh
+		bit.material_override = ink
+		bit.position = Vector3(t * 1.7, -0.85 - t * t * 0.5, 3.6)
+		moon.add_child(bit)
+
+
+func _cloud(at: Vector3, size: float) -> Node3D:
+	var root := Node3D.new()
+	root.position = at
+	add_child(root)
+	var bits := [
+		[Vector3(0, 0, 0), 1.0],
+		[Vector3(1.5, 0.15, 0.2), 0.72],
+		[Vector3(-1.35, 0.05, -0.15), 0.68],
+		[Vector3(0.35, 0.55, 0.1), 0.55],
+	]
+	for bit in bits:
+		var puff := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = size * float(bit[1])
+		mesh.height = mesh.radius * 1.55
+		puff.mesh = mesh
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(0.9, 0.8, 0.76)
+		puff.material_override = mat
+		puff.position = bit[0] * size
+		root.add_child(puff)
+	return root
+
+
+func _skyline() -> void:
+	var ink := StandardMaterial3D.new()
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.albedo_color = Color(0.05, 0.04, 0.045)
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color = Color(0.95, 0.78, 0.42)
+	var spots := [
+		Vector3(-28, 0, -58), Vector3(-14, 0, -60), Vector3(2, 0, -59), Vector3(16, 0, -58), Vector3(30, 0, -57),
+		Vector3(58, 0, -18), Vector3(60, 0, 4), Vector3(57, 0, 22),
+		Vector3(-58, 0, -16), Vector3(-60, 0, 8), Vector3(-57, 0, 26),
+		Vector3(-22, 0, 58), Vector3(0, 0, 60), Vector3(20, 0, 58),
+	]
+	for i in spots.size():
+		var at: Vector3 = spots[i]
+		var h := 6.5 + float(i % 4) * 1.6
+		var body := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(5.2, h, 4.4)
+		body.mesh = box
+		body.material_override = ink
+		body.position = at + Vector3(0, h * 0.5, 0)
+		add_child(body)
+		var roof := MeshInstance3D.new()
+		var prism := PrismMesh.new()
+		prism.size = Vector3(5.6, 2.2, 4.8)
+		roof.mesh = prism
+		roof.material_override = ink
+		roof.position = at + Vector3(0, h + 0.9, 0)
+		add_child(roof)
+		for w in 2:
+			var win := MeshInstance3D.new()
+			var pane := BoxMesh.new()
+			pane.size = Vector3(0.45, 0.55, 0.08)
+			win.mesh = pane
+			win.material_override = glow
+			var face := Vector3(0, 0, 1) if abs(at.z) > abs(at.x) else Vector3(1, 0, 0)
+			if at.z > 0.0 or at.x > 40.0:
+				face = -face
+			win.position = at + Vector3(-1.1 + float(w) * 2.2, h * 0.45, 0) + face * 2.25
+			add_child(win)
+
+
+func _airship() -> void:
+	_ship = Node3D.new()
+	_ship.position = Vector3(6, 17, -18)
+	add_child(_ship)
+	var hull := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 2.4
+	mesh.height = 4.8
+	hull.mesh = mesh
+	hull.scale = Vector3(2.8, 0.85, 1.05)
+	var belly := MeshInstance3D.new()
+	var belly_mesh := BoxMesh.new()
+	belly_mesh.size = Vector3(2.2, 0.7, 1.1)
+	belly.mesh = belly_mesh
+	var belly_mat := StandardMaterial3D.new()
+	belly_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	belly_mat.albedo_color = Color(0.18, 0.14, 0.12)
+	belly.material_override = belly_mat
+	belly.position = Vector3(0, -1.15, 0)
+	_ship.add_child(belly)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.86, 0.8, 0.68)
+	hull.material_override = mat
+	_ship.add_child(hull)
+	var ink := StandardMaterial3D.new()
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.albedo_color = Color(0.08, 0.06, 0.05)
+	for x in [-0.7, 0.7]:
+		var eye := MeshInstance3D.new()
+		var em := SphereMesh.new()
+		em.radius = 0.42
+		em.height = 0.84
+		eye.mesh = em
+		eye.material_override = ink
+		eye.position = Vector3(x * 1.3, 0.15, 2.15)
+		_ship.add_child(eye)
+	var fin := MeshInstance3D.new()
+	var fin_mesh := BoxMesh.new()
+	fin_mesh.size = Vector3(1.4, 0.12, 1.1)
+	fin.mesh = fin_mesh
+	fin.material_override = ink
+	fin.position = Vector3(4.4, 0.2, 0)
+	_ship.add_child(fin)
+
+
+func _factory_smoke() -> void:
+	for i in 5:
+		var puff := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.7 + float(i) * 0.12
+		mesh.height = mesh.radius * 1.6
+		puff.mesh = mesh
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(0.78, 0.72, 0.68)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color.a = 0.55
+		puff.material_override = mat
+		puff.position = Vector3(36.5, 13.2 + float(i) * 0.7, -18.5)
+		add_child(puff)
+		_smoke.append(puff)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	for i in _clouds.size():
+		var cloud := _clouds[i]
+		cloud.position.x += delta * (0.18 + float(i) * 0.03)
+		if cloud.position.x > 62.0:
+			cloud.position.x = -62.0
+	if _ship:
+		_ship.position.x = 6.0 + sin(_time * 0.12) * 8.0
+		_ship.position.z = -18.0 + cos(_time * 0.09) * 5.0
+		_ship.position.y = 17.0 + sin(_time * 0.35) * 0.35
+	for i in _smoke.size():
+		var puff := _smoke[i]
+		var rise := fmod(_time * 0.35 + float(i) * 0.4, 3.2)
+		puff.position.y = 13.2 + rise
+		puff.position.x = 36.5 + sin(_time * 0.4 + float(i)) * 0.4
+		var mat := puff.material_override as StandardMaterial3D
+		if mat:
+			mat.albedo_color.a = 0.5 * (1.0 - rise / 3.2)
+	for i in _lamps.size():
+		_lamps[i].light_energy = 1.15 + sin(_time * 3.1 + float(i) * 0.7) * 0.08
+	if _water:
+		_water.position.y = 0.64 + sin(_time * 1.4) * 0.015
 
 
 func _ground() -> void:
 	_collider(Vector3(0, -0.5, 0), Vector3(110, 1, 110))
-	_plane(Vector3(0, 0.0, 0), Vector2(110, 110), "res://assets/textures/grass.png", Color(1, 1, 1), 0.28)
+	_plane(Vector3(0, 0.0, 0), Vector2(140, 140), "res://assets/textures/grass.png", Color(0.92, 0.9, 0.82), 0.12)
 	_plane(Vector3(0, 0.012, 0), Vector2(18.5, 86), "res://assets/textures/sidewalk.png", Color(1, 1, 1), 0.34)
 	_plane(Vector3(0, 0.012, 0), Vector2(86, 18.5), "res://assets/textures/sidewalk.png", Color(1, 1, 1), 0.34)
 	_plane(Vector3(0, 0.02, 0), Vector2(16.5, 16.5), "res://assets/textures/stone.png", Color(1, 1, 1), 0.42)
 	# Stop the roads at the square so the control area stays stone paving.
 	for z in [-24.0, 24.0]:
-		_plane(Vector3(0, 0.028, z), Vector2(10.4, 32.0), "res://assets/textures/asphalt.png", Color(1, 1, 1), 0.38)
+		_plane(Vector3(0, 0.028, z), Vector2(10.4, 32.0), "res://assets/textures/asphalt.png", Color(1.35, 1.28, 1.22), 0.38)
 	for x in [-24.0, 24.0]:
-		_plane(Vector3(x, 0.028, 0), Vector2(32.0, 10.4), "res://assets/textures/asphalt.png", Color(1, 1, 1), 0.38)
+		_plane(Vector3(x, 0.028, 0), Vector2(32.0, 10.4), "res://assets/textures/asphalt.png", Color(1.35, 1.28, 1.22), 0.38)
 	_road_paint()
 	_curb(Vector3(5.5, 0.08, 0), Vector3(0.28, 0.16, 78))
 	_curb(Vector3(-5.5, 0.08, 0), Vector3(0.28, 0.16, 78))
@@ -169,9 +389,17 @@ func _curb(at: Vector3, size: Vector3) -> void:
 
 func _square() -> void:
 	_model("res://assets/models/fountain.glb", Vector3(0, 0, 0), 0.0)
+	_water = MeshInstance3D.new()
+	var basin := CylinderMesh.new()
+	basin.top_radius = 2.2
+	basin.bottom_radius = 2.2
+	basin.height = 0.04
+	_water.mesh = basin
+	_water.material_override = _town_mat("Water", false)
+	_water.position = Vector3(0, 0.64, 0)
+	add_child(_water)
 	_collider(Vector3(0, 0.55, 0), Vector3(4.6, 1.1, 4.6))
-	_collider(Vector3(0, 2.2, 0), Vector3(1.6, 2.4, 1.6))
-	_label(Vector3(0, 5.3, 0), "TOWN SQUARE\nHOLD THIS GROUND", 26)
+	_collider(Vector3(0, 3.5, 0), Vector3(1.8, 4.6, 1.8))
 	_control_ring()
 	pickup_points.append(Vector3(6.2, 0.4, 6.2))
 	for p in [Vector3(4.2, 0, 3.2), Vector3(-4.2, 0, -3.2), Vector3(3.4, 0, -4.4), Vector3(-3.6, 0, 4.0)]:
@@ -182,7 +410,6 @@ func _square() -> void:
 		_collider(p + Vector3(0, 0.3, 0), Vector3(1.3, 0.6, 0.6) if abs(p.x) > 0.1 else Vector3(0.6, 0.6, 1.3))
 	_model("res://assets/models/arch.glb", Vector3(0, 0, 11.2), 0.0)
 	_model("res://assets/models/arch.glb", Vector3(0, 0, -11.2), 180.0)
-	_label(Vector3(0, 5.3, 11.0), "PLEASANTVILLE", 28)
 	_collider(Vector3(-3.1, 2.4, 11.2), Vector3(0.45, 4.8, 0.45))
 	_collider(Vector3(3.1, 2.4, 11.2), Vector3(0.45, 4.8, 0.45))
 	_collider(Vector3(-3.1, 2.4, -11.2), Vector3(0.45, 4.8, 0.45))
@@ -191,16 +418,14 @@ func _square() -> void:
 
 func _place_theatre() -> void:
 	_model("res://assets/models/theatre.glb", Vector3(0, 0, -33), 0.0)
-	_collider(Vector3(0, 4.6, -33.2), Vector3(12.6, 9.2, 10.4))
-	_label(Vector3(0, 4.35, -25.2), "PLEASANTVILLE THEATRE", 20)
+	_collider(Vector3(0, 4.6, -33.2), Vector3(16.2, 9.6, 10.4))
 	pickup_points.append(Vector3(-7, 0.4, -22))
 
 
 func _place_diner() -> void:
 	# Sit north of the tunnel mouth so the window front faces the street.
 	_model("res://assets/models/diner.glb", Vector3(-30, 0, 14), 90.0)
-	_oriented_collider(Vector3(-30, 0, 14), 90.0, Vector3(0, 2.8, 0), Vector3(11.6, 5.6, 7.6))
-	_label(Vector3(-24.2, 6.8, 14), "DINER", 32)
+	_oriented_collider(Vector3(-30, 0, 14), 90.0, Vector3(0, 2.8, 0), Vector3(12.6, 5.8, 7.8))
 	pickup_points.append(Vector3(-25, 0.4, 2))
 	_model("res://assets/models/crate.glb", Vector3(-24.4, 0, 18.6), 18.0)
 	_model("res://assets/models/barrel.glb", Vector3(-24.8, 0, 9.6), 0.0)
@@ -239,20 +464,13 @@ func _place_houses() -> void:
 func _place_factory() -> void:
 	_model("res://assets/models/factory.glb", Vector3(34, 0, -22), 250.0)
 	_oriented_collider(Vector3(34, 0, -22), 250.0, Vector3(0, 3.4, 0), Vector3(14.6, 6.8, 9.4))
-	_label(Vector3(26.5, 8.2, -18.5), "FACTORY", 26)
 	# Raised yard beside the factory. The square itself stays flat.
+	_model("res://assets/models/yard.glb", Vector3(28, 0, -30), 0.0)
 	_collider(Vector3(28, 0.7, -30), Vector3(8.0, 1.4, 6.0))
-	var deck := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(8.0, 1.4, 6.0)
-	deck.mesh = box
-	deck.material_override = _town_mat("Stone")
-	deck.position = Vector3(28, 0.7, -30)
-	add_child(deck)
+	_collider(Vector3(28, 0.35, -33.6), Vector3(2.4, 0.7, 1.2))
 	_collider(Vector3(23.2, 0.35, -30), Vector3(2.2, 0.7, 3.2))
 	_model("res://assets/models/water_tower.glb", Vector3(40, 0.8, 8), 20.0)
 	_collider(Vector3(40, 4.2, 8), Vector3(3.4, 8.4, 3.4))
-	_label(Vector3(40, 13.6, 8), "WATER", 20)
 
 
 func _place_tunnel() -> void:
@@ -260,7 +478,6 @@ func _place_tunnel() -> void:
 	_collider(Vector3(-27.1, 1.7, 0), Vector3(0.8, 3.4, 16.2))
 	_collider(Vector3(-20.9, 1.7, 0), Vector3(0.8, 3.4, 16.2))
 	_collider(Vector3(-24, 5.4, 0), Vector3(6.2, 1.2, 16.2))
-	_label(Vector3(-24, 6.6, 8.6), "TUNNEL", 22)
 
 
 func _props() -> void:
@@ -272,14 +489,27 @@ func _props() -> void:
 	for p in lamps:
 		_model("res://assets/models/lamp.glb", p, 0.0)
 		_collider(p + Vector3(0, 2.2, 0), Vector3(0.32, 4.4, 0.32))
-		if Settings.graphics_quality > 0:
-			var light := OmniLight3D.new()
-			light.position = p + Vector3(0, 4.4, 0)
-			light.light_color = Color(1.0, 0.86, 0.58)
-			light.light_energy = 0.85
-			light.omni_range = 9.0
-			light.shadow_enabled = false
-			add_child(light)
+		var light := OmniLight3D.new()
+		light.position = p + Vector3(0, 4.4, 0)
+		light.light_color = Color(1.0, 0.78, 0.46)
+		light.light_energy = 1.15
+		light.omni_range = 11.0
+		light.shadow_enabled = false
+		add_child(light)
+		_lamps.append(light)
+	for lamp_at in [Vector3(-24, 2.5, -5.5), Vector3(-24, 2.5, 0), Vector3(-24, 2.5, 5.5)]:
+		var tunnel_light := OmniLight3D.new()
+		tunnel_light.position = lamp_at
+		tunnel_light.light_color = Color(1.0, 0.72, 0.38)
+		tunnel_light.light_energy = 1.4
+		tunnel_light.omni_range = 7.0
+		add_child(tunnel_light)
+	var marquee := OmniLight3D.new()
+	marquee.position = Vector3(0, 4.3, -38.5)
+	marquee.light_color = Color(1.0, 0.82, 0.5)
+	marquee.light_energy = 1.6
+	marquee.omni_range = 10.0
+	add_child(marquee)
 	_model("res://assets/models/car.glb", Vector3(7.2, 0, -12), 8.0)
 	_collider(Vector3(7.2, 0.7, -12), Vector3(3.8, 1.5, 1.8))
 	_model("res://assets/models/car.glb", Vector3(-8.5, 0, 13), -16.0)
@@ -297,6 +527,40 @@ func _props() -> void:
 	_model("res://assets/models/trash.glb", Vector3(18.5, 0, -2.2), 0.0)
 	_collider(Vector3(-6.4, 0.5, 6.5), Vector3(0.6, 1.0, 0.6))
 	_collider(Vector3(18.5, 0.5, -2.2), Vector3(0.6, 1.0, 0.6))
+	# Low cover on the lane approaches. Spawns and the 7.6 m square stay open.
+	for wall in [
+		[Vector3(10.4, 0, 5.2), 90.0],
+		[Vector3(-10.4, 0, -5.2), 90.0],
+		[Vector3(5.4, 0, -10.6), 0.0],
+		[Vector3(-5.2, 0, 10.6), 0.0],
+		[Vector3(18.6, 0, -16.4), 20.0],
+		[Vector3(-16.8, 0, 8.4), 70.0],
+	]:
+		_model("res://assets/models/low_wall.glb", wall[0], wall[1])
+		_oriented_collider(wall[0], wall[1], Vector3(0, 0.55, 0), Vector3(2.5, 1.1, 0.55))
+	for crate in [Vector3(11.2, 0, -6.4), Vector3(-11.4, 0, 4.8), Vector3(20.4, 0, -26.2), Vector3(-22.6, 0, -6.2)]:
+		_model("res://assets/models/crate.glb", crate, 12.0)
+		_model("res://assets/models/crate.glb", crate + Vector3(0.15, 0.8, 0.1), 28.0)
+		_collider(crate + Vector3(0, 0.8, 0), Vector3(0.95, 1.65, 0.95))
+	_model("res://assets/models/barrel.glb", Vector3(19.2, 0, -25.2), 0.0)
+	_collider(Vector3(19.2, 0.5, -25.2), Vector3(0.75, 1.05, 0.75))
+	_model("res://assets/models/barrel.glb", Vector3(-21.6, 0, 6.4), 0.0)
+	_collider(Vector3(-21.6, 0.5, 6.4), Vector3(0.75, 1.05, 0.75))
+	# Extra lane cover. The 7.6 m square and both spawn lines stay clear.
+	for extra in [
+		[Vector3(12.6, 0, 9.4), 8.0],
+		[Vector3(-12.8, 0, -9.2), -12.0],
+		[Vector3(9.6, 0, -13.8), 0.0],
+		[Vector3(-9.4, 0, 13.6), 0.0],
+	]:
+		_model("res://assets/models/low_wall.glb", extra[0], extra[1])
+		_oriented_collider(extra[0], extra[1], Vector3(0, 0.55, 0), Vector3(2.5, 1.1, 0.55))
+	for barrel in [Vector3(13.4, 0, -8.6), Vector3(-13.2, 0, 8.8), Vector3(22.4, 0, 6.2), Vector3(-18.6, 0, -14.4)]:
+		_model("res://assets/models/barrel.glb", barrel, 0.0)
+		_collider(barrel + Vector3(0, 0.5, 0), Vector3(0.75, 1.05, 0.75))
+	for crate in [Vector3(8.8, 0, 12.8), Vector3(-8.6, 0, -12.6)]:
+		_model("res://assets/models/crate.glb", crate, 20.0)
+		_collider(crate + Vector3(0, 0.4, 0), Vector3(0.85, 0.85, 0.85))
 
 
 func _vegetation() -> void:
@@ -304,11 +568,11 @@ func _vegetation() -> void:
 		[Vector3(16, 0, -10), "res://assets/models/tree.glb", 12.0, 1.0],
 		[Vector3(-16, 0, 16), "res://assets/models/tree_pine.glb", 40.0, 1.05],
 		[Vector3(9, 0, 24), "res://assets/models/tree_b.glb", 80.0, 0.95],
-		[Vector3(-12, 0, -20), "res://assets/models/tree_b.glb", 18.0, 1.0],
+		[Vector3(-12, 0, -20), "res://assets/models/tree_bare.glb", 18.0, 1.05],
 		[Vector3(18, 0, 16), "res://assets/models/tree.glb", 55.0, 0.9],
 		[Vector3(-32, 0, -10), "res://assets/models/tree_b.glb", 8.0, 1.0],
 		[Vector3(30, 0, 4), "res://assets/models/tree_pine.glb", 22.0, 1.0],
-		[Vector3(-8, 0, -30), "res://assets/models/tree.glb", 70.0, 0.85],
+		[Vector3(-8, 0, -30), "res://assets/models/tree_bare.glb", 70.0, 1.0],
 		[Vector3(8, 0, 34), "res://assets/models/tree_b.glb", 14.0, 1.0],
 		[Vector3(-34, 0, 22), "res://assets/models/tree_pine.glb", 30.0, 0.9],
 		[Vector3(36, 0, -8), "res://assets/models/tree.glb", 48.0, 1.0],
@@ -324,7 +588,7 @@ func _vegetation() -> void:
 		Vector3(19, 0, -4), Vector3(-19, 0, 5), Vector3(5, 0, -20), Vector3(-4, 0, 20),
 	]
 	for i in tufts.size():
-		_nature("res://assets/models/grass_tuft.glb", tufts[i], float(i) * 27.0, 1.4)
+		_nature("res://assets/models/grass_tuft.glb", tufts[i], float(i) * 27.0, 0.55)
 		_nature("res://assets/models/bush.glb", tufts[i] + Vector3(1.1, 0, -0.6), float(i) * 15.0, 1.1)
 	_nature("res://assets/models/rock.glb", Vector3(11, 0, -26), 20.0, 0.7)
 	_nature("res://assets/models/rock.glb", Vector3(-30, 0, 16), 50.0, 0.55)
@@ -366,10 +630,14 @@ func _boundary() -> void:
 
 
 func _signs() -> void:
-	_billboard(Vector3(14, 0, -6), "NEIGHBORHOOD WATCH\nMEETING TONIGHT\nEYES ONLY")
-	_billboard(Vector3(-12, 0, 16), "DIVORCE COURT\nFOR DOGS\nTUESDAYS")
-	_billboard(Vector3(18, 0, 12), "FORTUNE TELLER\nMINOR INCONVENIENCES\nONLY")
-	_billboard(Vector3(-4, 0, -16), "RESPAWN CO.\nYOUR PREVIOUS BODY\nSOLD SEPARATELY")
+	_model("res://assets/models/billboard_0.glb", Vector3(14, 0, -6), 200.0)
+	_collider(Vector3(14, 1.3, -6), Vector3(0.2, 2.6, 0.2))
+	_model("res://assets/models/billboard_1.glb", Vector3(-12, 0, 16), 160.0)
+	_collider(Vector3(-12, 1.3, 16), Vector3(0.2, 2.6, 0.2))
+	_model("res://assets/models/billboard_2.glb", Vector3(18, 0, 12), 250.0)
+	_collider(Vector3(18, 1.3, 12), Vector3(0.2, 2.6, 0.2))
+	_model("res://assets/models/billboard_3.glb", Vector3(-4, 0, -16), 10.0)
+	_collider(Vector3(-4, 1.3, -16), Vector3(0.2, 2.6, 0.2))
 
 
 func _spawns() -> void:
@@ -470,12 +738,27 @@ func _town_mat(kind: String, outlined := true) -> ShaderMaterial:
 			mat.set_shader_parameter("rim_strength", 0.4)
 		"Cream":
 			mat.set_shader_parameter("albedo", Color(0.93, 0.88, 0.76))
+		"Ink", "Letter":
+			mat.set_shader_parameter("albedo", Color(0.07, 0.05, 0.045))
+			mat.set_shader_parameter("shade_floor", 0.42)
+		"Water":
+			mat.set_shader_parameter("albedo", Color(0.28, 0.42, 0.46))
+			mat.set_shader_parameter("rim_strength", 0.35)
+			mat.set_shader_parameter("shade_floor", 0.4)
+			mat.set_shader_parameter("glow", 0.12)
+		"PosterMilk":
+			_poster(mat, "res://assets/art/ad-milk.jpg")
+		"PosterBone":
+			_poster(mat, "res://assets/art/ad-boneless.jpg")
 		"Glass":
-			mat.set_shader_parameter("albedo", Color(0.45, 0.6, 0.68))
-			mat.set_shader_parameter("rim_strength", 0.55)
+			mat.set_shader_parameter("albedo", Color(0.62, 0.5, 0.32))
+			mat.set_shader_parameter("rim_strength", 0.2)
+			mat.set_shader_parameter("shade_floor", 0.45)
+			mat.set_shader_parameter("glow", 0.28)
 		"Glow":
-			mat.set_shader_parameter("albedo", Color(0.98, 0.88, 0.55))
+			mat.set_shader_parameter("albedo", Color(1.0, 0.86, 0.48))
 			mat.set_shader_parameter("shade_floor", 0.9)
+			mat.set_shader_parameter("glow", 1.35)
 		"Leaf":
 			mat.set_shader_parameter("albedo", Color(0.36, 0.44, 0.26))
 		"Accent":
@@ -487,6 +770,14 @@ func _town_mat(kind: String, outlined := true) -> ShaderMaterial:
 			mat.set_shader_parameter("albedo", Color(0.3, 0.26, 0.22))
 	_mats[key] = mat
 	return mat
+
+
+func _poster(mat: ShaderMaterial, path: String) -> void:
+	mat.set_shader_parameter("albedo", Color(1, 1, 1))
+	mat.set_shader_parameter("albedo_tex", load(path))
+	mat.set_shader_parameter("use_texture", 1.0)
+	mat.set_shader_parameter("use_triplanar", 0.0)
+	mat.set_shader_parameter("uv_scale", 1.0)
 
 
 func _tex(mat: ShaderMaterial, path: String, scale: float) -> void:

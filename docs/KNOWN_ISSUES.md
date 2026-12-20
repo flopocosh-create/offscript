@@ -1,8 +1,9 @@
 # Known remaining issues
 
-- Pleasantville now has the cartoon-town landmarks from the concept sheet, but the town is still below a commercial hero-shooter art bar. Houses, the diner, the theatre, and the factory are readable and still simplified. The square statue is a simple cartoon figure. Signs and marquees are mostly blank boards. Grass is flat cards, and some bushes still read as clumps.
-- Distant skyline houses repeat one simplified model.
-- The theatre blade sign is easy to miss from the front approach, and the factory loading door is a plain wood panel.
+- Pleasantville now reads as a dusk cartoon town, but it is still short of the concept sheet. Houses, the diner, the theatre, and the factory are readable landmarks and still simplified geometry. The square statue is a rubber-hose figure with pie eyes, a grin, a bow, and a wave, not the fully modeled sheet character.
+- The theatre blade sign reads THEATRE from the front approach. The factory loading door is still a plain wood panel.
+- Distant skyline houses repeat one simplified model. The moon, clouds, airship, lamps, and factory smoke move slightly.
+- Some street foregrounds stay very dark at dusk, and the tunnel interior is still brighter than the sheet.
 - The nine heroes share one movement and shooting foundation. Ability kits are simplified.
 - On the default hard difficulty, bots focus the player and can eliminate them quickly.
 - Bot pathing is better around the fountain, but cover use is still limited.
