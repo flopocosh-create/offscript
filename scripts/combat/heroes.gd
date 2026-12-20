@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Playable roster. One shared gunfeel foundation, distinct kits.
+## Playable roster. Shared gunfeel, distinct kits and falloff.
 
 const ORDER := ["Racket", "Brute", "Boiler", "Smudge", "Hush", "Jinx", "Patch", "Hex", "Static"]
 
@@ -15,9 +15,12 @@ const DATA := {
 		"head": 1.85,
 		"interval": 0.085,
 		"reload": 1.35,
-		"spread": 0.012,
+		"spread": 0.008,
 		"pellets": 1,
 		"range": 78.0,
+		"falloff_start": 20.0,
+		"falloff_end": 46.0,
+		"falloff_min": 0.42,
 		"gun": "tommy",
 		"q": "Sidestep",
 		"e": "Cooked Books",
@@ -34,9 +37,12 @@ const DATA := {
 		"head": 1.4,
 		"interval": 0.72,
 		"reload": 1.7,
-		"spread": 0.07,
+		"spread": 0.055,
 		"pellets": 8,
 		"range": 22.0,
+		"falloff_start": 8.0,
+		"falloff_end": 18.0,
+		"falloff_min": 0.28,
 		"gun": "scatter",
 		"q": "Shoulder",
 		"e": "Barricade",
@@ -53,9 +59,12 @@ const DATA := {
 		"head": 1.5,
 		"interval": 0.1,
 		"reload": 1.8,
-		"spread": 0.02,
+		"spread": 0.016,
 		"pellets": 1,
 		"range": 46.0,
+		"falloff_start": 16.0,
+		"falloff_end": 38.0,
+		"falloff_min": 0.4,
 		"gun": "sprayer",
 		"q": "Vent",
 		"e": "Overpressure",
@@ -72,9 +81,12 @@ const DATA := {
 		"head": 1.7,
 		"interval": 0.11,
 		"reload": 1.25,
-		"spread": 0.016,
+		"spread": 0.012,
 		"pellets": 1,
 		"range": 54.0,
+		"falloff_start": 16.0,
+		"falloff_end": 40.0,
+		"falloff_min": 0.4,
 		"gun": "tommy",
 		"q": "Smear",
 		"e": "Blot",
@@ -91,9 +103,12 @@ const DATA := {
 		"head": 2.1,
 		"interval": 0.55,
 		"reload": 1.5,
-		"spread": 0.003,
+		"spread": 0.002,
 		"pellets": 1,
 		"range": 110.0,
+		"falloff_start": 36.0,
+		"falloff_end": 72.0,
+		"falloff_min": 0.55,
 		"gun": "needle",
 		"q": "Fade",
 		"e": "Mark",
@@ -110,9 +125,12 @@ const DATA := {
 		"head": 1.75,
 		"interval": 0.14,
 		"reload": 1.3,
-		"spread": 0.018,
+		"spread": 0.014,
 		"pellets": 1,
 		"range": 62.0,
+		"falloff_start": 18.0,
+		"falloff_end": 42.0,
+		"falloff_min": 0.44,
 		"gun": "tommy",
 		"q": "Hex Hop",
 		"e": "Jinxed",
@@ -129,9 +147,12 @@ const DATA := {
 		"head": 1.6,
 		"interval": 0.12,
 		"reload": 1.4,
-		"spread": 0.014,
+		"spread": 0.011,
 		"pellets": 1,
 		"range": 58.0,
+		"falloff_start": 18.0,
+		"falloff_end": 42.0,
+		"falloff_min": 0.45,
 		"gun": "needle",
 		"q": "Mend",
 		"e": "Triage",
@@ -148,9 +169,12 @@ const DATA := {
 		"head": 1.8,
 		"interval": 0.22,
 		"reload": 1.45,
-		"spread": 0.01,
+		"spread": 0.008,
 		"pellets": 1,
 		"range": 70.0,
+		"falloff_start": 22.0,
+		"falloff_end": 50.0,
+		"falloff_min": 0.48,
 		"gun": "sprayer",
 		"q": "Glyph",
 		"e": "Bind",
@@ -167,9 +191,12 @@ const DATA := {
 		"head": 1.9,
 		"interval": 0.095,
 		"reload": 1.4,
-		"spread": 0.013,
+		"spread": 0.01,
 		"pellets": 1,
 		"range": 84.0,
+		"falloff_start": 24.0,
+		"falloff_end": 52.0,
+		"falloff_min": 0.46,
 		"gun": "needle",
 		"q": "Ping",
 		"e": "Jam",
@@ -183,3 +210,15 @@ static func kit(hero_name: String) -> Dictionary:
 	if DATA.has(hero_name):
 		return DATA[hero_name]
 	return DATA["Racket"]
+
+
+static func falloff_multiplier(kit_data: Dictionary, distance: float) -> float:
+	var start := float(kit_data.get("falloff_start", 999.0))
+	var finish := float(kit_data.get("falloff_end", 999.0))
+	var floor_mult := float(kit_data.get("falloff_min", 1.0))
+	if distance <= start:
+		return 1.0
+	if distance >= finish or finish <= start:
+		return floor_mult
+	var t := (distance - start) / (finish - start)
+	return lerpf(1.0, floor_mult, t)

@@ -33,10 +33,10 @@ func _ready() -> void:
 	body.set_meta("fighter", self)
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.38
-	capsule.height = 1.7
+	capsule.radius = 0.34
+	capsule.height = 1.38
 	shape.shape = capsule
-	shape.position = Vector3(0, 0.85, 0)
+	shape.position = Vector3(0, 0.69, 0)
 	body.add_child(shape)
 	add_child(body)
 	set_meta("fighter", self)
@@ -48,10 +48,10 @@ func _ready() -> void:
 	head_body.set_meta("headshot", true)
 	var head_shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
-	sphere.radius = 0.28
+	sphere.radius = 0.23
 	head_shape.shape = sphere
 	head_body.add_child(head_shape)
-	head_body.position = Vector3(0, 1.68, 0)
+	head_body.position = Vector3(0, 1.64, 0)
 	add_child(head_body)
 
 	var figure := preload("res://scripts/art/figure_builder.gd").instance_model("res://assets/models/racket.glb")

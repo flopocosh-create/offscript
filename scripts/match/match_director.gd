@@ -99,16 +99,28 @@ func _start_offline(brawl: bool) -> void:
 
 
 func _start_team() -> void:
-	var roster: Array = Heroes.ORDER.duplicate()
-	roster.erase(Game.hero)
 	local_player = _spawn_fighter(Game.hero.to_upper(), Game.hero, 0, true, false, world.team_spawns[0][0], 0.0)
+	var picks := _team_hero_picks(Game.hero)
 	for i in 5:
-		var hero: String = roster[i % roster.size()]
-		_spawn_fighter("INK %d" % (i + 1), hero, 0, false, true, world.team_spawns[0][i + 1], 0.0)
+		_spawn_fighter("INK %d" % (i + 1), picks[0][i], 0, false, true, world.team_spawns[0][i + 1], 0.0)
 	for i in 6:
-		var hero: String = Heroes.ORDER[i]
-		_spawn_fighter("REEL %d" % (i + 1), hero, 1, false, true, world.team_spawns[1][i], PI)
+		_spawn_fighter("REEL %d" % (i + 1), picks[1][i], 1, false, true, world.team_spawns[1][i], PI)
 	status_text = "FINAL CUT  ·  HOLD THE SQUARE  ·  FIRST TO 50"
+
+
+func _team_hero_picks(player_hero: String) -> Array:
+	# Walk the full roster so Patch, Hex, and Static are not stranded at the end of ORDER.
+	var order: Array = Heroes.ORDER.duplicate()
+	var start := order.find(player_hero)
+	if start < 0:
+		start = 0
+	var ink: Array = []
+	var reel: Array = []
+	for i in 5:
+		ink.append(order[(start + 1 + i) % order.size()])
+	for i in 6:
+		reel.append(order[(start + 6 + i) % order.size()])
+	return [ink, reel]
 
 
 func _spawn_fighter(p_name: String, hero: String, team: int, local: bool, bot: bool, at: Vector3, face: float) -> CharacterBody3D:
@@ -555,7 +567,21 @@ func _resolve_remote_shot(origin: Vector3, direction: Vector3, ricochets: int, s
 	if shooter == null:
 		return
 	var Shot := preload("res://scripts/combat/shot.gd")
-	Shot.trace(get_world_3d().direct_space_state, origin, direction, shooter, self, shooter.BODY_DAMAGE, shooter.HEAD_MULT, float(shooter.kit.range), ricochets, true)
+	Shot.trace(
+		get_world_3d().direct_space_state,
+		origin,
+		direction,
+		shooter,
+		self,
+		shooter.BODY_DAMAGE,
+		shooter.HEAD_MULT,
+		float(shooter.kit.range),
+		ricochets,
+		true,
+		float(shooter.kit.get("falloff_start", 999.0)),
+		float(shooter.kit.get("falloff_end", 999.0)),
+		float(shooter.kit.get("falloff_min", 1.0))
+	)
 
 
 func _show_remote_tracer(origin: Vector3, direction: Vector3) -> void:

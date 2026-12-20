@@ -5,11 +5,16 @@ const Heroes := preload("res://scripts/combat/heroes.gd")
 const Shot := preload("res://scripts/combat/shot.gd")
 const TracerScript := preload("res://scripts/combat/projectile.gd")
 
-const GRAVITY := 28.0
-const JUMP_VELOCITY := 8.8
-const RESPAWN_PROTECT := 1.0
-const COYOTE := 0.1
-const JUMP_BUFFER := 0.12
+const GRAVITY := 26.5
+const JUMP_VELOCITY := 8.6
+const RESPAWN_PROTECT := 1.35
+const COYOTE := 0.12
+const JUMP_BUFFER := 0.14
+const GROUND_ACCEL := 78.0
+const GROUND_FRICTION := 86.0
+const AIR_ACCEL := 24.0
+const OUT_OF_COMBAT := 3.4
+const REGEN_PER_SEC := 18.0
 
 var hero_name := "Racket"
 var display_name := "RACKET"
@@ -75,6 +80,10 @@ var was_on_floor := true
 var look_delta := Vector2.ZERO
 var last_attacker: Node = null
 var flinch := 0.0
+var slow_left := 0.0
+var slow_mult := 1.0
+var combat_left := 0.0
+var dash_resist := 0.0
 
 var camera: Camera3D
 var head_pivot: Node3D
@@ -124,10 +133,10 @@ func _ready() -> void:
 func _build_collision() -> void:
 	body_shape = CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.36
-	capsule.height = 1.72
+	capsule.radius = 0.34
+	capsule.height = 1.38
 	body_shape.shape = capsule
-	body_shape.position = Vector3(0, 0.86, 0)
+	body_shape.position = Vector3(0, 0.69, 0)
 	add_child(body_shape)
 	set_meta("fighter", self)
 
@@ -139,10 +148,10 @@ func _build_collision() -> void:
 	head_body.set_meta("headshot", true)
 	var head_shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
-	sphere.radius = 0.27
+	sphere.radius = 0.23
 	head_shape.shape = sphere
 	head_body.add_child(head_shape)
-	head_body.position = Vector3(0, 1.66, 0)
+	head_body.position = Vector3(0, 1.64, 0)
 	add_child(head_body)
 
 
@@ -256,18 +265,25 @@ func _tick_timers(delta: float) -> void:
 	jump_buffer = max(0.0, jump_buffer - delta)
 	shot_reset = max(0.0, shot_reset - delta)
 	flinch = max(0.0, flinch - delta)
+	slow_left = max(0.0, slow_left - delta)
+	if slow_left <= 0.0:
+		slow_mult = 1.0
+	dash_resist = max(0.0, dash_resist - delta)
+	combat_left = max(0.0, combat_left - delta)
 	recoil = move_toward(recoil, 0.0, delta * 9.0)
-	# Recover the camera kick so the pattern stays readable.
-	var recover := delta * 7.5
-	var pitch_back: float = min(abs(recoil_pitch), recover)
-	pitch -= sign(recoil_pitch) * pitch_back
-	recoil_pitch -= sign(recoil_pitch) * pitch_back
-	var yaw_back: float = min(abs(recoil_yaw), recover * 0.6)
-	yaw -= sign(recoil_yaw) * yaw_back
-	recoil_yaw -= sign(recoil_yaw) * yaw_back
+	# Recover the camera kick after the burst so the spray stays readable.
+	if not want_fire:
+		var recover := delta * 8.2
+		var pitch_back: float = min(abs(recoil_pitch), recover)
+		pitch -= sign(recoil_pitch) * pitch_back
+		recoil_pitch -= sign(recoil_pitch) * pitch_back
+		var yaw_back: float = min(abs(recoil_yaw), recover * 0.65)
+		yaw -= sign(recoil_yaw) * yaw_back
+		recoil_yaw -= sign(recoil_yaw) * yaw_back
 	if shot_reset <= 0.0:
 		shot_index = 0
-	pass
+	if alive and combat_left <= 0.0 and health < MAX_HEALTH:
+		heal(REGEN_PER_SEC * delta)
 
 
 func _read_player_input() -> void:
@@ -310,7 +326,7 @@ func _announce(text: String) -> void:
 		match_ref.toast(text)
 
 
-func _dash(speed: float, duration: float) -> void:
+func _dash(speed: float, duration: float, prefer_forward := false) -> void:
 	var dir := aim_direction()
 	dir.y = 0.0
 	if dir.length() < 0.01:
@@ -320,10 +336,13 @@ func _dash(speed: float, duration: float) -> void:
 	var move := Vector3.ZERO
 	if wish.length() > 0.1:
 		move = (right * wish.x + dir * -wish.y).normalized()
+	elif prefer_forward:
+		move = dir
 	else:
 		move = right if hero_name != "Brute" else dir
 	dash_velocity = move * speed
 	dash_left = duration
+	dash_resist = duration + 0.08
 
 
 func _use_q() -> void:
@@ -331,32 +350,36 @@ func _use_q() -> void:
 	match hero_name:
 		"Brute":
 			cd_q = 6.5
-			_dash(16.0, 0.2)
-			_cone_damage(3.2, 38.0)
+			_dash(16.5, 0.22, true)
+			_cone_damage(3.4, 42.0)
 		"Patch":
 			cd_q = 8.0
-			heal(45.0)
+			heal(50.0)
 		"Hex":
 			cd_q = 9.0
-			_cone_damage(6.0, 18.0)
+			_cone_damage(6.2, 20.0)
 		"Static":
 			cd_q = 7.0
-			_mark_nearest()
+			_mark_nearest(16.0, 0.0)
 			if match_ref != null and is_local_player:
 				match_ref.toast("PING")
 		"Boiler":
 			cd_q = 8.0
-			_cone_damage(5.5, 28.0)
+			_cone_damage(5.6, 30.0)
 		"Smudge":
 			cd_q = 6.5
 			getaway_left = 1.4
-			_dash(14.0, 0.18)
+			_dash(14.5, 0.18)
 		"Jinx":
 			cd_q = 6.0
 			_dash(20.0, 0.16)
-			_mark_nearest()
+			_mark_nearest(10.0, 0.0)
+		"Hush":
+			cd_q = 5.5
+			protect_left = max(protect_left, 0.32)
+			_dash(19.0, 0.16)
 		_:
-			_dash(18.5, 0.15)
+			_dash(18.5, 0.16)
 	_announce(str(kit.q).to_upper())
 
 
@@ -366,23 +389,30 @@ func _use_e() -> void:
 		"Racket":
 			cooked_left = 4.5
 		"Brute":
-			brace_left = 3.0
+			brace_left = 3.2
 			cd_e = 12.0
 		"Patch":
 			cd_e = 10.0
-			_heal_allies(40.0, 8.0)
+			_heal_allies(45.0, 9.0)
 		"Hush":
 			cooked_left = 3.0
-			_mark_nearest()
+			_mark_nearest(18.0, 1.15)
 		"Boiler":
 			cooked_left = 4.0
 			brace_left = 1.6
 		"Static":
-			cooked_left = 3.2
+			cooked_left = 2.4
 			_cone_damage(8.0, 16.0)
-		"Jinx", "Hex", "Smudge":
-			cooked_left = 3.5
-			_mark_nearest()
+			_slow_cone(8.0, 1.2, 0.62)
+		"Hex":
+			cd_e = 10.0
+			_mark_nearest(14.0, 1.6, 0.55)
+		"Jinx":
+			cooked_left = 2.8
+			_mark_nearest(12.0, 0.9, 0.7)
+		"Smudge":
+			cooked_left = 3.2
+			_mark_nearest(10.0, 0.7, 0.75)
 		_:
 			cooked_left = 4.0
 	_announce(str(kit.e).to_upper())
@@ -390,13 +420,18 @@ func _use_e() -> void:
 
 func _use_shift() -> void:
 	cd_shift = 7.5
-	getaway_left = 1.2
+	getaway_left = 1.25
 	if hero_name == "Brute":
-		brace_left = 2.2
-		getaway_left = 0.4
+		brace_left = 2.4
+		getaway_left = 0.35
 	elif hero_name == "Hush":
 		getaway_left = 1.6
-		protect_left = max(protect_left, 0.45)
+		protect_left = max(protect_left, 0.7)
+	elif hero_name == "Patch":
+		heal(18.0)
+		getaway_left = 1.35
+	elif hero_name == "Jinx":
+		_dash(16.0, 0.14)
 	_announce(str(kit.shift).to_upper())
 
 
@@ -408,9 +443,15 @@ func _use_ult() -> void:
 		"Patch":
 			_heal_allies(90.0, 14.0)
 			heal(90.0)
-		"Brute", "Boiler", "Hex", "Static", "Jinx", "Smudge":
-			_cone_damage(9.0, 70.0)
+		"Brute":
+			_cone_damage(8.5, 78.0)
+			brace_left = 2.0
+		"Boiler", "Hex", "Static", "Jinx", "Smudge":
+			_cone_damage(9.0, 72.0)
 		"Hush":
+			cooked_left = 7.0
+			getaway_left = 2.2
+		"Racket":
 			cooked_left = 7.0
 		_:
 			pass
@@ -438,7 +479,7 @@ func _cone_damage(reach: float, amount: float) -> void:
 		match_ref.resolve_hit(other, amount, self, false)
 
 
-func _mark_nearest() -> void:
+func _mark_nearest(amount := 12.0, slow_time := 0.0, slow_scale := 0.7) -> void:
 	if match_ref == null:
 		return
 	var best: Node = null
@@ -453,7 +494,30 @@ func _mark_nearest() -> void:
 			best_d = d
 			best = other
 	if best != null:
-		match_ref.resolve_hit(best, 12.0, self, false)
+		match_ref.resolve_hit(best, amount, self, false)
+		if slow_time > 0.0 and best.has_method("apply_slow"):
+			best.apply_slow(slow_time, slow_scale)
+
+
+func _slow_cone(reach: float, duration: float, scale: float) -> void:
+	if match_ref == null:
+		return
+	var origin := eye_position()
+	var dir := aim_direction()
+	for other in match_ref.fighters:
+		if other == self or not other.alive:
+			continue
+		if other.team == team and not match_ref.free_for_all:
+			continue
+		var to: Vector3 = other.eye_position() - origin
+		if to.length() > reach:
+			continue
+		if to.normalized().dot(dir) < 0.28:
+			continue
+		if not _clear_shot(other):
+			continue
+		if other.has_method("apply_slow"):
+			other.apply_slow(duration, scale)
 
 
 func _heal_allies(amount: float, reach: float) -> void:
@@ -491,6 +555,10 @@ func _move(delta: float) -> void:
 		speed *= 1.1
 	if cooked_left > 0.0:
 		speed *= 1.04
+	if brace_left > 0.0:
+		speed *= 0.72
+	if slow_left > 0.0:
+		speed *= slow_mult
 	var basis_yaw := Basis(Vector3.UP, yaw)
 	var direction := basis_yaw * Vector3(wish.x, 0.0, wish.y)
 	if direction.length() > 1.0:
@@ -500,9 +568,9 @@ func _move(delta: float) -> void:
 		velocity.z = dash_velocity.z
 	else:
 		var target := direction * speed
-		var accel := 62.0 if grounded else 16.0
+		var accel := GROUND_ACCEL if grounded else AIR_ACCEL
 		if direction.length() < 0.05 and grounded:
-			accel = 74.0
+			accel = GROUND_FRICTION
 		velocity.x = move_toward(velocity.x, target.x, accel * delta)
 		velocity.z = move_toward(velocity.z, target.z, accel * delta)
 	if not grounded:
@@ -609,15 +677,17 @@ func _fire() -> void:
 	var origin := muzzle_origin()
 	var base_dir := aim_direction()
 	var spread := float(kit.spread)
+	if shot_index <= 1:
+		spread *= 0.55
 	if ult_left > 0.0:
 		spread *= 0.35
 	elif cooked_left > 0.0:
-		spread *= 0.7
+		spread *= 0.62
 	if wish.length() > 0.2:
-		spread += 0.01
+		spread += 0.008
 	if not is_on_floor():
-		spread += 0.012
-	spread += min(0.02, float(shot_index) * 0.0012)
+		spread += 0.014
+	spread += min(0.018, float(shot_index) * 0.0011)
 	var ricochets := 0
 	if hero_name == "Racket" and cooked_left > 0.0:
 		ricochets = 3
@@ -625,18 +695,24 @@ func _fire() -> void:
 		ricochets = 4
 	var pellets := int(kit.pellets)
 	var reach := float(kit.range)
+	var damage := BODY_DAMAGE
+	if cooked_left > 0.0 and hero_name == "Racket":
+		damage *= 1.12
+	if is_bot:
+		damage *= _bot_damage_scale()
+	var falloff_start := float(kit.get("falloff_start", 999.0))
+	var falloff_end := float(kit.get("falloff_end", 999.0))
+	var falloff_min := float(kit.get("falloff_min", 1.0))
 	var space := get_world_3d().direct_space_state
 	var any_head := false
 	var any_hit := false
 	for _i in pellets:
-		var dir := base_dir
-		if spread > 0.0:
-			dir = (dir + Vector3(randf_range(-spread, spread), randf_range(-spread, spread), randf_range(-spread, spread))).normalized()
+		var dir := _spread_direction(base_dir, spread)
 		# Clients show the tracer, but the host owns damage.
 		var apply := Game.mode != Game.Mode.CLIENT
-		var result := Shot.trace(space, origin, dir, self, match_ref, BODY_DAMAGE, HEAD_MULT, reach, ricochets, apply)
+		var result := Shot.trace(space, origin, dir, self, match_ref, damage, HEAD_MULT, reach, ricochets, apply, falloff_start, falloff_end, falloff_min)
 		_spawn_tracer(origin, result.point)
-		_ink_splat(result.point, result.normal, result.hit)
+		_ink_splat(result.point, result.normal, result.hit, result.victim)
 		if result.victim != null:
 			any_hit = true
 			any_head = any_head or result.headshot
@@ -664,30 +740,32 @@ func _spawn_tracer(from: Vector3, to: Vector3) -> void:
 	tracer.setup_tracer(from + (to - from).normalized() * 0.4, to)
 
 
-func _ink_splat(point: Vector3, normal: Vector3, hit: bool) -> void:
+func _ink_splat(point: Vector3, normal: Vector3, hit: bool, victim: Node = null) -> void:
 	if not hit or match_ref == null:
+		return
+	# A character hit already has a HUD marker. A world quad on the body reads as a black square over the target.
+	if victim != null:
 		return
 	# A splat on the local body sits on the camera and covers the view.
 	if match_ref.local_player != null and point.distance_to(match_ref.local_player.eye_position()) < 1.3:
 		return
 	var splat := MeshInstance3D.new()
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.32, 0.32)
+	quad.size = Vector2(0.16, 0.16)
 	splat.mesh = quad
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_texture = load("res://assets/fx/ink_splash.png")
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.alpha_scissor_threshold = 0.18
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color(1, 1, 1, 0.9)
 	splat.material_override = mat
 	match_ref.add_child(splat)
-	splat.global_position = point + normal * 0.03
-	if normal.length() > 0.1 and abs(normal.normalized().dot(Vector3.UP)) < 0.98:
-		splat.look_at(point + normal, Vector3.UP)
-	elif normal.y > 0.0:
-		splat.rotation_degrees = Vector3(-90, 0, 0)
+	splat.global_position = point + normal * 0.04
 	var tween := match_ref.create_tween()
-	tween.tween_property(splat, "scale", Vector3(1.35, 1.35, 1.35), 0.12)
-	tween.tween_interval(1.1)
+	tween.tween_interval(0.35)
 	tween.tween_callback(splat.queue_free)
 
 
@@ -719,10 +797,13 @@ func apply_damage(amount: float, attacker: Node, headshot: bool) -> void:
 	if attacker != null and attacker.team == team and attacker != self and not match_ref.free_for_all:
 		return
 	if brace_left > 0.0:
-		amount *= 0.55
+		amount *= 0.5
+	if dash_resist > 0.0:
+		amount *= 0.82
 	health = max(0.0, health - amount)
 	last_attacker = attacker
 	flinch = 0.12
+	combat_left = OUT_OF_COMBAT
 	if attacker != null and attacker.has_method("add_ult"):
 		attacker.add_ult(amount * 0.2)
 	if is_local_player:
@@ -743,6 +824,35 @@ func heal(amount: float) -> void:
 	if not alive:
 		return
 	health = min(MAX_HEALTH, health + amount)
+
+
+func apply_slow(duration: float, scale: float) -> void:
+	if not alive:
+		return
+	slow_left = max(slow_left, duration)
+	slow_mult = min(slow_mult, clampf(scale, 0.35, 1.0))
+
+
+func _bot_damage_scale() -> float:
+	match int(Settings.difficulty):
+		0:
+			return 0.68
+		1:
+			return 0.8
+		_:
+			return 1.0
+
+
+func _spread_direction(base_dir: Vector3, spread: float) -> Vector3:
+	if spread <= 0.0:
+		return base_dir
+	var axis := base_dir.normalized()
+	var helper := Vector3.UP if abs(axis.dot(Vector3.UP)) < 0.92 else Vector3.RIGHT
+	var right := axis.cross(helper).normalized()
+	var up := right.cross(axis).normalized()
+	var angle := randf() * TAU
+	var radius := sqrt(randf()) * spread
+	return (axis + right * cos(angle) * radius + up * sin(angle) * radius).normalized()
 
 
 func _die(killer: Node, headshot: bool) -> void:
@@ -778,7 +888,10 @@ func _elimination_burst() -> void:
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.albedo_texture = load("res://assets/fx/ink_splash.png")
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.alpha_scissor_threshold = 0.18
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		blot.material_override = mat
 		match_ref.add_child(blot)
 		blot.global_position = global_position + Vector3(randf_range(-0.4, 0.4), randf_range(0.4, 1.6), randf_range(-0.4, 0.4))
@@ -801,9 +914,15 @@ func respawn_at(at: Vector3, face_yaw: float) -> void:
 	getaway_left = 0.0
 	ult_left = 0.0
 	brace_left = 0.0
+	slow_left = 0.0
+	slow_mult = 1.0
+	combat_left = 0.0
+	dash_resist = 0.0
 	recoil_pitch = 0.0
 	recoil_yaw = 0.0
 	protect_left = RESPAWN_PROTECT
+	shot_index = 0
+	reloading = 0.0
 	collision_layer = 2
 	head_body.collision_layer = 4
 	if figure != null:

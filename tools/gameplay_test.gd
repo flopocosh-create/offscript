@@ -1,0 +1,252 @@
+extends SceneTree
+
+var failures: Array[String] = []
+
+
+func _initialize() -> void:
+	await process_frame
+	var settings = root.get_node("Settings")
+	settings.difficulty = 1
+	await _test_falloff()
+	await _test_bind_slow()
+	await _test_respawn()
+	await _test_walk_forward_survival()
+	await _test_square_contest()
+	await _test_full_roster()
+	await _test_hit_leaves_target_clear()
+	_finish()
+
+
+func _test_falloff() -> void:
+	var match_node = await _open_match(root.get_node("Game").Mode.RANGE, "Racket")
+	if match_node == null:
+		return
+	var player = match_node.local_player
+	var far = _find(match_node, "FAR")
+	var near = _find(match_node, "NEAR")
+	if player == null or far == null or near == null:
+		_fail("falloff targets missing")
+		return
+	player.global_position = Vector3(-3, 0.2, 0)
+	player.yaw = 0.0
+	player.pitch = _pitch_to(player, far, 1.05)
+	player.ammo = player.MAG_SIZE
+	player.reloading = 0.0
+	player.fire_cd = 0.0
+	player.shot_index = 0
+	var before: float = far.health
+	player._fire()
+	await physics_frame
+	var drop: float = before - far.health
+	if drop <= 0.4:
+		_fail("far shot missed, drop=%.2f" % drop)
+	elif drop >= player.BODY_DAMAGE - 0.15:
+		_fail("far shot ignored falloff, dealt %.2f" % drop)
+	else:
+		print("FALLOFF_OK ", drop)
+	near.health = near.MAX_HEALTH
+	player.global_position = Vector3(0, 0.2, 0)
+	player.pitch = _pitch_to(player, near, 1.05)
+	player.fire_cd = 0.0
+	player.shot_index = 0
+	before = near.health
+	player._fire()
+	await physics_frame
+	var close_drop: float = before - near.health
+	if abs(close_drop - player.BODY_DAMAGE) > 0.25:
+		_fail("close shot dealt %.2f, expected %.2f" % [close_drop, player.BODY_DAMAGE])
+	else:
+		print("CLOSE_OK ", close_drop)
+
+
+func _test_bind_slow() -> void:
+	var match_node = await _open_match(root.get_node("Game").Mode.DUEL, "Hex")
+	if match_node == null:
+		return
+	var player = match_node.local_player
+	var rival = null
+	for fighter in match_node.fighters:
+		if fighter != player:
+			rival = fighter
+	if player == null or rival == null:
+		_fail("duel fighters missing for bind")
+		return
+	rival.set_physics_process(false)
+	player.global_position = Vector3(0, 0.2, 4)
+	rival.global_position = Vector3(0, 0.2, -2)
+	player.yaw = 0.0
+	player.pitch = 0.0
+	player.protect_left = 0.0
+	rival.protect_left = 0.0
+	player.cd_e = 0.0
+	await physics_frame
+	player._use_e()
+	if rival.slow_left <= 0.0 or rival.slow_mult >= 0.99:
+		_fail("Hex Bind did not slow the rival, slow=%.2f mult=%.2f" % [rival.slow_left, rival.slow_mult])
+	else:
+		print("BIND_OK slow=", rival.slow_left, " mult=", rival.slow_mult)
+
+
+func _test_respawn() -> void:
+	var match_node = await _open_match(root.get_node("Game").Mode.DUEL, "Racket")
+	if match_node == null:
+		return
+	var player = match_node.local_player
+	if player == null:
+		_fail("no player for respawn")
+		return
+	player.protect_left = 0.0
+	player.apply_damage(999.0, null, false)
+	if player.alive:
+		_fail("lethal damage did not eliminate the player")
+		return
+	await create_timer(5.4).timeout
+	if not player.alive or player.health < player.MAX_HEALTH - 0.1:
+		_fail("player did not respawn, alive=%s health=%.1f" % [player.alive, player.health])
+	else:
+		print("RESPAWN_OK")
+
+
+func _test_walk_forward_survival() -> void:
+	var match_node = await _open_match(root.get_node("Game").Mode.TEAM, "Racket")
+	if match_node == null:
+		return
+	var player = match_node.local_player
+	if player == null:
+		_fail("no player for walk-forward")
+		return
+	Input.action_press("move_forward")
+	await create_timer(5.5).timeout
+	Input.action_release("move_forward")
+	if not player.alive or player.deaths > 0:
+		_fail("walk-forward player was deleted on normal, hp=%.1f deaths=%d" % [player.health, player.deaths])
+	else:
+		print("WALK_OK hp=", player.health, " pos=", player.global_position)
+
+
+func _test_square_contest() -> void:
+	var match_node = await _open_match(root.get_node("Game").Mode.TEAM, "Racket")
+	if match_node == null:
+		return
+	var ink_seen := 0
+	var reel_seen := 0
+	var contested := 0
+	var t := 0.0
+	while t < 8.0:
+		await create_timer(0.25).timeout
+		t += 0.25
+		var counts := [0, 0]
+		for fighter in match_node.fighters:
+			if not fighter.alive:
+				continue
+			if Vector2(fighter.global_position.x, fighter.global_position.z).length() <= 7.6:
+				counts[fighter.team] += 1
+		ink_seen = max(ink_seen, counts[0])
+		reel_seen = max(reel_seen, counts[1])
+		if counts[0] > 0 and counts[1] > 0:
+			contested += 1
+	if ink_seen < 2 or reel_seen < 2:
+		_fail("bots did not occupy the square, ink=%d reel=%d contested=%d" % [ink_seen, reel_seen, contested])
+	elif contested < 2:
+		_fail("square was never contested, ink=%d reel=%d" % [ink_seen, reel_seen])
+	else:
+		print("CONTEST_OK ink=", ink_seen, " reel=", reel_seen, " contested_samples=", contested)
+
+
+func _test_full_roster() -> void:
+	var match_node = await _open_match(root.get_node("Game").Mode.TEAM, "Racket")
+	if match_node == null:
+		return
+	var seen := {}
+	for fighter in match_node.fighters:
+		seen[str(fighter.hero_name)] = true
+	for hero_name in ["Patch", "Hex", "Static"]:
+		if not seen.has(hero_name):
+			_fail("6v6 never spawned %s, roster=%s" % [hero_name, str(seen.keys())])
+			return
+	if match_node.fighters.size() != 12:
+		_fail("expected 12 fighters after roster fill, got %d" % match_node.fighters.size())
+		return
+	print("ROSTER_OK ", seen.keys())
+
+
+func _test_hit_leaves_target_clear() -> void:
+	var match_node = await _open_match(root.get_node("Game").Mode.RANGE, "Racket")
+	if match_node == null:
+		return
+	var player = match_node.local_player
+	var near = _find(match_node, "NEAR")
+	if player == null or near == null:
+		_fail("range target missing for hit fx")
+		return
+	player.global_position = Vector3(0, 0.2, 0)
+	player.yaw = 0.0
+	player.pitch = _pitch_to(player, near, 1.05)
+	player.ammo = player.MAG_SIZE
+	player.reloading = 0.0
+	player.fire_cd = 0.0
+	player.shot_index = 0
+	var before: float = near.health
+	player._fire()
+	await physics_frame
+	await process_frame
+	if near.health >= before - 0.2:
+		_fail("hit fx test missed the target")
+		return
+	var covering := 0
+	var aim: Vector3 = near.global_position + Vector3(0, 1.05, 0)
+	for child in match_node.get_children():
+		if child is MeshInstance3D and child.mesh is QuadMesh:
+			var quad: QuadMesh = child.mesh
+			var span: float = max(quad.size.x, quad.size.y) * max(child.scale.x, child.scale.y)
+			if child.global_position.distance_to(aim) < 1.1 and span > 0.2:
+				covering += 1
+	if covering > 0:
+		_fail("successful shot left %d square(s) covering the target" % covering)
+	else:
+		print("HITFX_OK")
+
+
+func _open_match(mode: int, hero: String) -> Node:
+	var game = root.get_node("Game")
+	game.mode = mode
+	game.hero = hero
+	var err := change_scene_to_file("res://scenes/match.tscn")
+	if err != OK:
+		_fail("match scene failed to open")
+		return null
+	await process_frame
+	await process_frame
+	await create_timer(0.9).timeout
+	if current_scene == null:
+		_fail("match did not load")
+		return null
+	return current_scene
+
+
+func _pitch_to(player: Node, target: Node, height: float) -> float:
+	var from: Vector3 = player.eye_position()
+	var to: Vector3 = target.global_position + Vector3(0, height, 0)
+	var delta: Vector3 = to - from
+	return atan2(delta.y, Vector2(delta.x, delta.z).length())
+
+
+func _find(match_node: Node, target_name: String) -> Node:
+	for fighter in match_node.fighters:
+		if str(fighter.name) == target_name or str(fighter.display_name).replace(" ", "_") == target_name:
+			return fighter
+	return null
+
+
+func _fail(message: String) -> void:
+	failures.append(message)
+	push_error(message)
+
+
+func _finish() -> void:
+	if failures.is_empty():
+		print("GAMEPLAY_OK")
+		quit(0)
+	else:
+		print("GAMEPLAY_FAIL ", failures)
+		quit(1)
