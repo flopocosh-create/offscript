@@ -14,6 +14,7 @@ Run on this Linux environment with Godot 4.8. These are script results, not a Wi
 | 6v6 spawn and move | Passed. 12 fighters, player moved 3.46 m |
 | Square control | Passed. Team 0 scored 2 while holding the square and team 1 scored 0 |
 | Settings persistence | Passed |
+| Pleasantville rebuild retest | Gunplay, 6v6 spawn and move, square control, settings, and duel smoke all passed after the town art rebuild |
 | LAN host/client | Host saw 2 fighters and the rival move. Client connected. The host script then exited, so the client reported the host had left. LAN combat was not verified |
 | Rendered frame rate | A recorded 6v6 demo reported 21 FPS on this machine's llvmpipe software renderer. Headless team test reported 145 FPS, which is not a graphics benchmark |
 
