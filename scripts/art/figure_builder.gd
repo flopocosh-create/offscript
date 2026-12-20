@@ -39,6 +39,35 @@ static func material_for(kind: String, outlined := true) -> ShaderMaterial:
 		"Trim":
 			mat.set_shader_parameter("albedo", Color(0.07, 0.07, 0.07))
 			mat.set_shader_parameter("shade_floor", 0.18)
+		"SkinWarm":
+			mat.set_shader_parameter("albedo", Color(0.86, 0.70, 0.54))
+		"Ink", "Hair", "Boot", "Sock":
+			mat.set_shader_parameter("albedo", Color(0.05, 0.045, 0.04))
+			mat.set_shader_parameter("shade_floor", 0.16)
+		"EyeWhite", "Tooth", "Glove", "Stripe", "Nurse":
+			mat.set_shader_parameter("albedo", Color(0.95, 0.93, 0.86))
+		"Shirt", "Cream", "PatchCloth", "Robot":
+			mat.set_shader_parameter("albedo", Color(0.88, 0.84, 0.74))
+		"Overall":
+			mat.set_shader_parameter("albedo", Color(0.08, 0.075, 0.07))
+			mat.set_shader_parameter("shade_floor", 0.18)
+		"OverallBrown":
+			mat.set_shader_parameter("albedo", Color(0.32, 0.23, 0.15))
+		"Cape":
+			mat.set_shader_parameter("albedo", Color(0.10, 0.09, 0.08))
+		"Brass":
+			mat.set_shader_parameter("albedo", Color(0.66, 0.50, 0.22))
+			mat.set_shader_parameter("shade_floor", 0.32)
+		"Copper":
+			mat.set_shader_parameter("albedo", Color(0.50, 0.28, 0.14))
+		"Cross":
+			mat.set_shader_parameter("albedo", Color(0.72, 0.12, 0.12))
+		"HexGlow":
+			mat.set_shader_parameter("albedo", Color(0.62, 0.30, 0.82))
+			mat.set_shader_parameter("shade_floor", 0.7)
+		"Volt":
+			mat.set_shader_parameter("albedo", Color(0.95, 0.78, 0.18))
+			mat.set_shader_parameter("shade_floor", 0.65)
 		_:
 			mat.set_shader_parameter("albedo", Color(0.12, 0.12, 0.12))
 	_mats[key] = mat
@@ -96,37 +125,66 @@ static func add_viewmodel(camera: Camera3D, gun_name: String) -> Node3D:
 	gun.position = Vector3(0.22, -0.18, -0.38)
 	gun.rotation_degrees = Vector3(4, 18, -4)
 	camera.add_child(gun)
-	_gun_part(gun, "Receiver", Vector3(0, 0.01, 0.02), Vector3(0.078, 0.1, 0.36), "Metal")
-	_gun_part(gun, "TopRail", Vector3(0, 0.07, -0.02), Vector3(0.03, 0.025, 0.28), "Trim")
-	_barrel(gun, Vector3(0, 0.02, -0.3), 0.022, 0.34)
-	_gun_part(gun, "Stock", Vector3(0, -0.005, 0.3), Vector3(0.055, 0.08, 0.22), "Wood")
-	_gun_part(gun, "Grip", Vector3(0, -0.11, 0.1), Vector3(0.042, 0.13, 0.055), "Wood")
-	_gun_part(gun, "Guard", Vector3(0, -0.055, 0.02), Vector3(0.03, 0.012, 0.08), "Trim")
-	_gun_part(gun, "Sight", Vector3(0, 0.09, -0.42), Vector3(0.012, 0.04, 0.012), "Trim")
-	if gun_name == "scatter":
-		_gun_part(gun, "Pump", Vector3(0, -0.035, -0.16), Vector3(0.06, 0.055, 0.14), "Wood")
-		_barrel(gun, Vector3(0, 0.045, -0.28), 0.016, 0.3)
-	elif gun_name == "needle":
-		_gun_part(gun, "Scope", Vector3(0, 0.1, -0.04), Vector3(0.028, 0.028, 0.16), "Trim")
-		_barrel(gun, Vector3(0, 0.02, -0.36), 0.014, 0.42)
-	elif gun_name == "sprayer":
-		_gun_part(gun, "Tank", Vector3(0.05, -0.02, 0.02), Vector3(0.05, 0.08, 0.16), "Metal")
+	var hero_name := _hero_from_camera(camera)
+	var path := _viewmodel_path(hero_name, gun_name)
+	if ResourceLoader.exists(path):
+		var model := instance_model(path)
+		model.name = "Weapon"
+		# Blender viewmodels face -Y; after glTF Y-up that is Godot -Z, the camera forward.
+		gun.add_child(model)
+		var motion: Node3D = load("res://scripts/art/viewmodel_motion.gd").new()
+		motion.name = "Motion"
+		model.add_child(motion)
+		motion.setup(gun_name)
 	else:
-		_drum(gun)
-		_gun_part(gun, "Foregrip", Vector3(0, -0.07, -0.14), Vector3(0.03, 0.08, 0.03), "Wood")
-	_glove(gun, "HandR", Vector3(0.015, -0.09, 0.12), Vector3(0.07, 0.055, 0.09))
-	_glove(gun, "HandL", Vector3(-0.02, -0.055, -0.12), Vector3(0.065, 0.05, 0.08))
-	_sleeve(gun, Vector3(0.04, -0.16, 0.22))
+		_fallback_viewmodel(gun, gun_name)
 	var flash := Sprite3D.new()
 	flash.name = "Muzzle"
 	flash.texture = load("res://assets/fx/muzzle.jpg")
 	flash.pixel_size = 0.00022
-	flash.position = Vector3(0, 0.02, -0.5)
+	var muzzle := gun.find_child("Muzzle", true, false)
+	if muzzle is Node3D and muzzle != flash:
+		flash.position = gun.to_local((muzzle as Node3D).global_position)
+	else:
+		flash.position = Vector3(0, 0.02, -0.5)
 	flash.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	flash.modulate = Color(1, 0.96, 0.86, 0)
 	flash.no_depth_test = true
 	gun.add_child(flash)
 	return gun
+
+
+static func _hero_from_camera(camera: Camera3D) -> String:
+	var node: Node = camera
+	while node != null:
+		if node.get("hero_name") != null:
+			return str(node.hero_name)
+		node = node.get_parent()
+	return ""
+
+
+static func _viewmodel_path(hero_name: String, gun_name: String) -> String:
+	var named := "res://assets/models/view_%s.glb" % hero_name.to_lower()
+	if hero_name in ["Patch", "Hex", "Static", "Hush"] and ResourceLoader.exists(named):
+		return named
+	return "res://assets/models/view_%s.glb" % gun_name
+
+
+static func _fallback_viewmodel(gun: Node3D, gun_name: String) -> void:
+	_gun_part(gun, "Receiver", Vector3(0, 0.01, 0.02), Vector3(0.078, 0.1, 0.36), "Metal")
+	_barrel(gun, Vector3(0, 0.02, -0.3), 0.022, 0.34)
+	_gun_part(gun, "Stock", Vector3(0, -0.005, 0.3), Vector3(0.055, 0.08, 0.22), "Wood")
+	_gun_part(gun, "Grip", Vector3(0, -0.11, 0.1), Vector3(0.042, 0.13, 0.055), "Wood")
+	if gun_name == "scatter":
+		_gun_part(gun, "Pump", Vector3(0, -0.035, -0.16), Vector3(0.06, 0.055, 0.14), "Wood")
+	elif gun_name == "needle":
+		_gun_part(gun, "Scope", Vector3(0, 0.1, -0.04), Vector3(0.028, 0.028, 0.16), "Trim")
+	elif gun_name == "sprayer":
+		_gun_part(gun, "Tank", Vector3(0.05, -0.02, 0.02), Vector3(0.05, 0.08, 0.16), "Metal")
+	else:
+		_drum(gun)
+	_glove(gun, "HandR", Vector3(0.015, -0.09, 0.12), Vector3(0.07, 0.055, 0.09))
+	_glove(gun, "HandL", Vector3(-0.02, -0.055, -0.12), Vector3(0.065, 0.05, 0.08))
 
 
 static func _gun_part(parent: Node3D, part_name: String, at: Vector3, size: Vector3, kind: String) -> void:
