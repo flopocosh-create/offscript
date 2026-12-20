@@ -145,6 +145,10 @@ func _pick_target() -> Node:
 		# Prefer a visible opponent over a closer one behind a wall.
 		if _has_los(other):
 			d *= 0.72
+		# Spread attention so a whole team does not only shoot the player.
+		d += randf() * 6.0
+		if other.is_local_player:
+			d += 3.5
 		if d < best_d:
 			best_d = d
 			best = other

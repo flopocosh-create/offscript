@@ -67,6 +67,9 @@ func _build() -> void:
 	_cross_arm(Vector2(-1, 6), Vector2(2, 8), Color(0.96, 0.94, 0.88, 0.95))
 
 	hit_label = _label("", 20, Vector2(0.5, 0.56), true)
+	_plate(Vector2(0.03, 0.84), Vector2(0.24, 0.96))
+	_plate(Vector2(0.78, 0.84), Vector2(0.97, 0.96))
+	_plate(Vector2(0.025, 0.68), Vector2(0.28, 0.83))
 	health_label = _label("200", 34, Vector2(0.045, 0.88), false)
 	ammo_label = _label("32", 34, Vector2(0.9, 0.88), false)
 	score_label = _label("", 26, Vector2(0.5, 0.035), true)
@@ -99,6 +102,17 @@ func _build() -> void:
 
 	result_panel = _panel()
 	result_panel.visible = false
+
+
+func _plate(from: Vector2, to: Vector2) -> void:
+	var plate := ColorRect.new()
+	plate.color = Color(0.04, 0.04, 0.04, 0.55)
+	plate.anchor_left = from.x
+	plate.anchor_top = from.y
+	plate.anchor_right = to.x
+	plate.anchor_bottom = to.y
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(plate)
 
 
 func _cross_arm(pos: Vector2, size: Vector2, color: Color) -> void:
@@ -163,6 +177,30 @@ func _process(_delta: float) -> void:
 	scoreboard.visible = Input.is_action_pressed("scoreboard") and not match_ref.paused_match
 	if scoreboard.visible:
 		scoreboard.text = _board_text()
+
+
+func show_intro(text: String) -> void:
+	var card := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.9, 0.87, 0.78, 0.94)
+	style.border_color = Color(0.05, 0.05, 0.05)
+	style.set_border_width_all(2)
+	style.content_margin_left = 22
+	style.content_margin_right = 22
+	style.content_margin_top = 14
+	style.content_margin_bottom = 14
+	card.add_theme_stylebox_override("panel", style)
+	var label := Label.new()
+	label.text = text
+	_style_label(label, 22, true)
+	label.add_theme_color_override("font_color", Color(0.06, 0.06, 0.06))
+	card.add_child(label)
+	root.add_child(card)
+	_center(card)
+	var tween := create_tween()
+	tween.tween_interval(1.5)
+	tween.tween_property(card, "modulate:a", 0.0, 0.35)
+	tween.tween_callback(card.queue_free)
 
 
 func set_paused(paused: bool) -> void:

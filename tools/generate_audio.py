@@ -258,6 +258,28 @@ def music(seconds, seed, mood="match"):
     return out
 
 
+def ambience(seconds=12.0):
+    rng = random.Random(44)
+    n = int(RATE * seconds)
+    out = [0.0] * n
+    for i in range(n):
+        t = i / RATE
+        wind = rng.uniform(-1, 1) * 0.035
+        hum = math.sin(t * 2.0 * math.pi * 55.0) * 0.02
+        wire = math.sin(t * 2.0 * math.pi * 180.0 + math.sin(t * 0.7) * 2.0) * 0.008
+        out[i] = wind + hum + wire
+        if rng.random() < 0.00035:
+            for k in range(int(0.18 * RATE)):
+                if i + k < n:
+                    out[i + k] += math.sin(k / RATE * 2.0 * math.pi * rng.uniform(900, 1600)) * math.exp(-k / RATE * 9.0) * 0.05
+    fade = int(0.05 * RATE)
+    for i in range(fade):
+        g = i / fade
+        out[i] *= g
+        out[-1 - i] *= g
+    return out
+
+
 def main():
     random.seed(1932)
     write_wav("gunshot.wav", gunshot())
@@ -277,6 +299,7 @@ def main():
     write_wav("hitmark.wav", hitmark())
     write_wav("music_menu.wav", music(16.0, 11, "menu"))
     write_wav("music_match.wav", music(16.0, 29, "match"))
+    write_wav("ambience.wav", ambience())
 
 
 if __name__ == "__main__":

@@ -341,8 +341,20 @@ func _use_q() -> void:
 			_cone_damage(6.0, 18.0)
 		"Static":
 			cd_q = 7.0
+			_mark_nearest()
 			if match_ref != null and is_local_player:
 				match_ref.toast("PING")
+		"Boiler":
+			cd_q = 8.0
+			_cone_damage(5.5, 28.0)
+		"Smudge":
+			cd_q = 6.5
+			getaway_left = 1.4
+			_dash(14.0, 0.18)
+		"Jinx":
+			cd_q = 6.0
+			_dash(20.0, 0.16)
+			_mark_nearest()
 		_:
 			_dash(18.5, 0.15)
 	_announce(str(kit.q).to_upper())
@@ -361,6 +373,13 @@ func _use_e() -> void:
 			_heal_allies(40.0, 8.0)
 		"Hush":
 			cooked_left = 3.0
+			_mark_nearest()
+		"Boiler":
+			cooked_left = 4.0
+			brace_left = 1.6
+		"Static":
+			cooked_left = 3.2
+			_cone_damage(8.0, 16.0)
 		"Jinx", "Hex", "Smudge":
 			cooked_left = 3.5
 			_mark_nearest()

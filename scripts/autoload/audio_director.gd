@@ -3,11 +3,12 @@ extends Node
 var _streams: Dictionary = {}
 var _music: AudioStreamPlayer
 var _ui: AudioStreamPlayer
+var _ambience: AudioStreamPlayer
 
 func _ready() -> void:
 	for name in [
 		"gunshot", "ricochet", "reload", "hit", "headshot", "elim", "footstep",
-		"dash", "ui", "pickup", "ult", "empty", "jump", "land", "hitmark", "music_menu", "music_match"
+		"dash", "ui", "pickup", "ult", "empty", "jump", "land", "hitmark", "music_menu", "music_match", "ambience"
 	]:
 		var path := "res://assets/audio/%s.wav" % name
 		if ResourceLoader.exists(path):
@@ -18,6 +19,29 @@ func _ready() -> void:
 	_ui = AudioStreamPlayer.new()
 	_ui.bus = "SFX"
 	add_child(_ui)
+	_ambience = AudioStreamPlayer.new()
+	_ambience.bus = "SFX"
+	_ambience.volume_db = -10.0
+	add_child(_ambience)
+
+
+func play_ambience() -> void:
+	if not _streams.has("ambience"):
+		return
+	var stream: AudioStream = _streams["ambience"]
+	if stream is AudioStreamWAV:
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_begin = 0
+		stream.loop_end = stream.data.size() / 2
+	if _ambience.playing and _ambience.stream == stream:
+		return
+	_ambience.stream = stream
+	_ambience.play()
+
+
+func stop_ambience() -> void:
+	if _ambience:
+		_ambience.stop()
 
 
 func play_music(name: String) -> void:

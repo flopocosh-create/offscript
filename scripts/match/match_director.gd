@@ -41,6 +41,7 @@ var remote_peer_id := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	AudioDirector.play_music("music_match")
+	AudioDirector.play_ambience()
 	practice = Game.mode == Game.Mode.RANGE
 	world = RangeScript.new() if practice else PleasantvilleScript.new()
 	world.name = "World"
@@ -73,6 +74,8 @@ func _ready() -> void:
 		Game.Mode.CLIENT:
 			_start_client()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if hud != null and not practice and Game.mode != Game.Mode.HOST and Game.mode != Game.Mode.CLIENT:
+		hud.show_intro(status_text)
 
 
 func _start_range() -> void:
@@ -377,6 +380,7 @@ func resume_from_pause() -> void:
 
 func leave_to_menu() -> void:
 	get_tree().paused = false
+	AudioDirector.stop_ambience()
 	Game.return_to_menu()
 
 

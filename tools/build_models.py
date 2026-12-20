@@ -142,6 +142,12 @@ def build_house(variant=0):
     depth = 3.5
     height = 2.35 + (0.35 if variant == 2 else 0.0)
     parent(cube("Body", (0, 0, height), (width, depth, height), mats["wall"]), root)
+    parent(cube("Foundation", (0, 0, 0.18), (width + 0.12, depth + 0.12, 0.18), mats["trim"]), root)
+    parent(cube("CornerFL", (-width, -depth, height), (0.08, 0.08, height), mats["trim"]), root)
+    parent(cube("CornerFR", (width, -depth, height), (0.08, 0.08, height), mats["trim"]), root)
+    parent(cube("CornerBL", (-width, depth, height), (0.08, 0.08, height), mats["trim"]), root)
+    parent(cube("CornerBR", (width, depth, height), (0.08, 0.08, height), mats["trim"]), root)
+    parent(cube("Belt", (0, -depth - 0.02, height), (width + 0.04, 0.05, 0.06), mats["wood"]), root)
     # Slightly crooked gable.
     tilt = 30 + variant * 2
     parent(cube("RoofL", (-width * 0.28, 0, height * 2 + 0.35), (width * 0.62, depth + 0.45, 0.16), mats["roof"], rot=(0, math.radians(tilt), 0)), root)
@@ -155,6 +161,16 @@ def build_house(variant=0):
     parent(cube("PorchRoof", (0, -depth - 1.05, 2.55), (2.55, 1.2, 0.08), mats["roof"]), root)
     for x in (-1.85, 1.85):
         parent(cyl("PorchPost", (x, -depth - 1.9, 1.3), 0.09, 2.3, mats["trim"]), root)
+    parent(cube("RailL", (-1.85, -depth - 1.15, 0.72), (0.05, 1.05, 0.05), mats["wood"]), root)
+    parent(cube("RailR", (1.85, -depth - 1.15, 0.72), (0.05, 1.05, 0.05), mats["wood"]), root)
+    parent(cube("RailF", (0, -depth - 2.15, 0.72), (1.85, 0.05, 0.05), mats["wood"]), root)
+    parent(cube("FlowerL", (-2.15, -depth - 0.28, 1.55), (0.42, 0.16, 0.12), mats["wood"]), root)
+    parent(cube("BloomL", (-2.15, -depth - 0.28, 1.72), (0.34, 0.1, 0.08), mats["accent"]), root)
+    parent(cube("FlowerR", (2.15, -depth - 0.28, 1.55), (0.42, 0.16, 0.12), mats["wood"]), root)
+    parent(cube("BloomR", (2.15, -depth - 0.28, 1.72), (0.34, 0.1, 0.08), mats["leaf"]), root)
+    if variant == 2:
+        window(root, mats, -1.4, -depth - 0.02, 3.55)
+        window(root, mats, 1.4, -depth - 0.02, 3.55)
     parent(cube("DoorFrame", (0, -depth - 0.02, 1.2), (0.78, 0.08, 1.25), mats["wood"]), root)
     parent(cube("Door", (0, -depth - 0.06, 1.15), (0.58, 0.05, 1.08), mats["trim"]), root)
     parent(sphere("Knob", (0.38, -depth - 0.12, 1.1), 0.05, mats["metal"]), root)
@@ -191,6 +207,10 @@ def build_church():
         parent(cube("NaveFrame", (x, -4.8, 4.4), (0.62, 0.06, 1.5), mats["trim"]), root)
     parent(cube("Steps", (0, -6.7, 0.18), (2.0, 0.7, 0.18), mats["wood"]), root)
     parent(cyl("Clock", (0, -6.2, 11.4), 0.55, 0.08, mats["glow"], rot=(math.radians(90), 0, 0), verts=20), root)
+    parent(cube("ButtressL", (-5.4, -1.2, 2.2), (0.35, 0.7, 2.2), mats["wall"]), root)
+    parent(cube("ButtressR", (5.4, -1.2, 2.2), (0.35, 0.7, 2.2), mats["wall"]), root)
+    parent(cube("Rose", (0, -4.9, 6.4), (0.7, 0.06, 0.7), mats["glass"], do_bevel=False), root)
+    parent(cube("RoseFrame", (0, -4.84, 6.4), (0.86, 0.05, 0.86), mats["trim"]), root)
     export("church.glb")
 
 
@@ -208,6 +228,12 @@ def build_market():
     parent(cube("Parapet", (0, -4.85, 5.85), (8.0, 0.12, 0.35), mats["trim"]), root)
     parent(cube("Sign", (0, -5.05, 5.15), (3.4, 0.08, 0.5), mats["accent"]), root)
     parent(cube("Awning", (0, -5.5, 3.7), (2.2, 0.8, 0.06), mats["accent"]), root)
+    parent(cube("ColumnL", (-1.7, -5.05, 2.2), (0.16, 0.16, 2.2), mats["trim"]), root)
+    parent(cube("ColumnR", (1.7, -5.05, 2.2), (0.16, 0.16, 2.2), mats["trim"]), root)
+    parent(cube("DoorGlass", (0, -4.92, 1.7), (1.15, 0.04, 1.45), mats["glass"], do_bevel=False), root)
+    parent(cube("Step", (0, -5.5, 0.12), (1.8, 0.45, 0.12), mats["wood"]), root)
+    parent(cube("Crate", (-6.2, -3.2, 0.4), (0.45, 0.4, 0.4), mats["wood"]), root)
+    parent(cube("Crate2", (-6.2, -3.2, 1.15), (0.38, 0.34, 0.32), mats["wood"]), root)
     for x in (-5.4, 5.4):
         parent(cube("ShopWin", (x, -4.92, 2.6), (1.5, 0.04, 1.3), mats["glass"], do_bevel=False), root)
         parent(cube("ShopFrame", (x, -4.86, 2.6), (1.7, 0.06, 1.5), mats["trim"]), root)
@@ -399,6 +425,18 @@ def build_hero(hero):
         parent(cyl("Antenna", (0.16, 0, head_z + 0.45), 0.025, 0.55, mats["metal"]), root)
         parent(sphere("AntennaTip", (0.16, 0, head_z + 0.75), 0.06, mats["glow"]), root)
         parent(cube("Visor", (0, eye_y - 0.02, head_z + 0.06), (0.28, 0.04, 0.08), mats["glass"]), root)
+        parent(cube("Radio", (0, 0.32, torso_z), (0.22, 0.12, 0.28), mats["metal"]), root)
+        parent(cyl("Dial", (0, 0.46, torso_z + 0.08), 0.05, 0.03, mats["glow"], rot=(math.radians(90), 0, 0), verts=10), root)
+    if hero == "Brute":
+        parent(cube("SuspenderL", (-0.16, -0.3, torso_z), (0.04, 0.03, 0.42), mats["trim"]), root)
+        parent(cube("SuspenderR", (0.16, -0.3, torso_z), (0.04, 0.03, 0.42), mats["trim"]), root)
+    if hero == "Boiler":
+        parent(cyl("Pipe", (0.28, 0.05, torso_z + 0.15), 0.05, 0.7, mats["metal"], rot=(0, 0, math.radians(18))), root)
+        parent(sphere("Gauge", (0.22, -0.28, torso_z + 0.2), 0.08, mats["glow"]), root)
+    if hero == "Hush":
+        parent(cube("CoatTail", (0, 0.18, torso_z - 0.55), (0.34, 0.08, 0.38), mats["suit"]), root)
+    if hero == "Racket":
+        parent(cube("CoatTail", (0, 0.22, torso_z - 0.42), (0.28, 0.06, 0.32), mats["suit"]), root)
 
     glove = 0.16 if hero == "Racket" else 0.13
     for side, name in ((-1, "ArmL"), (1, "ArmR")):
