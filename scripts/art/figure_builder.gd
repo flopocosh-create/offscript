@@ -120,10 +120,10 @@ static func add_viewmodel(camera: Camera3D, gun_name: String) -> Node3D:
 	var flash := Sprite3D.new()
 	flash.name = "Muzzle"
 	flash.texture = load("res://assets/fx/muzzle.png")
-	flash.pixel_size = 0.00115
-	flash.position = Vector3(0, 0.02, -0.5)
+	flash.pixel_size = 0.00072
+	flash.position = Vector3(0, 0.02, -0.52)
 	flash.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	flash.modulate = Color(1, 0.95, 0.8, 0)
+	flash.modulate = Color(1, 0.94, 0.68, 0)
 	flash.no_depth_test = true
 	gun.add_child(flash)
 	return gun

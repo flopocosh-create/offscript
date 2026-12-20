@@ -142,6 +142,70 @@ def hit_spark(size: int = 128) -> np.ndarray:
     return rgba
 
 
+def smoke(size: int = 128) -> np.ndarray:
+    rng = np.random.default_rng(17)
+    x, y = grid(size)
+    r = np.sqrt(x * x * 0.85 + y * y)
+    body = np.clip(1.0 - r / 0.78, 0.0, 1.0) ** 1.35
+    puff = body * (0.72 + rng.random((size, size)) * 0.28)
+    rgba = np.zeros((size, size, 4), dtype=np.float64)
+    rgba[..., 0] = 78
+    rgba[..., 1] = 74
+    rgba[..., 2] = 68
+    rgba[..., 3] = puff * 170.0
+    return rgba
+
+
+def casing(size: int = 64) -> np.ndarray:
+    x, y = grid(size)
+    body = (np.abs(x) < 0.3) & (np.abs(y) < 0.74)
+    cap = (np.abs(x) < 0.38) & (y > 0.46) & (y < 0.8)
+    rim = (np.abs(np.abs(x) - 0.3) < 0.06) & (np.abs(y) < 0.74)
+    alpha = np.where(body | cap | rim, 1.0, 0.0)
+    edge = np.clip(1.0 - np.abs(x) / 0.3, 0.0, 1.0)
+    rgba = np.zeros((size, size, 4), dtype=np.float64)
+    rgba[..., 0] = 214 + edge * 28
+    rgba[..., 1] = 168 + edge * 24
+    rgba[..., 2] = 64
+    rgba[..., 3] = alpha * 255.0
+    rgba[rim, 0] = 92
+    rgba[rim, 1] = 64
+    rgba[rim, 2] = 28
+    return rgba
+
+
+def mag(size: int = 64) -> np.ndarray:
+    x, y = grid(size)
+    body = (np.abs(x) < 0.36) & (np.abs(y) < 0.72)
+    lip = (np.abs(x) < 0.44) & (y > 0.5) & (y < 0.76)
+    rim = body & ((np.abs(x) > 0.26) | (np.abs(y) > 0.6))
+    alpha = np.where(body | lip, 1.0, 0.0)
+    rgba = np.zeros((size, size, 4), dtype=np.float64)
+    rgba[..., 0] = 168
+    rgba[..., 1] = 132
+    rgba[..., 2] = 62
+    rgba[..., 3] = alpha * 255.0
+    rgba[rim, 0] = 48
+    rgba[rim, 1] = 40
+    rgba[rim, 2] = 28
+    rgba[lip, 0] = 206
+    rgba[lip, 1] = 168
+    rgba[lip, 2] = 78
+    return rgba
+
+
+def hit_ring(size: int = 128) -> np.ndarray:
+    x, y = grid(size)
+    r = np.sqrt(x * x + y * y)
+    ring = np.clip(1.0 - np.abs(r - 0.62) / 0.12, 0.0, 1.0) ** 1.2
+    rgba = np.zeros((size, size, 4), dtype=np.float64)
+    rgba[..., 0] = 255
+    rgba[..., 1] = 228
+    rgba[..., 2] = 164
+    rgba[..., 3] = ring * 220.0
+    return rgba
+
+
 def flash_core(size: int = 128) -> np.ndarray:
     x, y = grid(size)
     r = np.sqrt(x * x + y * y)
@@ -159,6 +223,10 @@ def main() -> None:
     write_png(os.path.join(ROOT, "muzzle.png"), muzzle())
     write_png(os.path.join(ROOT, "muzzle_core.png"), flash_core())
     write_png(os.path.join(ROOT, "hit_spark.png"), hit_spark())
+    write_png(os.path.join(ROOT, "hit_ring.png"), hit_ring())
+    write_png(os.path.join(ROOT, "smoke.png"), smoke())
+    write_png(os.path.join(ROOT, "casing.png"), casing())
+    write_png(os.path.join(ROOT, "mag.png"), mag())
     write_png(os.path.join(ROOT, "ink_splash.png"), ink_blob(512, 3, 10, 1.15))
     write_png(os.path.join(ROOT, "ink_hit.png"), ink_blob(256, 8, 14, 1.0))
     write_png(os.path.join(ROOT, "ink_drop.png"), ink_drop())

@@ -584,7 +584,15 @@ func _combat() -> void:
 
 func _begin_reload() -> void:
 	reloading = RELOAD_TIME * (0.72 if ult_left > 0.0 else 1.0)
-	AudioDirector.play_at("reload", global_position, randf_range(0.95, 1.05))
+	if is_local_player:
+		AudioDirector.play("reload", randf_range(0.96, 1.04), -1.0)
+	else:
+		AudioDirector.play_at("reload", global_position, randf_range(0.95, 1.05))
+	if match_ref != null:
+		var eject := global_position + Vector3(0.0, 1.15, 0.0) + aim_direction() * 0.35
+		if view_gun != null:
+			eject = view_gun.to_global(Vector3(0.04, -0.02, -0.08))
+		CombatFx.reload_fx(match_ref, eject, aim_direction())
 
 
 func _fire() -> void:
@@ -645,7 +653,7 @@ func _fire() -> void:
 		match_ref.note_hit(any_head)
 	if match_ref != null and match_ref.has_method("request_shot") and (Game.mode == Game.Mode.HOST or Game.mode == Game.Mode.CLIENT):
 		match_ref.request_shot(origin, base_dir, ricochets)
-	muzzle_left = 0.05
+	muzzle_left = 0.16
 	if view_gun != null:
 		var flash := view_gun.get_node_or_null("Muzzle")
 		if flash:

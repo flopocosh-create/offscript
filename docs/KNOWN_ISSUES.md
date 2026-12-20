@@ -7,6 +7,6 @@
 - LAN is a 1v1 host/join flow on port 7777. There is no internet matchmaking and no Steam integration.
 - This test machine renders with llvmpipe and stayed near 20 FPS in a 6v6 match. A real GPU was not available here.
 - There is no recorded voice acting.
-- Combat audio and effects were generated and loaded, but this machine has no sound device, so the mix was not heard.
+- Combat audio, vintage jazz beds, and effects were generated and loaded, but this machine has no sound device, so the mix was not heard.
 - The Windows build was exported and not run on Windows.
 - Collision for rotated houses is still an axis-aligned box.

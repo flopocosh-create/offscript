@@ -20,7 +20,11 @@ const REQUIRED_FX := [
 	"res://assets/fx/ink_drop.png",
 	"res://assets/fx/impact.png",
 	"res://assets/fx/elim.png",
-	"res://assets/fx/hit_spark.png"
+	"res://assets/fx/hit_spark.png",
+	"res://assets/fx/hit_ring.png",
+	"res://assets/fx/smoke.png",
+	"res://assets/fx/casing.png",
+	"res://assets/fx/mag.png"
 ]
 
 
@@ -73,6 +77,8 @@ func _initialize() -> void:
 	CombatFx.world_impact(match_node, player.global_position + Vector3(1, 0.1, -3), Vector3.UP)
 	CombatFx.elimination(match_node, player.global_position + Vector3(-2, 0, -3))
 	CombatFx.muzzle_flash(match_node, player.eye_position() + Vector3(0, 0, -0.6), Vector3.FORWARD, "scatter", false)
+	CombatFx.reload_fx(match_node, player.eye_position() + Vector3(0.1, -0.1, -0.4), Vector3.FORWARD)
+	player._begin_reload()
 	await create_timer(0.4).timeout
 	print("AUDIO_FX_OK streams=", audio.loaded_names().size(), " ammo=", player.ammo)
 	quit(0)

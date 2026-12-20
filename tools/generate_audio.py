@@ -152,10 +152,18 @@ def gun_layer(rng: np.random.Generator, n: int, crack_hz: float, body_hz: float,
     return fade(saturate(mix, 1.55), 0.0004, 0.03)
 
 
+def cartoon_pop(n: int, freq: float, decay: float) -> np.ndarray:
+    t = time(n)
+    return sine(np.maximum(50.0, freq - t * freq * 1.6), n) * np.exp(-t * decay)
+
+
 def gun_tommy() -> np.ndarray:
     rng = np.random.default_rng(101)
     n = int(RATE * 0.20)
-    return gun_layer(rng, n, 1800, 168, 240, 62, 18, 2100, 14, 0.78, 0.58, 0.16, 0.16)
+    base = gun_layer(rng, n, 1800, 168, 240, 62, 18, 2100, 14, 0.82, 0.62, 0.18, 0.16)
+    pop = cartoon_pop(n, 210.0, 36.0) * 0.28
+    brass = sine(980.0, n) * np.exp(-time(n) * 48.0) * 0.08
+    return fade(saturate(base + pop + brass, 1.6), 0.0004, 0.03)
 
 
 def gun_scatter() -> np.ndarray:
@@ -168,7 +176,8 @@ def gun_scatter() -> np.ndarray:
     click_n = int(0.045 * RATE)
     click = bandpass(noise(click_n, rng), 400, 2800) * env_exp(click_n, 38)
     mix_at(pump, click, int(0.11 * RATE), 0.35)
-    return fade(saturate(base + pellets + pump, 1.45), 0.0005, 0.05)
+    boom = cartoon_pop(n, 86.0, 14.0) * 0.32
+    return fade(saturate(base + pellets + pump + boom, 1.5), 0.0005, 0.05)
 
 
 def gun_needle() -> np.ndarray:
@@ -177,7 +186,8 @@ def gun_needle() -> np.ndarray:
     t = time(n)
     base = gun_layer(rng, n, 2600, 210, 320, 78, 14, 3200, 11, 0.92, 0.42, 0.2, 0.12)
     whistle = sine(1800.0 - t * 900.0, n) * np.exp(-t * 22.0) * 0.08
-    return fade(saturate(base + whistle, 1.6), 0.0003, 0.04)
+    crack = cartoon_pop(n, 420.0, 50.0) * 0.16
+    return fade(saturate(base + whistle + crack, 1.65), 0.0003, 0.04)
 
 
 def gun_sprayer() -> np.ndarray:
@@ -187,7 +197,8 @@ def gun_sprayer() -> np.ndarray:
     base = gun_layer(rng, n, 1500, 140, 180, 70, 22, 980, 18, 0.62, 0.5, 0.24, 0.2)
     chug = sine(70.0, n) * np.exp(-t * 26.0) * 0.18
     wet = bandpass(noise(n, rng), 300, 1600) * np.exp(-t * 20.0) * 0.16
-    return fade(saturate(base + chug + wet, 1.4), 0.0004, 0.025)
+    spit = cartoon_pop(n, 160.0, 40.0) * 0.2
+    return fade(saturate(base + chug + wet + spit, 1.45), 0.0004, 0.025)
 
 
 def gunshot() -> np.ndarray:
@@ -202,7 +213,8 @@ def ricochet() -> np.ndarray:
     ping = sine(np.maximum(240.0, freq), n) * np.exp(-t * 8.5)
     ping2 = sine(np.maximum(180.0, freq * 1.49), n) * np.exp(-t * 11.0) * 0.35
     grit = bandpass(noise(n, rng), 1200, 6000) * np.exp(-t * 16.0) * 0.22
-    return fade(saturate(ping * 0.55 + ping2 + grit, 1.2), 0.001, 0.05)
+    boing = sine(np.maximum(180.0, 920.0 - t * 1400.0), n) * np.exp(-t * 7.0) * 0.18
+    return fade(saturate(ping * 0.55 + ping2 + grit + boing, 1.25), 0.001, 0.05)
 
 
 def impact() -> np.ndarray:
@@ -232,10 +244,16 @@ def reload_sound() -> np.ndarray:
         click = bandpass(noise(m, rng), 350, 5000) * np.exp(-t * 36.0)
         metal = sine(freq, m) * np.exp(-t * 28.0) * 0.35
         body = sine(freq * 0.35, m) * np.exp(-t * 18.0) * 0.25
-        mix_at(out, saturate(click * 0.7 + metal + body, 1.2), int(at * RATE), gain)
-    mag = int(0.12 * RATE)
-    slide = lowpass(noise(mag, rng), 900) * np.linspace(0.2, 0.8, mag) * np.linspace(1.0, 0.1, mag)
-    mix_at(out, slide, int(0.44 * RATE), 0.28)
+        clack = cartoon_pop(m, freq * 0.6, 32.0) * 0.35
+        mix_at(out, saturate(click * 0.75 + metal + body + clack, 1.25), int(at * RATE), gain)
+    mag = int(0.14 * RATE)
+    slide = lowpass(noise(mag, rng), 900) * np.linspace(0.2, 0.9, mag) * np.linspace(1.0, 0.1, mag)
+    mix_at(out, slide, int(0.44 * RATE), 0.34)
+    drop_n = int(0.08 * RATE)
+    drop = cartoon_pop(drop_n, 140.0, 18.0) * 0.4 + lowpass(noise(drop_n, rng), 500) * env_exp(drop_n, 20) * 0.2
+    mix_at(out, drop, int(0.2 * RATE), 0.55)
+    seat = int(0.07 * RATE)
+    mix_at(out, bandpass(noise(seat, rng), 500, 3200) * env_exp(seat, 34) + cartoon_pop(seat, 240.0, 28.0) * 0.4, int(0.62 * RATE), 0.7)
     return fade(out, 0.002, 0.04)
 
 
@@ -247,8 +265,9 @@ def hit(head: bool = False) -> np.ndarray:
     ink = lowpass(noise(n, rng), 500) * np.exp(-t * 16.0)
     wet = sine((820.0 if head else 260.0) * (1.0 - t * 0.6), n) * np.exp(-t * 14.0)
     drip = sine(1400.0 if head else 520.0, n) * np.exp(-t * 40.0) * 0.18
-    gain = 0.95 if head else 0.8
-    return fade(saturate((slap * 0.42 + ink * 0.5 + wet * 0.55 + drip) * gain, 1.3), 0.0005, 0.03)
+    pop = cartoon_pop(n, 340.0 if head else 180.0, 28.0) * (0.28 if head else 0.2)
+    gain = 0.98 if head else 0.86
+    return fade(saturate((slap * 0.42 + ink * 0.5 + wet * 0.55 + drip + pop) * gain, 1.35), 0.0005, 0.03)
 
 
 def hitmark() -> np.ndarray:
@@ -257,7 +276,8 @@ def hitmark() -> np.ndarray:
     tick = sine(1240.0, n) * np.exp(-t * 55.0)
     tick2 = sine(1860.0, n) * np.exp(-t * 70.0) * 0.35
     paper = highpass(np.random.default_rng(41).uniform(-1, 1, n), 2500) * np.exp(-t * 80.0) * 0.12
-    return fade((tick * 0.28 + tick2 + paper), 0.0004, 0.015)
+    xyl = sine(1568.0, n) * np.exp(-t * 42.0) * 0.16
+    return fade((tick * 0.3 + tick2 + paper + xyl), 0.0004, 0.015)
 
 
 def headshot_mark() -> np.ndarray:
@@ -266,7 +286,8 @@ def headshot_mark() -> np.ndarray:
     ding = sine(1680.0, n) * np.exp(-t * 18.0)
     ding2 = sine(2520.0, n) * np.exp(-t * 22.0) * 0.4
     body = sine(420.0, n) * np.exp(-t * 16.0) * 0.18
-    return fade(saturate(ding * 0.32 + ding2 + body, 1.15), 0.0004, 0.03)
+    xyl = sine(2093.0, n) * np.exp(-t * 16.0) * 0.22
+    return fade(saturate(ding * 0.32 + ding2 + body + xyl, 1.2), 0.0004, 0.03)
 
 
 def elim() -> np.ndarray:
@@ -277,7 +298,9 @@ def elim() -> np.ndarray:
     b = sine(146.8, n) * np.exp(-t * 2.8)
     blot = lowpass(noise(n, rng), 600) * np.exp(-t * 7.0)
     sting = sine(392.0, n) * np.exp(-t * 9.0) * 0.18
-    return fade(saturate(a * 0.38 + b * 0.34 + blot * 0.22 + sting, 1.2), 0.004, 0.08)
+    fall = sine(np.maximum(80.0, 330.0 - t * 280.0), n) * np.exp(-t * 3.4) * 0.22
+    wah = sine(np.maximum(90.0, 220.0 - t * 90.0), n) * np.exp(-t * 2.6) * 0.16
+    return fade(saturate(a * 0.34 + b * 0.3 + blot * 0.24 + sting + fall + wah, 1.25), 0.004, 0.08)
 
 
 def footstep(seed: int, bright: float) -> np.ndarray:
@@ -376,51 +399,141 @@ def melee() -> np.ndarray:
     t = time(n)
     whoosh = bandpass(noise(n, rng), 200, 1600) * np.sin(np.clip(t / 0.18, 0, 1) * math.pi)
     slap = lowpass(noise(n, rng), 700) * np.exp(-t * 18.0)
-    return fade(saturate(whoosh * 0.55 + slap * 0.5, 1.2), 0.004, 0.04)
+    bonk = cartoon_pop(n, 150.0, 22.0) * 0.35
+    return fade(saturate(whoosh * 0.55 + slap * 0.5 + bonk, 1.25), 0.004, 0.04)
+
+
+def midi(root: float, degree: float) -> float:
+    return root * (2.0 ** (degree / 12.0))
+
+
+def jazz_tone(freq: float, length: int, kind: str, rng: np.random.Generator) -> np.ndarray:
+    t = time(length)
+    if kind == "bass":
+        body = sine(freq, length) * 0.7 + sine(freq * 2.0, length) * 0.18 + tri(freq, length) * 0.08
+        return body * np.exp(-t * 2.1) * np.minimum(1.0, t * 40.0)
+    if kind == "piano":
+        partials = (
+            sine(freq, length) * 0.55
+            + sine(freq * 2.01, length) * 0.22
+            + sine(freq * 3.0, length) * 0.08
+            + sine(freq * 4.02, length) * 0.04
+        )
+        knock = highpass(noise(length, rng), 1800) * np.exp(-t * 50.0) * 0.08
+        return (partials + knock) * np.exp(-t * 3.4) * np.minimum(1.0, t * 80.0)
+    # muted horn / clarinet-ish lead
+    vib = 1.0 + 0.012 * np.sin(t * 22.0)
+    horn = (
+        sine(freq * vib, length) * 0.55
+        + sine(freq * 2.0 * vib, length) * 0.18
+        + sine(freq * 3.0 * vib, length) * 0.08
+        + tri(freq * vib, length) * 0.06
+    )
+    swell = np.minimum(1.0, t * 14.0) * np.exp(-t * 1.6)
+    return horn * swell
+
+
+def ride(n: int, rng: np.random.Generator) -> np.ndarray:
+    t = time(n)
+    metal = highpass(noise(n, rng), 5000) * np.exp(-t * 18.0)
+    ping = sine(6200.0, n) * np.exp(-t * 22.0) * 0.15
+    return (metal * 0.35 + ping) * 0.22
+
+
+def brush(n: int, rng: np.random.Generator) -> np.ndarray:
+    t = time(n)
+    return bandpass(noise(n, rng), 800, 4200) * np.exp(-t * 16.0) * 0.16
 
 
 def music(seconds: float, seed: int, mood: str = "match") -> np.ndarray:
     rng = np.random.default_rng(seed)
     n = int(RATE * seconds)
-    out = np.zeros(n)
-    scale = [0, 3, 5, 7, 10, 12, 15]
-    root = 98.0 if mood == "match" else 110.0
-    bpm = 112.0 if mood == "match" else 92.0
+    left = np.zeros(n)
+    right = np.zeros(n)
+    bpm = 128.0 if mood == "match" else 92.0
     beat = 60.0 / bpm
-    t = 0.0
+    swing = 0.62
+    root = 110.0 if mood == "match" else 98.0
+    # Original changes, not a quoted standard.
+    if mood == "match":
+        chords = [
+            [0, 3, 7, 10],
+            [5, 9, 12, 15],
+            [7, 11, 14, 17],
+            [4, 8, 11, 14],
+            [-2, 2, 5, 9],
+            [4, 7, 10, 14],
+            [0, 3, 7, 10],
+            [4, 8, 11, 14],
+        ]
+        melody = [7, 10, 12, 10, 7, 5, 3, 4, 7, 8, 10, 7, 5, 3, 2, 0]
+    else:
+        chords = [
+            [0, 3, 7, 10],
+            [5, 8, 12, 15],
+            [3, 7, 10, 14],
+            [-1, 2, 5, 9],
+            [0, 4, 7, 11],
+            [5, 9, 12, 16],
+            [0, 3, 7, 10],
+            [7, 10, 14, 17],
+        ]
+        melody = [3, 5, 7, 5, 3, 2, 0, 2, 3, 7, 5, 3, 2, 0, -2, 0]
     step = 0
+    t = 0.0
     while t < seconds:
+        chord = chords[(step // 4) % len(chords)]
+        beat_in_bar = step % 4
         start = int(t * RATE)
-        degree = scale[step % len(scale)]
-        if step % 8 == 7:
-            degree = scale[(step + 2) % len(scale)]
-        freq = root * (2.0 ** (degree / 12.0))
-        length = int(beat * 0.92 * RATE)
-        tt = time(length)
-        bass = tri(freq * 0.5, length) * np.exp(-tt * 2.4) * 0.28
-        piano = (
-            sine(freq * 2.0, length) * 0.16
-            + sine(freq * 2.01, length) * 0.08
-            + tri(freq * 3.0, length) * 0.04
-        ) * np.exp(-tt * 3.6)
-        mix_at(out, bass + piano, start)
-        if step % 2 == 1:
-            sn_n = int(0.06 * RATE)
-            sn = rng.uniform(-1, 1, sn_n) * env_exp(sn_n, 40.0) * 0.08
-            mix_at(out, sn, start + int(beat * 0.5 * RATE))
-        if step % 16 == 4:
-            cf = freq * 3.0 * (1.01 if mood == "match" else 1.0)
-            cn = int(beat * 1.4 * RATE)
-            ct = time(cn)
-            vib = 1.0 + 0.01 * np.sin(ct * 28.0)
-            clar = np.sign(np.sin(2.0 * math.pi * cf * vib * ct) + 1e-12) * np.exp(-ct * 2.2) * 0.045
-            mix_at(out, clar, start)
+        # Walking bass on every quarter.
+        bass_deg = chord[0] if beat_in_bar < 3 else chord[0] + (1 if step % 8 < 4 else -1)
+        if beat_in_bar == 1:
+            bass_deg = chord[1]
+        elif beat_in_bar == 2:
+            bass_deg = chord[2]
+        bass = jazz_tone(midi(root * 0.5, bass_deg), int(beat * 0.95 * RATE), "bass", rng) * 0.34
+        mix_at(left, bass, start, 1.0)
+        mix_at(right, bass, start, 0.92)
+        # Piano shells on 2 and 4, with a swung anticipation.
+        if beat_in_bar in (1, 3) or (beat_in_bar == 0 and step % 8 == 0):
+            length = int(beat * 0.7 * RATE)
+            chord_buf = np.zeros(length)
+            for i, deg in enumerate(chord[1:]):
+                chord_buf += jazz_tone(midi(root, deg), length, "piano", rng) * (0.11 - i * 0.015)
+            mix_at(left, chord_buf, start, 0.9)
+            mix_at(right, chord_buf, start + 18, 1.0)
+        # Ride on swung eighths.
+        eighth = beat * 0.5
+        ride_n = int(0.09 * RATE)
+        mix_at(left, ride(ride_n, rng), start, 0.7)
+        mix_at(right, ride(ride_n, rng), start, 0.85)
+        swing_at = start + int(eighth * swing * 2.0 * RATE * 0.5)
+        mix_at(left, ride(ride_n, rng), swing_at, 0.45)
+        mix_at(right, ride(ride_n, rng), swing_at, 0.55)
+        if beat_in_bar in (1, 3):
+            br_n = int(0.08 * RATE)
+            mix_at(left, brush(br_n, rng), start, 0.8)
+            mix_at(right, brush(br_n, rng), start, 0.7)
+        # Horn line every other bar, held across a swung pair.
+        if step % 2 == 0:
+            deg = melody[(step // 2) % len(melody)]
+            horn_len = int(beat * (1.6 if mood == "menu" else 1.15) * RATE)
+            horn = jazz_tone(midi(root * 2.0, deg), horn_len, "horn", rng) * (0.09 if mood == "match" else 0.11)
+            mix_at(left, horn, start, 0.75)
+            mix_at(right, horn, start, 1.0)
         t += beat
         step += 1
-    wobble = 1.0 + 0.015 * np.sin(time(n) * 0.7)
-    hiss = rng.uniform(-1, 1, n) * 0.015
-    out = np.tanh(out * wobble) * 0.85 + hiss
-    return fade(out, 0.04, 0.04)
+    crackle = rng.uniform(-1, 1, n) * 0.012
+    hiss = rng.uniform(-1, 1, n) * 0.01
+    wobble = 1.0 + 0.012 * np.sin(time(n) * 0.55)
+    left = np.tanh((left + crackle) * wobble) * 0.9 + hiss
+    right = np.tanh((right + crackle * 0.8) * wobble) * 0.9 + hiss * 0.9
+    stereo = np.stack([left, right], axis=1)
+    fade_n = int(0.05 * RATE)
+    ramp = np.linspace(0.0, 1.0, fade_n)[:, None]
+    stereo[:fade_n] *= ramp
+    stereo[-fade_n:] *= ramp[::-1]
+    return stereo
 
 
 def bird_chirp(rng: np.random.Generator, dur: float, f0: float) -> np.ndarray:
@@ -533,8 +646,8 @@ def main() -> None:
     write_wav("jump.wav", to_stereo(jump(), 0.0, 2), True)
     write_wav("land.wav", to_stereo(land(), 0.0, 2), True)
     write_wav("melee.wav", to_stereo(melee(), 0.0, 2), True)
-    write_wav("music_menu.wav", music(16.0, 11, "menu"), False)
-    write_wav("music_match.wav", music(16.0, 29, "match"), False)
+    write_wav("music_menu.wav", music(16.0, 11, "menu"), True)
+    write_wav("music_match.wav", music(16.0, 29, "match"), True)
     write_wav("ambience.wav", ambience_pleasantville(), True)
     write_wav("ambience_range.wav", ambience_range(), True)
 

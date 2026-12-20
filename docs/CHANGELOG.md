@@ -14,5 +14,7 @@
 - Weapon, footstep, UI, and Pleasantville ambience audio were regenerated as original layered effects. Guns now have distinct tommy, scatter, needle, and sprayer reports.
 - Combat presentation adds readable muzzle flashes, ink body hits, world impacts, and elimination bursts.
 - Body hits use a small spark and ink flecks so the target stays visible.
+- Combat feedback is stronger: a barrel muzzle flash, a hit ring, brass reload casings, and an elimination pop that leaves nearby fighters readable.
+- Guns, hits, reloads, and eliminations use original cartoon-layered reports. Menu and match music are original vintage jazz sketches, not quoted standards.
 
 This is still a vertical slice. It is not a finished commercial hero shooter.
