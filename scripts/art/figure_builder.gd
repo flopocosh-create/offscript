@@ -92,13 +92,20 @@ static func outline_mat() -> ShaderMaterial:
 static func apply_look(node: Node, outlined := true) -> void:
 	if node is MeshInstance3D:
 		var mesh_node := node as MeshInstance3D
-		var kind := "Trim"
+		var src: Material = null
 		if mesh_node.mesh != null and mesh_node.mesh.get_surface_count() > 0:
-			var src := mesh_node.mesh.surface_get_material(0)
+			src = mesh_node.mesh.surface_get_material(0)
+		# A generated weapon keeps its sheet texture. Flat hero materials still
+		# go through the toon lookup below.
+		if src is BaseMaterial3D and (src as BaseMaterial3D).albedo_texture != null:
+			mesh_node.material_override = null
+			mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		else:
+			var kind := "Trim"
 			if src != null and src.resource_name != "":
 				kind = src.resource_name
-		mesh_node.material_override = material_for(kind, outlined)
-		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			mesh_node.material_override = material_for(kind, outlined)
+			mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for child in node.get_children():
 		apply_look(child, outlined)
 
