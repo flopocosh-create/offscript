@@ -55,26 +55,17 @@ func _rebuild() -> void:
 func _backdrop() -> void:
 	var bg := TextureRect.new()
 	bg.name = "KeyArt"
-	bg.texture = load("res://assets/art/keyart.jpg")
+	bg.texture = load("res://assets/art/pleasantville_loading.jpg")
 	bg.set_anchors_preset(PRESET_FULL_RECT)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	add_child(bg)
 
 	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.02, 0.02, 0.22)
+	shade.color = Color(0.02, 0.015, 0.01, 0.18)
 	shade.set_anchors_preset(PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
-
-	var right := ColorRect.new()
-	right.color = Color(0.03, 0.025, 0.02, 0.42)
-	right.anchor_left = 0.52
-	right.anchor_right = 1.0
-	right.anchor_top = 0.0
-	right.anchor_bottom = 1.0
-	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(right)
 
 	var vignette := TextureRect.new()
 	vignette.texture = load("res://assets/ui/vignette.png")
@@ -139,56 +130,37 @@ func _film_bar(top: bool) -> void:
 
 
 func _home_screen() -> void:
-	var studio := _label("CHARKOAL STUDIOS PRESENTS", 16, false)
-	studio.anchor_left = 0.58
-	studio.anchor_right = 0.94
-	studio.anchor_top = 0.08
-	studio.offset_bottom = 28
-	studio.add_theme_color_override("font_color", UiKit.BRASS)
-	add_child(studio)
+	var wash := ColorRect.new()
+	wash.color = Color(0.02, 0.015, 0.01, 0.46)
+	wash.position = Vector2(0, 0)
+	wash.size = Vector2(520, 900)
+	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(wash)
 
-	var title := _label("OFFSCRIPT", 72, true)
-	title.anchor_left = 0.58
-	title.anchor_right = 0.96
-	title.anchor_top = 0.11
-	title.offset_bottom = 84
-	title.add_theme_color_override("font_color", Color(0.86, 0.70, 0.36))
+	var title := _label("OFFSCRIPT", 92, false)
+	if UiKit.font_menu:
+		title.add_theme_font_override("font", UiKit.font_menu)
+	title.position = Vector2(52, 28)
+	title.add_theme_font_size_override("font_size", 92)
+	title.add_theme_color_override("font_color", Color(0.98, 0.86, 0.48))
 	title.add_theme_constant_override("outline_size", 10)
+	title.add_theme_color_override("font_outline_color", Color(0.02, 0.015, 0.01))
 	add_child(title)
 
-	var tag := _label("THE HERO SHOOTER", 18, false)
-	tag.anchor_left = 0.58
-	tag.anchor_right = 0.96
-	tag.anchor_top = 0.11
-	tag.offset_top = 78
-	tag.offset_bottom = 108
-	tag.add_theme_color_override("font_color", UiKit.CREAM)
+	var tag := _label("A CHARKOAL STUDIOS PRODUCTION", 24, false)
+	tag.position = Vector2(56, 132)
+	tag.add_theme_color_override("font_color", Color(0.98, 0.9, 0.7))
 	add_child(tag)
 
-	var rule := TextureRect.new()
-	rule.texture = UiKit.chrome_tex("deco_rule.png")
-	rule.anchor_left = 0.58
-	rule.anchor_top = 0.24
-	rule.offset_right = 220
-	rule.offset_bottom = 28
-	rule.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rule.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(rule)
-
 	var card := UiKit.chrome_patch("panel_film.png", 18, 16, 18, 16)
-	card.anchor_left = 0.58
-	card.anchor_top = 0.30
-	card.offset_right = 400
-	card.offset_bottom = 500
+	card.position = Vector2(40, 186)
+	card.size = Vector2(430, 640)
 	add_child(card)
 
 	var nav := VBoxContainer.new()
-	nav.anchor_left = 0.61
-	nav.anchor_top = 0.36
-	nav.offset_right = 300
-	nav.offset_bottom = 250
-	nav.add_theme_constant_override("separation", 10)
+	nav.position = Vector2(78, 226)
+	nav.size = Vector2(354, 360)
+	nav.add_theme_constant_override("separation", 16)
 	add_child(nav)
 	nav.add_child(UiKit.chrome_menu_button("PLAY", func(): _go("play"), true))
 	nav.add_child(UiKit.chrome_menu_button("HEROES", func(): _go("heroes")))
@@ -197,10 +169,8 @@ func _home_screen() -> void:
 
 	var kit: Dictionary = Heroes.kit(Game.hero)
 	var cast_row := HBoxContainer.new()
-	cast_row.anchor_left = 0.60
-	cast_row.anchor_top = 0.68
-	cast_row.offset_right = 320
-	cast_row.offset_bottom = 84
+	cast_row.position = Vector2(72, 700)
+	cast_row.size = Vector2(360, 90)
 	cast_row.add_theme_constant_override("separation", 10)
 	add_child(cast_row)
 	var ring_wrap := Control.new()
@@ -218,7 +188,9 @@ func _home_screen() -> void:
 	ring_wrap.add_child(ring)
 	var cast := Label.new()
 	cast.text = "NOW CASTING\n%s  ·  %s" % [Game.hero.to_upper(), str(kit.role).to_upper()]
-	UiKit.style_label(cast, 15, false, false)
+	UiKit.style_label(cast, 24, false, false)
+	if UiKit.font_number:
+		cast.add_theme_font_override("font", UiKit.font_number)
 	cast.add_theme_color_override("font_color", UiKit.CREAM)
 	cast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cast_row.add_child(cast)
@@ -231,7 +203,7 @@ func _play_screen() -> void:
 	note_plate.custom_minimum_size = Vector2(640, 56)
 	note_plate.add_theme_stylebox_override("panel", UiKit.chrome_panel_film())
 	add_child(note_plate)
-	var note := _label("Pick a reel. Offline matches stay on this machine.", 15, false)
+	var note := _label("Pick a reel. Offline matches stay on this machine.", 22, false)
 	note_plate.add_child(note)
 
 	var grid := GridContainer.new()
@@ -246,8 +218,8 @@ func _play_screen() -> void:
 	grid.add_child(_mode_card("PRACTICE RANGE", "Targets, a moving dummy, and a wall.", func(): Game.start_range()))
 	grid.add_child(_mode_card("MULTIPLAYER", "Host or join a LAN 1v1 on port 7777.", func(): _go("multi")))
 	var back := UiKit.chrome_menu_button("BACK", func(): _go("home"))
-	back.position = Vector2(52, 740)
-	back.custom_minimum_size = Vector2(180, 48)
+	back.position = Vector2(52, 728)
+	back.custom_minimum_size = Vector2(220, 64)
 	add_child(back)
 
 
@@ -280,19 +252,21 @@ func _multi_screen() -> void:
 	col.add_child(address_field)
 	col.add_child(UiKit.chrome_menu_button("JOIN", func(): Game.join_lan(address_field.text)))
 	var back := UiKit.chrome_menu_button("BACK", func(): _go("play"))
-	back.position = Vector2(52, 740)
-	back.custom_minimum_size = Vector2(180, 48)
+	back.position = Vector2(52, 728)
+	back.custom_minimum_size = Vector2(220, 64)
 	add_child(back)
 
 
 func _mode_card(title: String, blurb: String, callback: Callable) -> Button:
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(340, 118)
+	button.custom_minimum_size = Vector2(360, 132)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.text = "%s\n%s" % [title, blurb]
-	if UiKit.font_menu:
-		button.add_theme_font_override("font", UiKit.font_menu)
-	button.add_theme_font_size_override("font_size", 18)
+	if UiKit.font_number:
+		button.add_theme_font_override("font", UiKit.font_number)
+	button.add_theme_font_size_override("font_size", 28)
+	button.add_theme_constant_override("outline_size", 5)
+	button.add_theme_color_override("font_outline_color", Color(0.02, 0.015, 0.01))
 	button.add_theme_color_override("font_color", UiKit.CREAM)
 	button.add_theme_color_override("font_hover_color", UiKit.CREAM)
 	button.add_theme_color_override("font_pressed_color", UiKit.INK)
@@ -308,7 +282,7 @@ func _mode_card(title: String, blurb: String, callback: Callable) -> Button:
 
 
 func _heading(text: String) -> void:
-	var title := _label(text, 56, true)
+	var title := _label(text, 72, true)
 	title.position = Vector2(52, 56)
 	title.add_theme_constant_override("outline_size", 12)
 	add_child(title)
@@ -345,10 +319,10 @@ func _open_settings() -> void:
 			settings_dim = null
 	)
 	await get_tree().process_frame
-	settings_panel.offset_left = -340
-	settings_panel.offset_right = 340
-	settings_panel.offset_top = -430
-	settings_panel.offset_bottom = 430
+	settings_panel.offset_left = -590
+	settings_panel.offset_right = 590
+	settings_panel.offset_top = -400
+	settings_panel.offset_bottom = 400
 
 
 func _label(text: String, size: int, title: bool) -> Label:

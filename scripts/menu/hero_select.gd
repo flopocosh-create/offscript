@@ -10,6 +10,8 @@ const CATEGORIES := [
 	["SUPPORT", ["Patch"]],
 ]
 
+const ROSTER := ["Brute", "Boiler", "Smudge", "Racket", "Hush", "Jinx", "Patch", "Hex", "Static"]
+
 const ABILITY_COPY := {
 	"Sidestep": "A short dash that clears the line of fire.",
 	"Cooked Books": "The next shots hit harder for a few seconds.",
@@ -73,7 +75,7 @@ static func present(menu: Control) -> void:
 		Game.hero = str(heroes_in(category)[0])
 
 	var wash := ColorRect.new()
-	wash.color = Color(0.03, 0.025, 0.02, 0.68)
+	wash.color = Color(0.04, 0.025, 0.015, 0.42)
 	wash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu.add_child(wash)
@@ -81,63 +83,78 @@ static func present(menu: Control) -> void:
 	var root := MarginContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("margin_left", 28)
-	root.add_theme_constant_override("margin_right", 48)
-	root.add_theme_constant_override("margin_top", 32)
-	root.add_theme_constant_override("margin_bottom", 28)
+	root.add_theme_constant_override("margin_right", 36)
+	root.add_theme_constant_override("margin_top", 28)
+	root.add_theme_constant_override("margin_bottom", 22)
 	menu.add_child(root)
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
 	root.add_child(column)
 
-	column.add_child(_header(menu, category))
+	column.add_child(_header(menu))
 
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 12)
 	column.add_child(body)
 
-	body.add_child(_roster(menu, category))
+	body.add_child(_roles(menu, category))
 	body.add_child(_preview(Game.hero))
 	body.add_child(_dossier(Game.hero, category))
+	column.add_child(_roster_strip(menu))
 
 
-static func _header(menu: Control, category: String) -> Control:
+static func _header(menu: Control) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	row.custom_minimum_size = Vector2(0, 58)
+	row.custom_minimum_size = Vector2(0, 72)
+
+	var mark := Label.new()
+	mark.text = "OFFSCRIPT"
+	UiKit.style_label(mark, 40, false, false)
+	if UiKit.font_menu:
+		mark.add_theme_font_override("font", UiKit.font_menu)
+	mark.add_theme_color_override("font_color", Color(0.98, 0.86, 0.48))
+	mark.add_theme_constant_override("outline_size", 6)
+	mark.add_theme_color_override("font_outline_color", Color(0.02, 0.015, 0.01))
+	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(mark)
 
 	var title := Label.new()
 	title.text = "HEROES"
-	UiKit.style_label(title, 40, true, false)
-	title.add_theme_constant_override("outline_size", 8)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.style_label(title, 52, true, false)
+	title.add_theme_color_override("font_color", Color(0.92, 0.76, 0.40))
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(title)
 
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
-	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(tabs)
-	for pair in CATEGORIES:
-		var label := str(pair[0])
-		tabs.add_child(_tab(menu, label, label == category))
-
 	var back := UiKit.chrome_menu_button("BACK", func(): menu._go("home"))
-	back.custom_minimum_size = Vector2(148, 44)
-	back.add_theme_font_size_override("font_size", 20)
+	back.custom_minimum_size = Vector2(200, 64)
 	row.add_child(back)
 	return row
+
+
+static func _roles(menu: Control, category: String) -> Control:
+	var col := VBoxContainer.new()
+	col.custom_minimum_size = Vector2(220, 0)
+	col.add_theme_constant_override("separation", 10)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	for pair in CATEGORIES:
+		var label := str(pair[0])
+		col.add_child(_tab(menu, label, label == category))
+	return col
 
 
 static func _tab(menu: Control, label: String, active: bool) -> Button:
 	var button := Button.new()
 	button.text = label
-	button.custom_minimum_size = Vector2(168, 46)
+	button.custom_minimum_size = Vector2(200, 60)
 	button.focus_mode = Control.FOCUS_NONE
-	if UiKit.font_menu:
-		button.add_theme_font_override("font", UiKit.font_menu)
-	button.add_theme_font_size_override("font_size", 18)
+	if UiKit.font_number:
+		button.add_theme_font_override("font", UiKit.font_number)
+	button.add_theme_font_size_override("font_size", 28)
 	button.add_theme_color_override("font_color", UiKit.CREAM if active else UiKit.INK)
 	button.add_theme_color_override("font_hover_color", UiKit.CREAM)
 	button.add_theme_color_override("font_pressed_color", UiKit.INK)
@@ -151,6 +168,73 @@ static func _tab(menu: Control, label: String, active: bool) -> Button:
 		menu.hero_category = label
 		if Game.hero not in heroes_in(label):
 			Game.hero = str(heroes_in(label)[0])
+		menu._rebuild()
+	)
+	return button
+
+
+static func _roster_strip(menu: Control) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.custom_minimum_size = Vector2(0, 132)
+	for hero_name in ROSTER:
+		row.add_child(_strip_card(menu, str(hero_name)))
+	var select := UiKit.chrome_menu_button("SELECT", func(): menu._go("home"), true)
+	select.custom_minimum_size = Vector2(220, 68)
+	select.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(select)
+	return row
+
+
+static func _strip_card(menu: Control, hero_name: String) -> Button:
+	var selected := Game.hero == hero_name
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(108, 128)
+	button.clip_contents = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.flat = true
+	var empty := StyleBoxEmpty.new()
+	button.add_theme_stylebox_override("normal", empty)
+	button.add_theme_stylebox_override("hover", empty)
+	button.add_theme_stylebox_override("pressed", empty)
+	button.add_theme_stylebox_override("focus", empty)
+
+	var frame := UiKit.chrome_patch("frame_rect.png", 18, 16, 18, 16)
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	if selected:
+		frame.modulate = Color(1.22, 1.06, 0.7)
+	button.add_child(frame)
+
+	var portrait := TextureRect.new()
+	portrait.texture = UiKit.roster_portrait(hero_name)
+	portrait.set_anchors_preset(Control.PRESET_FULL_RECT)
+	portrait.offset_left = 10
+	portrait.offset_top = 10
+	portrait.offset_right = -10
+	portrait.offset_bottom = -34
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(portrait)
+
+	var name := Label.new()
+	name.text = hero_name.to_upper()
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	name.offset_top = -32
+	name.offset_bottom = -4
+	UiKit.style_label(name, 18, false, false)
+	if UiKit.font_number:
+		name.add_theme_font_override("font", UiKit.font_number)
+	name.add_theme_color_override("font_color", UiKit.BRASS if selected else UiKit.CREAM)
+	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(name)
+
+	button.pressed.connect(func():
+		AudioDirector.play_ui()
+		Game.hero = hero_name
+		menu.hero_category = category_for(hero_name)
 		menu._rebuild()
 	)
 	return button
@@ -282,16 +366,16 @@ static func _preview(hero_name: String) -> Control:
 
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.10, 0.09, 0.08)
+	environment.background_color = Color(0.16, 0.09, 0.04)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.78, 0.7, 0.56)
+	environment.ambient_light_color = Color(0.92, 0.74, 0.48)
 	environment.ambient_light_energy = 1.05
 	var world_env := WorldEnvironment.new()
 	world_env.environment = environment
 	world.add_child(world_env)
 
 	# Pale meshes keep the original key and fill so gloves and shirts stay shaded.
-	var key := _preview_light(world, Vector3(-38, 32, 0), 1.7, Color(1.0, 0.94, 0.82))
+	var key := _preview_light(world, Vector3(-38, 32, 0), 1.85, Color(1.0, 0.86, 0.62))
 	var fill := _preview_light(world, Vector3(-12, -140, 0), 0.45, Color(0.72, 0.78, 0.86))
 	var front := _preview_light(world, Vector3(-6, 180, 0), 0.0, Color(1.0, 0.96, 0.9))
 	var rim_l := _preview_light(world, Vector3(-16, 62, 0), 0.0, Color(0.96, 0.9, 0.8))
@@ -486,7 +570,7 @@ static func _reel_over_patch_cross(pivot: Node3D) -> void:
 static func _dossier(hero_name: String, category: String) -> Control:
 	var kit: Dictionary = Heroes.kit(hero_name)
 	var plate := PanelContainer.new()
-	plate.custom_minimum_size = Vector2(470, 0)
+	plate.custom_minimum_size = Vector2(420, 0)
 	plate.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	plate.add_theme_stylebox_override("panel", UiKit.chrome_panel_ivory())
 
@@ -496,24 +580,24 @@ static func _dossier(hero_name: String, category: String) -> Control:
 
 	var name := Label.new()
 	name.text = hero_name.to_upper()
-	UiKit.style_label(name, 40, true, true)
+	UiKit.style_label(name, 52, true, true)
 	col.add_child(name)
 
 	var role := Label.new()
 	role.text = "%s   ·   %s" % [category, str(kit.role).to_upper()]
-	UiKit.style_label(role, 15, false, true)
+	UiKit.style_label(role, 20, false, true)
 	role.add_theme_color_override("font_color", UiKit.RED)
 	col.add_child(role)
 
 	var blurb := Label.new()
 	blurb.text = str(kit.blurb)
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiKit.style_label(blurb, 16, false, true)
+	UiKit.style_label(blurb, 20, false, true)
 	col.add_child(blurb)
 
 	var stats := Label.new()
 	stats.text = "HEALTH  %d      SPEED  %.1f      MAG  %d      %s" % [int(kit.health), float(kit.speed), int(kit.mag), str(kit.gun).to_upper()]
-	UiKit.style_label(stats, 14, false, true)
+	UiKit.style_label(stats, 18, false, true)
 	stats.add_theme_color_override("font_color", Color(0.35, 0.26, 0.14))
 	col.add_child(stats)
 
@@ -530,11 +614,11 @@ static func _dossier(hero_name: String, category: String) -> Control:
 static func _ability_row(key: String, ability_name: String) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	row.custom_minimum_size = Vector2(0, 104)
+	row.custom_minimum_size = Vector2(0, 78)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 
 	var slot := Control.new()
-	slot.custom_minimum_size = Vector2(88, 88)
+	slot.custom_minimum_size = Vector2(64, 64)
 	slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var frames := {"Q": "slot_wing", "E": "slot_slash", "SHIFT": "slot_shield", "F": "slot_bolt"}
@@ -567,13 +651,15 @@ static func _ability_row(key: String, ability_name: String) -> Control:
 
 	var title := Label.new()
 	title.text = "%s    %s" % [key, ability_name.to_upper()]
-	UiKit.style_label(title, 16, false, true)
+	UiKit.style_label(title, 20, false, true)
+	if UiKit.font_number:
+		title.add_theme_font_override("font", UiKit.font_number)
 	text.add_child(title)
 
 	var copy := Label.new()
 	copy.text = str(ABILITY_COPY.get(ability_name, ""))
 	copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiKit.style_label(copy, 14, false, true)
+	UiKit.style_label(copy, 16, false, true)
 	copy.add_theme_color_override("font_color", Color(0.28, 0.22, 0.16))
 	text.add_child(copy)
 	return row

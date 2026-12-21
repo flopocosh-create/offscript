@@ -360,16 +360,20 @@ static func chrome_menu_button(text: String, callback: Callable, emphasis: bool 
 	fonts()
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(300, 52 if emphasis else 46)
+	button.custom_minimum_size = Vector2(340, 72 if emphasis else 64)
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.focus_mode = Control.FOCUS_NONE
-	if font_menu:
-		button.add_theme_font_override("font", font_menu)
-	button.add_theme_font_size_override("font_size", 28 if emphasis else 22)
-	button.add_theme_color_override("font_color", CREAM if emphasis else INK)
+	# Limelight stays on headings. Menu items use Barlow Condensed SemiBold so
+	# the labels stay thick and readable on the busy button faces.
+	if font_number:
+		button.add_theme_font_override("font", font_number)
+	button.add_theme_font_size_override("font_size", 42 if emphasis else 36)
+	button.add_theme_color_override("font_color", CREAM if emphasis else Color(0.07, 0.05, 0.03))
 	button.add_theme_color_override("font_hover_color", CREAM)
-	button.add_theme_color_override("font_pressed_color", INK)
-	button.add_theme_color_override("font_focus_color", CREAM if emphasis else INK)
+	button.add_theme_color_override("font_pressed_color", Color(0.07, 0.05, 0.03))
+	button.add_theme_color_override("font_focus_color", CREAM if emphasis else Color(0.07, 0.05, 0.03))
+	button.add_theme_constant_override("outline_size", 6 if emphasis else 0)
+	button.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.02))
 	var idle := chrome_menu_gold() if emphasis else chrome_menu_ivory()
 	button.add_theme_stylebox_override("normal", idle)
 	button.add_theme_stylebox_override("hover", chrome_menu_gold())

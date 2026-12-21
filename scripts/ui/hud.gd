@@ -784,10 +784,10 @@ func _center_settings(panel: Control) -> void:
 	panel.anchor_right = 0.5
 	panel.anchor_top = 0.5
 	panel.anchor_bottom = 0.5
-	panel.offset_left = -340
-	panel.offset_right = 340
-	panel.offset_top = -430
-	panel.offset_bottom = 430
+	panel.offset_left = -590
+	panel.offset_right = 590
+	panel.offset_top = -400
+	panel.offset_bottom = 400
 
 
 func _center(panel: Control) -> void:

@@ -30,10 +30,17 @@ func _process(delta: float) -> void:
 	var status := ResourceLoader.load_threaded_get_status(MATCH_SCENE, progress)
 	if progress.size() > 0:
 		progress_bar.value = float(progress[0]) * 100.0
+	var loaded := float(progress[0]) if progress.size() > 0 else 0.0
+	if status == ResourceLoader.THREAD_LOAD_LOADED:
+		loaded = 1.0
+	# The reel can finish before the painting has been on screen. Keep the bar
+	# moving with the time the loading screen is actually up, and never ahead of the load.
+	var shown := clampf(shown_for / MIN_SHOW, 0.0, 1.0)
+	var amount := minf(loaded, shown)
+	progress_bar.value = amount * 100.0
+	status_label.text = "Loading the reel.  %d%%" % int(round(amount * 100.0))
 	match status:
 		ResourceLoader.THREAD_LOAD_LOADED:
-			progress_bar.value = 100.0
-			status_label.text = "Picture ready."
 			if shown_for < MIN_SHOW:
 				return
 			finished = true
@@ -69,25 +76,25 @@ func _build() -> void:
 
 	var title := Label.new()
 	title.text = "OFFSCRIPT"
-	UiKit.style_label(title, 64, true, false)
+	UiKit.style_label(title, 88, true, false)
 	title.add_theme_color_override("font_color", Color(0.90, 0.74, 0.38))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.anchor_left = 0.2
 	title.anchor_right = 0.8
-	title.anchor_top = 0.08
-	title.offset_bottom = 78
+	title.anchor_top = 0.06
+	title.offset_bottom = 100
 	add_child(title)
 
 	var kicker := Label.new()
 	kicker.text = "NOW SHOWING  ·  PLEASANTVILLE"
-	UiKit.style_label(kicker, 18, false, false)
+	UiKit.style_label(kicker, 24, false, false)
 	kicker.add_theme_color_override("font_color", UiKit.BRASS)
 	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	kicker.anchor_left = 0.2
 	kicker.anchor_right = 0.8
-	kicker.anchor_top = 0.08
-	kicker.offset_top = 74
-	kicker.offset_bottom = 104
+	kicker.anchor_top = 0.06
+	kicker.offset_top = 96
+	kicker.offset_bottom = 132
 	add_child(kicker)
 
 	var plate := PanelContainer.new()
@@ -95,9 +102,9 @@ func _build() -> void:
 	plate.anchor_right = 0.5
 	plate.anchor_top = 1.0
 	plate.anchor_bottom = 1.0
-	plate.offset_left = -280
-	plate.offset_right = 280
-	plate.offset_top = -132
+	plate.offset_left = -320
+	plate.offset_right = 320
+	plate.offset_top = -148
 	plate.offset_bottom = -36
 	plate.add_theme_stylebox_override("panel", UiKit.chrome_panel_card())
 	add_child(plate)
@@ -109,7 +116,9 @@ func _build() -> void:
 	status_label = Label.new()
 	status_label.text = "Loading the reel."
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.style_label(status_label, 18, false, true)
+	UiKit.style_label(status_label, 28, false, true)
+	if UiKit.font_number:
+		status_label.add_theme_font_override("font", UiKit.font_number)
 	col.add_child(status_label)
 
 	progress_bar = ProgressBar.new()
@@ -117,5 +126,7 @@ func _build() -> void:
 	progress_bar.max_value = 100.0
 	progress_bar.value = 0.0
 	progress_bar.show_percentage = false
-	progress_bar.custom_minimum_size = Vector2(0, 18)
+	progress_bar.custom_minimum_size = Vector2(0, 22)
+	progress_bar.add_theme_stylebox_override("background", UiKit.chrome_nine("bar_slider_track.png", 4, 3, 4, 3, Vector4(2, 2, 2, 2)))
+	progress_bar.add_theme_stylebox_override("fill", UiKit.chrome_nine("bar_slider_fill.png", 4, 3, 4, 3, Vector4(2, 2, 2, 2)))
 	col.add_child(progress_bar)
