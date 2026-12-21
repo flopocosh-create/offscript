@@ -224,9 +224,41 @@ func _initialize() -> void:
 	player._apply_look(0.016)
 	print("PLAY_AIR dx=", player.global_position.x - air_start.x, " y=", player.global_position.y, " floor=", player.is_on_floor(), " move_sway=", player.move_sway)
 	await _save("14-air-strafe.png")
+	await _capture_impact(player, Vector3(2.0, 0.2, 2.3), Vector3(2.0, 0.0, 1.15), "15-impact-floor.png")
+	await _capture_impact(player, Vector3(-6.0, 0.2, -2.3), Vector3(-6.0, 1.35, -4.0), "16-impact-wood.png")
+	await _capture_impact(player, Vector3(-15.82, 0.2, 0.15), Vector3(-15.82, 1.68, -1.4), "17-impact-glass.png")
 	await _profile("range")
 	print("PLAY_OK")
 	quit(0)
+
+
+func _capture_impact(player: Node, stand: Vector3, aim_at: Vector3, shot_name: String) -> void:
+	player.global_position = stand
+	player.velocity = Vector3.ZERO
+	var from: Vector3 = player.eye_position()
+	var delta: Vector3 = aim_at - from
+	player.yaw = atan2(-delta.x, -delta.z)
+	player.pitch = atan2(delta.y, Vector2(delta.x, delta.z).length())
+	player._apply_look(0.0)
+	player.ammo = player.MAG_SIZE
+	player.reloading = 0.0
+	player.fire_cd = 0.0
+	player.shot_index = 0
+	player.recoil_pitch = 0.0
+	player.recoil_yaw = 0.0
+	await physics_frame
+	player._fire()
+	# Hold the aim on the mark. Recoil would lift the crosshair off the hit.
+	player.pitch = atan2(delta.y, Vector2(delta.x, delta.z).length())
+	player.recoil_pitch = 0.0
+	player._apply_look(0.0)
+	await physics_frame
+	var mark := ""
+	for child in player.match_ref.get_children():
+		if str(child.name).begins_with("Impact"):
+			mark = str(child.name)
+	print("PLAY_IMPACT ", shot_name, " mark=", mark, " pitch=", player.pitch)
+	await _save(shot_name)
 
 
 func _settle(seconds: float) -> void:

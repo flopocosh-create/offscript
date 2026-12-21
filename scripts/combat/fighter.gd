@@ -827,7 +827,7 @@ func _fire() -> void:
 		var apply := Game.mode != Game.Mode.CLIENT
 		var result := Shot.trace(space, origin, dir, self, match_ref, damage, HEAD_MULT, reach, ricochets, apply, falloff_start, falloff_end, falloff_min)
 		_spawn_tracer(origin, result.point)
-		_ink_splat(result.point, result.normal, result.hit, result.victim)
+		_ink_splat(result.point, result.normal, result.hit, result.victim, result.get("collider"))
 		if result.victim != null:
 			any_hit = true
 			any_head = any_head or result.headshot
@@ -855,33 +855,16 @@ func _spawn_tracer(from: Vector3, to: Vector3) -> void:
 	tracer.setup_tracer(from + (to - from).normalized() * 0.4, to)
 
 
-func _ink_splat(point: Vector3, normal: Vector3, hit: bool, victim: Node = null) -> void:
+func _ink_splat(point: Vector3, normal: Vector3, hit: bool, victim: Node = null, collider: Object = null) -> void:
 	if not hit or match_ref == null:
 		return
-	# A character hit already has a HUD marker. A world quad on the body reads as a black square over the target.
+	# A character hit already has a HUD marker. A world mark on the body reads as a square over the target.
 	if victim != null:
 		return
-	# A splat on the local body sits on the camera and covers the view.
+	# A mark on the local body sits on the camera and covers the view.
 	if match_ref.local_player != null and point.distance_to(match_ref.local_player.eye_position()) < 1.3:
 		return
-	var splat := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.16, 0.16)
-	splat.mesh = quad
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_texture = load("res://assets/fx/ink_splash.png")
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	mat.alpha_scissor_threshold = 0.18
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(1, 1, 1, 0.9)
-	splat.material_override = mat
-	match_ref.add_child(splat)
-	splat.global_position = point + normal * 0.04
-	var tween := match_ref.create_tween()
-	tween.tween_interval(0.35)
-	tween.tween_callback(splat.queue_free)
+	preload("res://scripts/combat/impact_fx.gd").spawn(match_ref, point, normal, collider)
 
 
 func _melee() -> void:

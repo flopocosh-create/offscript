@@ -14,6 +14,7 @@ static func trace(space: PhysicsDirectSpaceState3D, origin: Vector3, direction: 
 		"blocked": false,
 		"damage": 0.0,
 		"segments": [],
+		"collider": null,
 	}
 	var from := origin
 	var dir := direction.normalized()
@@ -41,6 +42,7 @@ static func trace(space: PhysicsDirectSpaceState3D, origin: Vector3, direction: 
 		result.normal = normal
 		travelled += from.distance_to(point)
 		var collider = hit.collider
+		result.collider = collider
 		if collider != null and collider.has_meta("fighter"):
 			var victim = collider.get_meta("fighter")
 			if victim != null and victim != shooter and victim.alive:

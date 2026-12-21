@@ -50,7 +50,7 @@ func _environment() -> void:
 
 
 func _ground() -> void:
-	_collider(Vector3(0, -0.5, 0), Vector3(70, 1, 70))
+	_collider(Vector3(0, -0.5, 0), Vector3(70, 1, 70), "floor")
 	var mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(70, 70)
@@ -63,15 +63,15 @@ func _ground() -> void:
 	mat.set_shader_parameter("uv_scale", 10.0)
 	mesh.material_override = mat
 	add_child(mesh)
-	_wall(Vector3(0, 2, -32), Vector3(70, 4, 1), "Wall")
-	_wall(Vector3(0, 2, 32), Vector3(70, 4, 1), "Wall")
-	_wall(Vector3(-32, 2, 0), Vector3(1, 4, 70), "Wall")
-	_wall(Vector3(32, 2, 0), Vector3(1, 4, 70), "Wall")
+	_wall(Vector3(0, 2, -32), Vector3(70, 4, 1), "Wall", "wall")
+	_wall(Vector3(0, 2, 32), Vector3(70, 4, 1), "Wall", "wall")
+	_wall(Vector3(-32, 2, 0), Vector3(1, 4, 70), "Wall", "wall")
+	_wall(Vector3(32, 2, 0), Vector3(1, 4, 70), "Wall", "wall")
 
 
 func _lane() -> void:
 	# A wall between the firing line and the hidden target proves shots stop on cover.
-	_wall(Vector3(-6, 1.5, -4), Vector3(4.5, 3.0, 0.4), "Wood")
+	_wall(Vector3(-6, 1.5, -4), Vector3(4.5, 3.0, 0.4), "Wood", "wood")
 	_label(Vector3(-6, 3.4, -4), "WALL TEST\nNO DAMAGE BEHIND", 22)
 	_label(Vector3(0, 4.2, -28), "PRACTICE RANGE", 36)
 	_label(Vector3(0, 0.2, -8), "8M", 16)
@@ -95,9 +95,9 @@ func _lane() -> void:
 
 
 func _bay(at: Vector3) -> void:
-	_wall(at + Vector3(0, 1.4, 1.2), Vector3(8.0, 2.8, 0.3), "Wall")
-	_wall(at + Vector3(-4.0, 1.4, -0.4), Vector3(0.3, 2.8, 3.2), "Wall")
-	_wall(at + Vector3(4.0, 1.4, -0.4), Vector3(0.3, 2.8, 3.2), "Wall")
+	_wall(at + Vector3(0, 1.4, 1.2), Vector3(8.0, 2.8, 0.3), "Wall", "wall")
+	_wall(at + Vector3(-4.0, 1.4, -0.4), Vector3(0.3, 2.8, 3.2), "Wall", "wall")
+	_wall(at + Vector3(4.0, 1.4, -0.4), Vector3(0.3, 2.8, 3.2), "Wall", "wall")
 	var roof := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(8.4, 0.18, 3.6)
@@ -140,9 +140,9 @@ func _stairs(at: Vector3) -> void:
 	for i in 6:
 		var height := 0.18 * float(i + 1)
 		var step_at := at + Vector3(0, height * 0.5, -0.38 * float(i))
-		_wall(step_at, Vector3(2.2, height, 0.4), "Wood")
-	_wall(at + Vector3(-1.18, 0.62, -0.95), Vector3(0.1, 1.24, 2.3), "Wood")
-	_wall(at + Vector3(1.18, 0.62, -0.95), Vector3(0.1, 1.24, 2.3), "Wood")
+		_wall(step_at, Vector3(2.2, height, 0.4), "Wood", "wood")
+	_wall(at + Vector3(-1.18, 0.62, -0.95), Vector3(0.1, 1.24, 2.3), "Wood", "wood")
+	_wall(at + Vector3(1.18, 0.62, -0.95), Vector3(0.1, 1.24, 2.3), "Wood", "wood")
 
 
 func _slope(at: Vector3, degrees: float) -> void:
@@ -156,6 +156,7 @@ func _slope(at: Vector3, degrees: float) -> void:
 	add_child(mesh)
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
+	body.set_meta("surface", "wood")
 	body.position = mesh.position
 	body.rotation_degrees.x = degrees
 	var shape := CollisionShape3D.new()
@@ -194,6 +195,7 @@ func _platform(at: Vector3) -> void:
 
 func _bottle(at: Vector3) -> void:
 	var prop := _prop_body(at + Vector3(0, 0.46, 0), 16.0, Color(0.18, 0.28, 0.2), "BOTTLE")
+	prop.set_meta("surface", "glass")
 	var glass := _glass_mat(Color(0.22, 0.42, 0.28))
 	var dark := _glass_mat(Color(0.12, 0.22, 0.16))
 	_prop_mesh_mat(prop, _cyl(0.13, 0.05), Vector3(0, -0.4, 0), dark)
@@ -208,6 +210,7 @@ func _bottle(at: Vector3) -> void:
 
 func _crate(at: Vector3) -> void:
 	var prop := _prop_body(at + Vector3(0, 0.42, 0), 28.0, Color(0.55, 0.4, 0.26), "CRATE")
+	prop.set_meta("surface", "wood")
 	var wood := FigureBuilder.material_for("Wood", false)
 	var trim := FigureBuilder.material_for("Trim", false)
 	var metal := FigureBuilder.material_for("Metal", false)
@@ -226,6 +229,7 @@ func _crate(at: Vector3) -> void:
 
 func _window(at: Vector3) -> void:
 	var prop := _prop_body(at + Vector3(0, 1.28, 0), 18.0, Color(0.55, 0.62, 0.64), "WINDOW")
+	prop.set_meta("surface", "glass")
 	var wood := FigureBuilder.material_for("Wood", false)
 	var glass := _glass_mat(Color(0.62, 0.74, 0.78))
 	var trim := FigureBuilder.material_for("Trim", false)
@@ -325,7 +329,7 @@ func _spawns() -> void:
 	team_spawns = [[spawn_points[0]], [spawn_points[1]]]
 
 
-func _wall(at: Vector3, size: Vector3, kind: String) -> void:
+func _wall(at: Vector3, size: Vector3, kind: String, surface := "") -> void:
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = size
@@ -333,12 +337,14 @@ func _wall(at: Vector3, size: Vector3, kind: String) -> void:
 	mesh.material_override = FigureBuilder.material_for(kind)
 	mesh.position = at
 	add_child(mesh)
-	_collider(at, size)
+	var tag := surface if surface != "" else ("wood" if kind == "Wood" else "wall")
+	_collider(at, size, tag)
 
 
-func _collider(at: Vector3, size: Vector3) -> void:
+func _collider(at: Vector3, size: Vector3, surface := "wall") -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
+	body.set_meta("surface", surface)
 	body.position = at
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()

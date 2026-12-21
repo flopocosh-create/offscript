@@ -13,6 +13,7 @@ func _initialize() -> void:
 		await _finish()
 		return
 	await _test_crosshair(match_node)
+	await _test_surface_impacts(match_node)
 	await _test_jump(match_node)
 	await _test_stairs(match_node)
 	await _test_slope(match_node)
@@ -84,6 +85,82 @@ func _test_crosshair(match_node: Node) -> void:
 		_fail("crosshair shot missed body, drop=%.2f" % drop)
 	else:
 		print("CROSSHAIR_OK")
+
+
+func _test_surface_impacts(match_node: Node) -> void:
+	var player = match_node.local_player
+	var floor_hit := await _shoot_surface(player, Vector3(2.0, 0.2, 4.0), Vector3(2.0, 0.0, 1.2), "floor", "ImpactFloor")
+	var wood_hit := await _shoot_surface(player, Vector3(-6.0, 0.2, -1.2), Vector3(-6.0, 1.4, -4.0), "wood", "ImpactWood")
+	var glass_hit := await _shoot_surface(player, Vector3(-15.4, 0.2, 1.6), Vector3(-15.82, 1.68, -1.4), "glass", "ImpactGlass")
+	var near = _find(match_node, "NEAR")
+	player.global_position = Vector3(0, 0.2, 0)
+	player.yaw = 0.0
+	player.pitch = _pitch_to(player, near, 1.05)
+	player._apply_look(0.0)
+	player.ammo = player.MAG_SIZE
+	player.fire_cd = 0.0
+	player.shot_index = 0
+	player.reloading = 0.0
+	var before: float = near.health
+	player._fire()
+	await physics_frame
+	var drop: float = before - near.health
+	var cam_dir: Vector3 = -player.camera.global_transform.basis.z
+	var align := cam_dir.dot(player.aim_direction())
+	print("SURFACE floor=", floor_hit, " wood=", wood_hit, " glass=", glass_hit, " crosshair_drop=", drop, " align=", align)
+	if not floor_hit.ok or not wood_hit.ok or not glass_hit.ok:
+		_fail("surface impact missing or misaligned")
+	elif abs(drop - player.BODY_DAMAGE) > 0.25 or align < 0.999:
+		_fail("crosshair hit moved after surface shots, drop=%.2f align=%.4f" % [drop, align])
+	else:
+		print("SURFACE_OK")
+
+
+func _shoot_surface(player: Node, stand: Vector3, aim_at: Vector3, expect_surface: String, expect_mark: String) -> Dictionary:
+	player.global_position = stand
+	player.velocity = Vector3.ZERO
+	var from: Vector3 = player.eye_position()
+	var delta: Vector3 = aim_at - from
+	player.yaw = atan2(-delta.x, -delta.z)
+	player.pitch = atan2(delta.y, Vector2(delta.x, delta.z).length())
+	player._apply_look(0.0)
+	player.ammo = player.MAG_SIZE
+	player.reloading = 0.0
+	player.fire_cd = 0.0
+	player.shot_index = 0
+	await physics_frame
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	var origin: Vector3 = player.muzzle_origin()
+	var dir: Vector3 = player.aim_direction()
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * 40.0)
+	query.collision_mask = 1 | 2 | 4
+	query.exclude = [player.get_rid(), player.head_body.get_rid()]
+	var probe := space.intersect_ray(query)
+	player._fire()
+	await physics_frame
+	var mark: Node = null
+	var host: Node = player.match_ref
+	for child in host.get_children():
+		if str(child.name).begins_with("Impact"):
+			mark = child
+	var surface := ""
+	var hit_point := Vector3.ZERO
+	var off_ray := 999.0
+	if not probe.is_empty():
+		hit_point = probe.position
+		var collider = probe.collider
+		surface = preload("res://scripts/combat/impact_fx.gd").surface_of(collider)
+		var to_hit: Vector3 = hit_point - origin
+		off_ray = (to_hit - dir * to_hit.dot(dir)).length()
+	var mark_name := str(mark.name) if mark != null else ""
+	var mark_dist := 999.0
+	if mark != null:
+		mark_dist = mark.global_position.distance_to(hit_point)
+	var ok: bool = surface == expect_surface and mark_name.begins_with(expect_mark) and off_ray < 0.02 and mark_dist < 0.08
+	print("IMPACT expect=", expect_surface, " surface=", surface, " mark=", mark_name, " off_ray=", off_ray, " mark_dist=", mark_dist, " point=", hit_point)
+	if mark != null:
+		mark.queue_free()
+	return {"ok": ok, "surface": surface, "mark": mark_name, "off_ray": off_ray, "point": hit_point}
 
 
 func _test_jump(match_node: Node) -> void:
