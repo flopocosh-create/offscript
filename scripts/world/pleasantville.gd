@@ -496,17 +496,19 @@ func _square() -> void:
 
 
 func _place_theatre() -> void:
-	_model("res://assets/models/theatre.glb", Vector3(0, 0, -33), 0.0)
-	_collider(Vector3(0, 4.6, -33.2), Vector3(16.2, 9.6, 10.4))
+	# Tripo facade is unit-scaled and centered. Lift it onto the ground and keep its textures.
+	var theatre_scale := 12.0
+	_landmark("res://assets/models/theatre.glb", Vector3(0, 0.49976 * theatre_scale, -33), 270.0, theatre_scale)
+	_collider(Vector3(0, 6.0, -33.0), Vector3(12.2, 12.0, 4.6))
 	pickup_points.append(Vector3(-7, 0.4, -22))
 
 
 func _place_diner() -> void:
 	# Sit north of the tunnel mouth so the window front faces the street.
 	# Tripo mesh is unit-scaled and centered, so lift it onto the ground and keep its textures.
-	var diner_scale := 8.04
+	var diner_scale := 11.0
 	_landmark("res://assets/models/diner.glb", Vector3(-30, 0.43512 * diner_scale, 14), 0.0, diner_scale)
-	_oriented_collider(Vector3(-30, 0, 14), 0.0, Vector3(0, 3.5, 0), Vector3(4.9, 7.0, 8.1))
+	_oriented_collider(Vector3(-30, 0, 14), 0.0, Vector3(0, 4.8, 0), Vector3(6.7, 9.6, 11.1))
 	pickup_points.append(Vector3(-25, 0.4, 2))
 	_model("res://assets/models/crate.glb", Vector3(-24.4, 0, 18.6), 18.0)
 	_model("res://assets/models/barrel.glb", Vector3(-24.8, 0, 9.6), 0.0)
@@ -801,10 +803,10 @@ func _keep_landmark_look(node: Node) -> void:
 		var src := mesh_node.get_active_material(0)
 		if src is BaseMaterial3D:
 			var mat := (src as BaseMaterial3D).duplicate() as BaseMaterial3D
-			mat.emission_enabled = true
-			mat.emission_texture = mat.albedo_texture
-			mat.emission = Color(1, 1, 1)
-			mat.emission_energy_multiplier = 0.32
+			# Keep the plate colors. Night fog and emission were washing the diner pale.
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.emission_enabled = false
+			mat.albedo_color = Color(1, 1, 1)
 			mesh_node.material_override = mat
 		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for child in node.get_children():
