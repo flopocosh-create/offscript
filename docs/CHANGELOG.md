@@ -17,6 +17,7 @@
 - Racket's hero-select preview now uses the available Tripo gangster mesh instead of the primitive figure. The preview stays labeled PLACEHOLDER MODEL because the mesh face does not match the Racket sheet.
 - Hero select now shows the committed Tripo meshes for Patch, Boiler, Brute, Smudge, Hush, Jinx, Hex, and Static. Those previews stay labeled UNFINISHED because each face still misses its sheet.
 - Hero-select preview lighting lifts Hush, Hex, and Jinx so those meshes read against the panel. Pale faces, Brute's gloves, and Static's shirt stay shaded, and the preview materials stay matte. Patch's select card uses a bust crop from the quality sheet, with the reel insignia and no medical cross.
+- Hex's hero-select preview lifts the dark coat and hat so they read with the face. The lift stays on the select preview. Pale faces and Brute's gloves stay shaded.
 - Ink hits no longer paste a blot onto the local camera.
 
 This is still a vertical slice. It is not a finished commercial hero shooter.

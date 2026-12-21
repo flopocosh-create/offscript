@@ -363,6 +363,8 @@ static func _add_tripo_preview(pivot: Node3D, hero_name: String) -> bool:
 		figure.scale = Vector3(fit, fit, fit)
 		figure.rotation_degrees.y = 0.0
 	_matte_preview(figure)
+	if hero_name == "Hex":
+		_lift_hex_preview(figure)
 	pivot.add_child(figure)
 	return true
 
@@ -432,6 +434,31 @@ static func _matte_preview(node: Node) -> void:
 					mesh_instance.set_surface_override_material(surface, matte)
 	for child in node.get_children():
 		_matte_preview(child)
+
+
+static func _lift_hex_preview(node: Node) -> void:
+	# The coat and hat albedo is too dark for the preview panel. Lift those
+	# values on the select preview only, and keep the material matte.
+	var shader: Shader = load("res://shaders/hex_preview.gdshader")
+	if node is MeshInstance3D:
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh != null:
+			for surface in mesh_instance.mesh.get_surface_count():
+				var source := mesh_instance.get_active_material(surface)
+				if not (source is BaseMaterial3D):
+					continue
+				var matte := source as BaseMaterial3D
+				var lifted := ShaderMaterial.new()
+				lifted.shader = shader
+				lifted.set_shader_parameter("albedo_color", matte.albedo_color)
+				if matte.albedo_texture != null:
+					lifted.set_shader_parameter("albedo_tex", matte.albedo_texture)
+					lifted.set_shader_parameter("use_texture", 1.0)
+				else:
+					lifted.set_shader_parameter("use_texture", 0.0)
+				mesh_instance.set_surface_override_material(surface, lifted)
+	for child in node.get_children():
+		_lift_hex_preview(child)
 
 
 static func _reel_over_patch_cross(pivot: Node3D) -> void:
