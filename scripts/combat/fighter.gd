@@ -658,7 +658,12 @@ func _try_step(before: Vector3, intended: Vector3) -> void:
 	var tick := 1.0 / float(maxi(Engine.physics_ticks_per_second, 1))
 	var expected := Vector2(intended.x, intended.z).length() * tick
 	var moved := Vector2(global_position.x - before.x, global_position.z - before.z).length()
-	if expected < 0.006 or moved > expected * 0.42:
+	var want_speed := Vector2(intended.x, intended.z).length()
+	var now_speed := Vector2(velocity.x, velocity.z).length()
+	# A riser can let the body travel this tick and still kill the walk speed.
+	# Displacement alone misses that hit, and the next ticks rebuild from a stop.
+	var blocked := moved <= expected * 0.42 or (want_speed > 1.0 and now_speed < want_speed * 0.45)
+	if expected < 0.006 or not blocked:
 		return
 	# Capsule-on-lip contacts report a tilted wall normal, so do not require a vertical face.
 	var forward := intended
@@ -670,26 +675,34 @@ func _try_step(before: Vector3, intended: Vector3) -> void:
 	forward = forward.normalized()
 	var saved := global_transform
 	var saved_vel := velocity
-	# Probe far enough to clear the capsule radius onto the tread.
-	var reach := 0.38
+	# The stair hit already ate this tick's walk. Keep the approach speed so the
+	# climb does not drop to a stop and rebuild on every tread.
+	var kept := Vector3(intended.x, saved_vel.y, intended.z)
+	# Rise onto the tread by this tick's walk, not a fixed shove. If the lip
+	# still blocks that short move, use the smallest reach that clears it.
+	var walk := maxf(expected, 0.08)
+	var reaches: Array[float] = [walk, 0.16, 0.22, 0.28, 0.34, 0.38]
 	for height in [0.22, 0.34, 0.48]:
-		global_transform = saved
-		if test_move(global_transform, Vector3(0.0, height, 0.0)):
-			continue
-		global_position.y += height
-		if test_move(global_transform, forward * reach):
-			continue
-		global_position += forward * reach
-		var drop := Vector3(0.0, -(height + 0.06), 0.0)
-		var hit := KinematicCollision3D.new()
-		if test_move(global_transform, drop, hit):
-			global_position += hit.get_travel()
-		else:
-			global_position += drop
-		velocity = saved_vel
-		apply_floor_snap()
-		if global_position.y >= saved.origin.y + 0.08:
-			return
+		for reach in reaches:
+			if reach + 0.001 < walk:
+				continue
+			global_transform = saved
+			if test_move(global_transform, Vector3(0.0, height, 0.0)):
+				break
+			global_position.y += height
+			if test_move(global_transform, forward * reach):
+				continue
+			global_position += forward * reach
+			var drop := Vector3(0.0, -(height + 0.06), 0.0)
+			var hit := KinematicCollision3D.new()
+			if test_move(global_transform, drop, hit):
+				global_position += hit.get_travel()
+			else:
+				global_position += drop
+			velocity = kept
+			apply_floor_snap()
+			if global_position.y >= saved.origin.y + 0.08:
+				return
 	global_transform = saved
 	velocity = saved_vel
 

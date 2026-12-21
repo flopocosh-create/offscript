@@ -221,14 +221,28 @@ func _test_stairs(match_node: Node) -> void:
 	player._apply_look(0.0)
 	var start_y: float = player.global_position.y
 	var peak := start_y
+	var climb_min := 99.0
+	var zero_ticks := 0
+	var saw_step := false
 	Input.action_press("move_forward")
 	for i in 50:
 		await physics_frame
 		peak = max(peak, player.global_position.y)
+		if player.global_position.y > start_y + 0.12:
+			saw_step = true
+		if saw_step and player.global_position.y < peak - 0.02:
+			continue
+		if saw_step:
+			var spd: float = Vector2(player.velocity.x, player.velocity.z).length()
+			climb_min = min(climb_min, spd)
+			if spd < 1.0:
+				zero_ticks += 1
 	Input.action_release("move_forward")
-	print("STAIRS y=", player.global_position.y, " peak=", peak, " pos=", player.global_position)
+	print("STAIRS y=", player.global_position.y, " peak=", peak, " pos=", player.global_position, " climb_min=", climb_min, " zero_ticks=", zero_ticks)
 	if peak < start_y + 0.35:
 		_fail("stairs did not raise the player, peak=%.2f" % peak)
+	elif zero_ticks > 0 or climb_min < 6.4:
+		_fail("stair climb dropped walk speed, min=%.2f zero_ticks=%d" % [climb_min, zero_ticks])
 	else:
 		print("STAIRS_OK")
 
