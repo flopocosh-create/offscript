@@ -78,20 +78,8 @@ func _environment() -> void:
 
 
 func _sky_dressing() -> void:
-	var moon := MeshInstance3D.new()
-	var moon_mesh := QuadMesh.new()
-	moon_mesh.size = Vector2(16.5, 16.5)
-	moon.mesh = moon_mesh
-	var moon_mat := StandardMaterial3D.new()
-	moon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	moon_mat.albedo_texture = load("res://assets/textures/moon_face.png")
-	moon_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	moon_mat.alpha_scissor_threshold = 0.4
-	moon_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	moon_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	moon.material_override = moon_mat
-	moon.position = Vector3(-10, 26, -28)
-	add_child(moon)
+	# Face looks toward +X at yaw 0. Yaw -70 turns it toward the south street cameras.
+	_landmark("res://assets/models/moon_tripo.glb", Vector3(-10, 17.9, -28), -70.0, 16.5)
 	_skyline()
 	_airship()
 	_factory_smoke()
@@ -371,9 +359,9 @@ func _wet_plane(at: Vector3, size: Vector2) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/wet_cobble.gdshader")
 	mat.set_shader_parameter("albedo_tex", load("res://assets/textures/wet_cobble.png"))
-	mat.set_shader_parameter("albedo", Color(0.92, 0.88, 0.84))
-	mat.set_shader_parameter("uv_scale", 0.22)
-	mat.set_shader_parameter("wetness", 0.88)
+	mat.set_shader_parameter("albedo", Color(0.62, 0.64, 0.7))
+	mat.set_shader_parameter("uv_scale", 0.16)
+	mat.set_shader_parameter("wetness", 0.96)
 	mesh.material_override = mat
 	mesh.position = at
 	add_child(mesh)
@@ -602,12 +590,14 @@ func _place_factory() -> void:
 	_collider(Vector3(28, 0.7, -30), Vector3(8.0, 1.4, 6.0))
 	_collider(Vector3(28, 0.35, -33.6), Vector3(2.4, 0.7, 1.2))
 	_collider(Vector3(23.2, 0.35, -30), Vector3(2.2, 0.7, 3.2))
-	_model("res://assets/models/water_tower.glb", Vector3(40, 0.8, 8), 20.0)
+	_landmark("res://assets/models/water_tower_tripo.glb", Vector3(40, 0, 8), 20.0, 13.12)
 	_collider(Vector3(40, 4.2, 8), Vector3(3.4, 8.4, 3.4))
 	# Skyline tower behind the square so the hero street cameras can see it.
-	var skyline := _model("res://assets/models/water_tower.glb", Vector3(9.2, 0, -24.5), 190.0)
-	skyline.scale = Vector3.ONE * 1.25
+	_landmark("res://assets/models/water_tower_tripo.glb", Vector3(9.2, 0, -24.5), 190.0, 16.4)
 	_collider(Vector3(9.2, 5.0, -24.5), Vector3(4.0, 10.0, 4.0))
+	# Theatre camera sees this scaffold on the right, in front of the blue house.
+	_landmark("res://assets/models/scaffold_tripo.glb", Vector3(10.6, 0, -24.8), 18.0, 8.4)
+	_collider(Vector3(10.6, 4.2, -24.8), Vector3(2.9, 8.4, 2.9))
 
 
 func _place_tunnel() -> void:
@@ -628,11 +618,12 @@ func _props() -> void:
 	for p in lamps:
 		_landmark("res://assets/models/lamp_tripo.glb", p, 0.0, 5.04)
 		_collider(p + Vector3(0, 2.2, 0), Vector3(0.36, 4.4, 0.36))
-	_model("res://assets/models/car.glb", Vector3(7.2, 0, -12), 8.0)
+	# Cart length runs along X at yaw 0. Keep the existing lots and colliders.
+	_landmark("res://assets/models/cart_tripo.glb", Vector3(7.2, 0, -12), 8.0, 5.2)
 	_collider(Vector3(7.2, 0.7, -12), Vector3(3.8, 1.5, 1.8))
-	_model("res://assets/models/car.glb", Vector3(-8.6, 0, 12.2), -18.0)
+	_landmark("res://assets/models/cart_tripo.glb", Vector3(-8.6, 0, 12.2), -18.0, 5.2)
 	_collider(Vector3(-8.6, 0.7, 12.2), Vector3(3.8, 1.5, 1.8))
-	_model("res://assets/models/car.glb", Vector3(14, 0, 8), 92.0)
+	_landmark("res://assets/models/cart_tripo.glb", Vector3(14, 0, 8), 92.0, 5.2)
 	_collider(Vector3(14, 0.7, 8), Vector3(1.8, 1.5, 3.8))
 	for z in [-28.0, -14.0, 14.0, 28.0]:
 		_model("res://assets/models/pole.glb", Vector3(7.4, 0, z), 0.0)
@@ -798,11 +789,9 @@ func _model(path: String, at: Vector3, yaw: float) -> Node3D:
 
 
 func _place_arch(at: Vector3, yaw: float) -> void:
-	# Keep the lettered beam. The plain poles are replaced by the Tripo columns.
-	_model("res://assets/models/arch_span.glb", at, yaw)
-	var side := -1.0 if yaw == 0.0 else 1.0
-	_landmark("res://assets/models/arch_pole_tripo.glb", at + Vector3(-3.4 * side, 0, 0), yaw, 6.43)
-	_landmark("res://assets/models/arch_pole_tripo.glb", at + Vector3(3.4 * side, 0, 0), yaw, 6.43)
+	# Lettered face looks toward +X at yaw 0. Yaw 270 turns that face toward the south street camera.
+	var face_yaw := 270.0 if yaw == 0.0 else 90.0
+	_landmark("res://assets/models/arch_tripo.glb", at, face_yaw, 7.2)
 
 
 func _landmark(path: String, at: Vector3, yaw: float, scale: float) -> Node3D:
