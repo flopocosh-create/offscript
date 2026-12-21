@@ -484,14 +484,14 @@ func _square() -> void:
 	_control_ring()
 	pickup_points.append(Vector3(6.2, 0.4, 6.2))
 	for p in [Vector3(4.2, 0, 3.2), Vector3(-4.2, 0, -3.2), Vector3(3.4, 0, -4.4), Vector3(-3.6, 0, 4.0)]:
-		_model("res://assets/models/bench.glb", p, rad_to_deg(atan2(-p.x, -p.z)))
-		_collider(p + Vector3(0, 0.4, 0), Vector3(1.8, 0.8, 0.7))
+		_landmark("res://assets/models/bench_tripo.glb", p, rad_to_deg(atan2(-p.x, -p.z)), 1.489)
+		_collider(p + Vector3(0, 0.42, 0), Vector3(1.55, 0.85, 0.95))
 	for p in [Vector3(6.6, 0, 0), Vector3(-6.6, 0, 0), Vector3(0, 0, 6.6), Vector3(0, 0, -6.6)]:
 		_model("res://assets/models/planter.glb", p, 0.0 if abs(p.x) > 0.1 else 90.0)
 		_collider(p + Vector3(0, 0.3, 0), Vector3(1.3, 0.6, 0.6) if abs(p.x) > 0.1 else Vector3(0.6, 0.6, 1.3))
 	# Street arch stands ahead of the fountain so the player view matches the night sheet.
-	_model("res://assets/models/arch.glb", Vector3(0, 0, 11.6), 0.0)
-	_model("res://assets/models/arch.glb", Vector3(0, 0, -11.4), 180.0)
+	_place_arch(Vector3(0, 0, 11.6), 0.0)
+	_place_arch(Vector3(0, 0, -11.4), 180.0)
 	_collider(Vector3(-3.4, 2.5, 11.6), Vector3(0.5, 5.0, 0.5))
 	_collider(Vector3(3.4, 2.5, 11.6), Vector3(0.5, 5.0, 0.5))
 	_collider(Vector3(-3.4, 2.5, -11.4), Vector3(0.5, 5.0, 0.5))
@@ -499,10 +499,10 @@ func _square() -> void:
 
 
 func _place_theatre() -> void:
-	# Tripo facade is unit-scaled and centered. Lift it onto the ground and keep its textures.
-	var theatre_scale := 12.0
-	_landmark("res://assets/models/theatre.glb", Vector3(0, 0.49976 * theatre_scale, -33), 270.0, theatre_scale)
-	_collider(Vector3(0, 6.0, -33.0), Vector3(12.2, 12.0, 4.6))
+	# Larger, still behind the north spawn line and the theatre pickup at z -22.
+	var theatre_scale := 15.0
+	_landmark("res://assets/models/theatre.glb", Vector3(0, 0.49976 * theatre_scale, -32.2), 270.0, theatre_scale)
+	_collider(Vector3(0, 7.5, -32.2), Vector3(7.4, 15.0, 7.4))
 	pickup_points.append(Vector3(-7, 0.4, -22))
 
 
@@ -513,8 +513,8 @@ func _place_diner() -> void:
 	_landmark("res://assets/models/diner.glb", Vector3(-30, 0.43512 * diner_scale, 14), 0.0, diner_scale)
 	_oriented_collider(Vector3(-30, 0, 14), 0.0, Vector3(0, 4.8, 0), Vector3(6.7, 9.6, 11.1))
 	pickup_points.append(Vector3(-25, 0.4, 2))
-	_model("res://assets/models/crate.glb", Vector3(-24.4, 0, 18.6), 18.0)
-	_model("res://assets/models/barrel.glb", Vector3(-24.8, 0, 9.6), 0.0)
+	_landmark("res://assets/models/crate_tripo.glb", Vector3(-24.4, 0, 18.6), 18.0, 0.913)
+	_landmark("res://assets/models/barrel_tripo.glb", Vector3(-24.8, 0, 9.6), 0.0, 1.0)
 	_collider(Vector3(-24.4, 0.4, 18.6), Vector3(0.85, 0.85, 0.85))
 	_collider(Vector3(-24.8, 0.5, 9.6), Vector3(0.75, 1.05, 0.75))
 
@@ -549,27 +549,34 @@ func _place_houses() -> void:
 
 
 func _night_street() -> void:
-	# One dressed section: crooked fronts along the south approach, clear of spawns and the square.
+	# Alternate the wide bay shop with the timber front so the row is not one repeated house.
+	# Shop front faces +X at yaw 0. Lots stay outside the spawn lines and the square.
 	var fronts := [
-		[Vector3(-11.6, 0, 16.4), 58.0],
-		[Vector3(-12.4, 0, 9.6), 82.0],
-		[Vector3(-12.8, 0, 3.4), 96.0],
-		[Vector3(11.8, 0, 16.8), -56.0],
-		[Vector3(12.6, 0, 10.0), -84.0],
-		[Vector3(18.4, 0, 6.4), -108.0],
-		[Vector3(23.4, 0, -11.5), -78.0],
+		[Vector3(-11.6, 0, 16.4), -16.0, "shop"],
+		[Vector3(-12.4, 0, 9.6), 82.0, "timber"],
+		[Vector3(-12.8, 0, 3.4), 12.0, "shop"],
+		[Vector3(11.8, 0, 16.8), -56.0, "timber"],
+		[Vector3(12.6, 0, 10.0), 196.0, "shop"],
+		[Vector3(18.4, 0, 6.4), -108.0, "timber"],
+		[Vector3(23.4, 0, -11.5), 188.0, "shop"],
 	]
-	# Tripo timber front is unit-high with the origin on the ground. Keep its textures.
 	var facade_scale := 11.0
+	var shop_scale := 10.6
 	for front in fronts:
 		var at: Vector3 = front[0]
 		var yaw: float = front[1]
-		var node := _landmark("res://assets/models/night_facade_tripo.glb", at, yaw, facade_scale)
-		node.rotation_degrees.z = 5.5 if at.x < 0.0 else -4.5
-		_oriented_collider(at, yaw, Vector3(0, 5.5, 0), Vector3(4.6, 11.0, 4.3))
+		var kind: String = front[2]
+		if kind == "shop":
+			var shop := _landmark("res://assets/models/shop_front_tripo.glb", at, yaw, shop_scale)
+			shop.rotation_degrees.z = 2.0 if at.x < 0.0 else -2.0
+			_oriented_collider(at, yaw, Vector3(0, shop_scale * 0.5, 0), Vector3(5.1, shop_scale, 8.1))
+		else:
+			var node := _landmark("res://assets/models/night_facade_tripo.glb", at, yaw, facade_scale)
+			node.rotation_degrees.z = 5.5 if at.x < 0.0 else -4.5
+			_oriented_collider(at, yaw, Vector3(0, 5.5, 0), Vector3(4.6, 11.0, 4.3))
 	_neon_sign(Vector3(-30, 6.4, 14), "PATCH'S", Color(1.0, 0.28, 0.32))
 	_wet_plane(Vector3(-24.5, 0.03, 14.0), Vector2(12.0, 10.0))
-	_neon_sign(Vector3(0, 8.6, -28.0), "OFFSCRIPT", Color(1.0, 0.82, 0.48))
+	_neon_sign(Vector3(0, 10.2, -25.6), "OFFSCRIPT", Color(1.0, 0.82, 0.48))
 
 
 func _neon_sign(at: Vector3, text: String, color: Color) -> void:
@@ -619,8 +626,8 @@ func _props() -> void:
 		Vector3(20, 0, 10), Vector3(-18, 0, 12), Vector3(10, 0, -22), Vector3(-10, 0, 22),
 	]
 	for p in lamps:
-		_model("res://assets/models/lamp.glb", p, 0.0)
-		_collider(p + Vector3(0, 2.2, 0), Vector3(0.32, 4.4, 0.32))
+		_landmark("res://assets/models/lamp_tripo.glb", p, 0.0, 5.04)
+		_collider(p + Vector3(0, 2.2, 0), Vector3(0.36, 4.4, 0.36))
 	_model("res://assets/models/car.glb", Vector3(7.2, 0, -12), 8.0)
 	_collider(Vector3(7.2, 0.7, -12), Vector3(3.8, 1.5, 1.8))
 	_model("res://assets/models/car.glb", Vector3(-8.6, 0, 12.2), -18.0)
@@ -650,12 +657,12 @@ func _props() -> void:
 		_model("res://assets/models/low_wall.glb", wall[0], wall[1])
 		_oriented_collider(wall[0], wall[1], Vector3(0, 0.55, 0), Vector3(2.5, 1.1, 0.55))
 	for crate in [Vector3(11.2, 0, -6.4), Vector3(-11.4, 0, 4.8), Vector3(20.4, 0, -26.2), Vector3(-22.6, 0, -6.2)]:
-		_model("res://assets/models/crate.glb", crate, 12.0)
-		_model("res://assets/models/crate.glb", crate + Vector3(0.15, 0.8, 0.1), 28.0)
+		_landmark("res://assets/models/crate_tripo.glb", crate, 12.0, 0.913)
+		_landmark("res://assets/models/crate_tripo.glb", crate + Vector3(0.15, 0.8, 0.1), 28.0, 0.913)
 		_collider(crate + Vector3(0, 0.8, 0), Vector3(0.95, 1.65, 0.95))
-	_model("res://assets/models/barrel.glb", Vector3(19.2, 0, -25.2), 0.0)
+	_landmark("res://assets/models/barrel_tripo.glb", Vector3(19.2, 0, -25.2), 0.0, 1.0)
 	_collider(Vector3(19.2, 0.5, -25.2), Vector3(0.75, 1.05, 0.75))
-	_model("res://assets/models/barrel.glb", Vector3(-21.6, 0, 6.4), 0.0)
+	_landmark("res://assets/models/barrel_tripo.glb", Vector3(-21.6, 0, 6.4), 0.0, 1.0)
 	_collider(Vector3(-21.6, 0.5, 6.4), Vector3(0.75, 1.05, 0.75))
 	# Extra lane cover. The 7.6 m square and both spawn lines stay clear.
 	for extra in [
@@ -667,10 +674,10 @@ func _props() -> void:
 		_model("res://assets/models/low_wall.glb", extra[0], extra[1])
 		_oriented_collider(extra[0], extra[1], Vector3(0, 0.55, 0), Vector3(2.5, 1.1, 0.55))
 	for barrel in [Vector3(13.4, 0, -8.6), Vector3(-13.2, 0, 8.8), Vector3(22.4, 0, 6.2), Vector3(-18.6, 0, -14.4)]:
-		_model("res://assets/models/barrel.glb", barrel, 0.0)
+		_landmark("res://assets/models/barrel_tripo.glb", barrel, 0.0, 1.0)
 		_collider(barrel + Vector3(0, 0.5, 0), Vector3(0.75, 1.05, 0.75))
 	for crate in [Vector3(8.8, 0, 12.8), Vector3(-8.6, 0, -12.6)]:
-		_model("res://assets/models/crate.glb", crate, 20.0)
+		_landmark("res://assets/models/crate_tripo.glb", crate, 20.0, 0.913)
 		_collider(crate + Vector3(0, 0.4, 0), Vector3(0.85, 0.85, 0.85))
 
 
@@ -788,6 +795,14 @@ func _model(path: String, at: Vector3, yaw: float) -> Node3D:
 	add_child(node)
 	_apply_town_look(node)
 	return node
+
+
+func _place_arch(at: Vector3, yaw: float) -> void:
+	# Keep the lettered beam. The plain poles are replaced by the Tripo columns.
+	_model("res://assets/models/arch_span.glb", at, yaw)
+	var side := -1.0 if yaw == 0.0 else 1.0
+	_landmark("res://assets/models/arch_pole_tripo.glb", at + Vector3(-3.4 * side, 0, 0), yaw, 6.43)
+	_landmark("res://assets/models/arch_pole_tripo.glb", at + Vector3(3.4 * side, 0, 0), yaw, 6.43)
 
 
 func _landmark(path: String, at: Vector3, yaw: float, scale: float) -> Node3D:
