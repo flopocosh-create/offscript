@@ -260,6 +260,14 @@ static func portrait(hero_name: String) -> Texture2D:
 	return load("res://assets/ui/portraits/racket.png")
 
 
+static func roster_portrait(hero_name: String) -> Texture2D:
+	# Patch's select card uses a bust. Circular HUD portraits keep the face crop.
+	var roster_path := "res://assets/ui/portraits/%s_roster.png" % hero_name.to_lower()
+	if ResourceLoader.exists(roster_path):
+		return load(roster_path)
+	return portrait(hero_name)
+
+
 static func ability_icon(ability_name: String) -> Texture2D:
 	var slug := ability_name.to_lower().replace(" ", "_")
 	var path := "res://assets/ui/abilities/%s.png" % slug

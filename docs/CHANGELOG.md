@@ -16,6 +16,7 @@
 - Hero select uses illustrated portraits cropped from the studio sheets, tank / damage / support categories, ability descriptions, and a labeled placeholder 3D preview of the selected hero. Patch and the Triage icon use an original reel insignia instead of a medical cross. The Patch cap keeps that reel, and the roster cards fill the panel. The Patch hero-select preview hides the chest cross and shows the same reel.
 - Racket's hero-select preview now uses the available Tripo gangster mesh instead of the primitive figure. The preview stays labeled PLACEHOLDER MODEL because the mesh face does not match the Racket sheet.
 - Hero select now shows the committed Tripo meshes for Patch, Boiler, Brute, Smudge, Hush, Jinx, Hex, and Static. Those previews stay labeled UNFINISHED because each face still misses its sheet.
+- Hero-select preview lighting lifts Hush, Hex, and Jinx so those meshes read against the panel. Pale faces, Brute's gloves, and Static's shirt stay shaded, and the preview materials stay matte. Patch's select card uses a bust crop from the quality sheet, with the reel insignia and no medical cross.
 - Ink hits no longer paste a blot onto the local camera.
 
 This is still a vertical slice. It is not a finished commercial hero shooter.

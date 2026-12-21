@@ -225,7 +225,7 @@ static func _card(menu: Control, hero_name: String) -> Button:
 	button.add_child(frame)
 
 	var portrait := TextureRect.new()
-	portrait.texture = UiKit.portrait(hero_name)
+	portrait.texture = UiKit.roster_portrait(hero_name)
 	portrait.set_anchors_preset(Control.PRESET_FULL_RECT)
 	portrait.offset_left = 14
 	portrait.offset_top = 14
@@ -285,7 +285,7 @@ static func _preview(hero_name: String) -> Control:
 
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.07, 0.06, 0.05)
+	environment.background_color = Color(0.10, 0.09, 0.08)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.78, 0.7, 0.56)
 	environment.ambient_light_energy = 1.05
@@ -293,17 +293,13 @@ static func _preview(hero_name: String) -> Control:
 	world_env.environment = environment
 	world.add_child(world_env)
 
-	var key := DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-38, 32, 0)
-	key.light_energy = 1.7
-	key.light_color = Color(1.0, 0.94, 0.82)
-	world.add_child(key)
-
-	var fill := DirectionalLight3D.new()
-	fill.rotation_degrees = Vector3(-12, -140, 0)
-	fill.light_energy = 0.45
-	fill.light_color = Color(0.72, 0.78, 0.86)
-	world.add_child(fill)
+	# Pale meshes keep the original key and fill so gloves and shirts stay shaded.
+	var key := _preview_light(world, Vector3(-38, 32, 0), 1.7, Color(1.0, 0.94, 0.82))
+	var fill := _preview_light(world, Vector3(-12, -140, 0), 0.45, Color(0.72, 0.78, 0.86))
+	var front := _preview_light(world, Vector3(-6, 180, 0), 0.0, Color(1.0, 0.96, 0.9))
+	var rim_l := _preview_light(world, Vector3(-16, 62, 0), 0.0, Color(0.96, 0.9, 0.8))
+	var rim_r := _preview_light(world, Vector3(-10, -58, 0), 0.0, Color(0.8, 0.84, 0.9))
+	_light_dark_preview(hero_name, environment, key, fill, front, rim_l, rim_r)
 
 	var pivot := Node3D.new()
 	pivot.name = "PreviewPivot"
@@ -366,8 +362,76 @@ static func _add_tripo_preview(pivot: Node3D, hero_name: String) -> bool:
 			fit = 0.82
 		figure.scale = Vector3(fit, fit, fit)
 		figure.rotation_degrees.y = 0.0
+	_matte_preview(figure)
 	pivot.add_child(figure)
 	return true
+
+
+static func _preview_light(world: Node3D, rotation: Vector3, energy: float, color: Color) -> DirectionalLight3D:
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = rotation
+	light.light_energy = energy
+	light.light_color = color
+	light.light_specular = 0.0
+	light.shadow_enabled = false
+	world.add_child(light)
+	return light
+
+
+static func _light_dark_preview(
+	hero_name: String,
+	environment: Environment,
+	key: DirectionalLight3D,
+	fill: DirectionalLight3D,
+	front: DirectionalLight3D,
+	rim_l: DirectionalLight3D,
+	rim_r: DirectionalLight3D
+) -> void:
+	# Hex and Hush stay near-black under the pale-hero rig. Lift the dark cloth
+	# with ambient light, and keep the front and key low enough that pale faces
+	# and Brute's gloves stay shaded.
+	if hero_name == "Hex":
+		environment.ambient_light_color = Color(0.94, 0.88, 0.78)
+		environment.ambient_light_energy = 2.05
+		key.light_energy = 1.75
+		fill.light_energy = 0.8
+		front.light_energy = 0.2
+		rim_l.light_energy = 0.55
+		rim_r.light_energy = 0.4
+	elif hero_name == "Hush":
+		environment.ambient_light_color = Color(0.93, 0.87, 0.76)
+		environment.ambient_light_energy = 1.7
+		key.light_energy = 1.7
+		fill.light_energy = 0.6
+		front.light_energy = 0.15
+		rim_l.light_energy = 0.45
+		rim_r.light_energy = 0.35
+	elif hero_name == "Jinx":
+		environment.ambient_light_color = Color(0.88, 0.8, 0.68)
+		environment.ambient_light_energy = 1.28
+		key.light_energy = 1.85
+		fill.light_energy = 0.65
+		front.light_energy = 0.45
+		rim_l.light_energy = 0.8
+		rim_r.light_energy = 0.65
+
+
+static func _matte_preview(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh != null:
+			for surface in mesh_instance.mesh.get_surface_count():
+				var source := mesh_instance.get_active_material(surface)
+				if source is BaseMaterial3D:
+					var matte := (source as BaseMaterial3D).duplicate() as BaseMaterial3D
+					matte.metallic = 0.0
+					matte.roughness = 1.0
+					matte.metallic_specular = 0.0
+					matte.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+					matte.clearcoat_enabled = false
+					mesh_instance.set_surface_override_material(surface, matte)
+	for child in node.get_children():
+		_matte_preview(child)
 
 
 static func _reel_over_patch_cross(pivot: Node3D) -> void:
