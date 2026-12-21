@@ -23,6 +23,8 @@ var pause_panel: PanelContainer
 var result_panel: PanelContainer
 var grain: ColorRect
 var crosshair: Control
+var cross_arms: Array[ColorRect] = []
+var hurt_chevron: Polygon2D
 var font_body: Font
 var font_title: Font
 
@@ -57,14 +59,27 @@ func _build() -> void:
 	crosshair.set_anchors_preset(Control.PRESET_CENTER)
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(crosshair)
-	_cross_arm(Vector2(-15, -2), Vector2(10, 4), Color(0.05, 0.05, 0.05, 0.85))
-	_cross_arm(Vector2(5, -2), Vector2(10, 4), Color(0.05, 0.05, 0.05, 0.85))
-	_cross_arm(Vector2(-2, -15), Vector2(4, 10), Color(0.05, 0.05, 0.05, 0.85))
-	_cross_arm(Vector2(-2, 5), Vector2(4, 10), Color(0.05, 0.05, 0.05, 0.85))
-	_cross_arm(Vector2(-14, -1), Vector2(8, 2), Color(0.96, 0.94, 0.88, 0.95))
-	_cross_arm(Vector2(6, -1), Vector2(8, 2), Color(0.96, 0.94, 0.88, 0.95))
-	_cross_arm(Vector2(-1, -14), Vector2(2, 8), Color(0.96, 0.94, 0.88, 0.95))
-	_cross_arm(Vector2(-1, 6), Vector2(2, 8), Color(0.96, 0.94, 0.88, 0.95))
+	_cross_arm(Vector2(-15, -2), Vector2(10, 4), Color(0.05, 0.05, 0.05, 0.85), false)
+	_cross_arm(Vector2(5, -2), Vector2(10, 4), Color(0.05, 0.05, 0.05, 0.85), false)
+	_cross_arm(Vector2(-2, -15), Vector2(4, 10), Color(0.05, 0.05, 0.05, 0.85), false)
+	_cross_arm(Vector2(-2, 5), Vector2(4, 10), Color(0.05, 0.05, 0.05, 0.85), false)
+	_cross_arm(Vector2(-14, -1), Vector2(8, 2), Color(0.96, 0.94, 0.88, 0.95), true)
+	_cross_arm(Vector2(6, -1), Vector2(8, 2), Color(0.96, 0.94, 0.88, 0.95), true)
+	_cross_arm(Vector2(-1, -14), Vector2(2, 8), Color(0.96, 0.94, 0.88, 0.95), true)
+	_cross_arm(Vector2(-1, 6), Vector2(2, 8), Color(0.96, 0.94, 0.88, 0.95), true)
+
+	hurt_chevron = Polygon2D.new()
+	hurt_chevron.polygon = PackedVector2Array([
+		Vector2(0, -22),
+		Vector2(18, 12),
+		Vector2(8, 12),
+		Vector2(0, -6),
+		Vector2(-8, 12),
+		Vector2(-18, 12),
+	])
+	hurt_chevron.color = Color(0.78, 0.12, 0.1, 0.0)
+	hurt_chevron.z_index = 2
+	root.add_child(hurt_chevron)
 
 	hit_label = _label("", 20, Vector2(0.5, 0.56), true)
 	_plate(Vector2(0.03, 0.84), Vector2(0.24, 0.96))
@@ -115,13 +130,15 @@ func _plate(from: Vector2, to: Vector2) -> void:
 	root.add_child(plate)
 
 
-func _cross_arm(pos: Vector2, size: Vector2, color: Color) -> void:
+func _cross_arm(pos: Vector2, size: Vector2, color: Color, lit: bool) -> void:
 	var arm := ColorRect.new()
 	arm.color = color
 	arm.position = pos
 	arm.size = size
 	arm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	arm.set_meta("lit", lit)
 	crosshair.add_child(arm)
+	cross_arms.append(arm)
 
 
 func _bar(from: Vector2, to: Vector2, color: Color) -> ColorRect:
@@ -151,15 +168,20 @@ func _process(_delta: float) -> void:
 	status_label.text = match_ref.status_text
 	feed_label.text = "\n".join(match_ref.kill_feed)
 	toast_label.text = match_ref.toast_text if match_ref.toast_left > 0.0 else ""
-	hurt.color.a = 0.32 if match_ref.hurt_marker > 0.0 else 0.0
-	hit_label.text = "HEADLINE" if match_ref.hit_marker > 0.0 and match_ref.hit_was_head else ("HIT" if match_ref.hit_marker > 0.0 else "")
+	hurt.color.a = 0.16 if match_ref.hurt_marker > 0.0 else 0.0
+	var head_confirm: bool = match_ref.hit_marker > 0.0 and match_ref.hit_was_head
+	hit_label.text = "HEADLINE" if head_confirm else ("HIT" if match_ref.hit_marker > 0.0 else "")
+	hit_label.add_theme_color_override("font_color", Color(0.92, 0.22, 0.16) if head_confirm else Color(0.97, 0.94, 0.86))
+	_paint_crosshair(head_confirm)
 	var mins := int(match_ref.elapsed) / 60
 	var secs := int(match_ref.elapsed) % 60
 	timer_label.text = "%d:%02d" % [mins, secs]
 
 	var player = match_ref.local_player
 	if player == null:
+		hurt_chevron.color = Color(0.78, 0.12, 0.1, 0.0)
 		return
+	_place_hurt_chevron(player)
 	health_label.text = "%d" % int(player.health)
 	var reload_note := "  REELING" if player.reloading > 0.0 else ""
 	ammo_label.text = "%d%s" % [player.ammo, reload_note]
@@ -328,6 +350,32 @@ func _panel() -> PanelContainer:
 	root.add_child(panel)
 	_center(panel)
 	return panel
+
+
+func _paint_crosshair(head_confirm: bool) -> void:
+	var lit := Color(0.92, 0.18, 0.14, 0.98) if head_confirm else Color(0.96, 0.94, 0.88, 0.95)
+	for arm in cross_arms:
+		if bool(arm.get_meta("lit")):
+			arm.color = lit
+
+
+func _place_hurt_chevron(player: Node) -> void:
+	if match_ref.hurt_dir_left <= 0.0 or not match_ref.hurt_has_dir:
+		hurt_chevron.color = Color(0.78, 0.12, 0.1, 0.0)
+		return
+	var to: Vector3 = match_ref.hurt_from - player.global_position
+	var flat := Vector3(to.x, 0.0, to.z)
+	if flat.length() < 0.05:
+		hurt_chevron.color = Color(0.78, 0.12, 0.1, 0.0)
+		return
+	var local: Vector3 = Basis(Vector3.UP, -player.yaw) * flat.normalized()
+	var angle := atan2(local.x, -local.z)
+	var view := root.size
+	var radius := minf(view.x, view.y) * 0.28
+	hurt_chevron.position = view * 0.5 + Vector2(sin(angle), -cos(angle)) * radius
+	hurt_chevron.rotation = angle
+	var fade := clampf(match_ref.hurt_dir_left / 0.85, 0.25, 0.95)
+	hurt_chevron.color = Color(0.78, 0.12, 0.1, fade)
 
 
 func _center(panel: Control) -> void:
