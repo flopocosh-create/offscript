@@ -17,6 +17,10 @@ func _initialize() -> void:
 	await _test_match_progress()
 	await _test_full_roster()
 	await _test_hit_leaves_target_clear()
+	await _test_spawn_protect_feedback()
+	await _test_ally_pass_through()
+	await _test_bind_respects_protect()
+	await _test_dummy_corpse_passthrough()
 	_finish()
 
 
@@ -278,6 +282,138 @@ func _test_hit_leaves_target_clear() -> void:
 		_fail("successful shot left %d square(s) covering the target" % covering)
 	else:
 		print("HITFX_OK")
+
+
+func _test_spawn_protect_feedback() -> void:
+	var match_node = await _open_match(root.get_node("Game").Mode.DUEL, "Racket")
+	if match_node == null:
+		return
+	var player = match_node.local_player
+	var rival = match_node.fighters[1]
+	if player == null or rival == null:
+		_fail("duel fighters missing for protect feedback")
+		return
+	rival.set_physics_process(false)
+	player.set_physics_process(false)
+	player.global_position = Vector3(0, 0.2, 4)
+	rival.global_position = Vector3(0, 0.2, -2)
+	player.yaw = 0.0
+	player.pitch = _pitch_to(player, rival, 1.05)
+	rival.protect_left = 1.0
+	player.protect_left = 0.0
+	player.fire_cd = 0.0
+	player.shot_index = 0
+	match_node.hit_marker = 0.0
+	await physics_frame
+	await physics_frame
+	var before: float = rival.health
+	player._fire()
+	await physics_frame
+	if rival.health < before - 0.1:
+		_fail("spawn protection did not block damage")
+	elif match_node.hit_marker > 0.0:
+		_fail("protected hit still showed a hit marker")
+	else:
+		print("PROTECT_OK")
+
+
+func _test_ally_pass_through() -> void:
+	var match_node = await _open_match(root.get_node("Game").Mode.TEAM, "Racket")
+	if match_node == null:
+		return
+	var player = match_node.local_player
+	var ally = null
+	var enemy = null
+	for fighter in match_node.fighters:
+		fighter.set_physics_process(false)
+		if fighter != player and fighter.team == player.team and ally == null:
+			ally = fighter
+		elif fighter.team != player.team and enemy == null:
+			enemy = fighter
+	if player == null or ally == null or enemy == null:
+		_fail("team fighters missing for ally pass-through")
+		return
+	player.global_position = Vector3(0, 0.2, 6)
+	ally.global_position = Vector3(0, 0.2, 2)
+	enemy.global_position = Vector3(0, 0.2, -2)
+	player.yaw = 0.0
+	player.pitch = _pitch_to(player, enemy, 1.05)
+	player.protect_left = 0.0
+	ally.protect_left = 0.0
+	enemy.protect_left = 0.0
+	player.fire_cd = 0.0
+	player.shot_index = 0
+	await physics_frame
+	await physics_frame
+	var ally_hp: float = ally.health
+	var enemy_hp: float = enemy.health
+	player._fire()
+	await physics_frame
+	if ally.health < ally_hp - 0.1:
+		_fail("shot damaged an ally")
+	elif enemy.health >= enemy_hp - 0.2:
+		_fail("ally blocked the shot, enemy hp %.1f" % enemy.health)
+	else:
+		print("ALLY_OK enemy_drop=", enemy_hp - enemy.health)
+
+
+func _test_bind_respects_protect() -> void:
+	var match_node = await _open_match(root.get_node("Game").Mode.DUEL, "Hex")
+	if match_node == null:
+		return
+	var player = match_node.local_player
+	var rival = match_node.fighters[1]
+	if player == null or rival == null:
+		_fail("duel fighters missing for protected bind")
+		return
+	rival.set_physics_process(false)
+	player.global_position = Vector3(0, 0.2, 4)
+	rival.global_position = Vector3(0, 0.2, -2)
+	player.yaw = 0.0
+	rival.protect_left = 1.0
+	player.cd_e = 0.0
+	await physics_frame
+	player._use_e()
+	if rival.slow_left > 0.0:
+		_fail("Hex Bind slowed a spawn-protected rival")
+	else:
+		print("BIND_PROTECT_OK")
+
+
+func _test_dummy_corpse_passthrough() -> void:
+	var match_node = await _open_match(root.get_node("Game").Mode.RANGE, "Racket")
+	if match_node == null:
+		return
+	var player = match_node.local_player
+	var near = _find(match_node, "NEAR")
+	var mid = _find(match_node, "MID")
+	if player == null or near == null or mid == null:
+		_fail("range targets missing for corpse pass-through")
+		return
+	near.apply_damage(999.0, player, false)
+	if near.alive:
+		_fail("dummy did not die for corpse test")
+		return
+	# MID is off to the side, so line NEAR up with a shot past the corpse toward open space
+	# and confirm the corpse is no longer hittable.
+	if near.body != null and near.body.collision_layer != 0:
+		_fail("dead dummy body still hittable")
+		return
+	player.global_position = Vector3(0, 0.2, 0)
+	player.yaw = 0.0
+	player.pitch = _pitch_to(player, near, 1.05)
+	player.fire_cd = 0.0
+	player.shot_index = 0
+	match_node.hit_marker = 0.0
+	var mid_hp: float = mid.health
+	player._fire()
+	await physics_frame
+	if match_node.hit_marker > 0.0:
+		_fail("shot registered a hit on a dead dummy")
+	elif mid.health < mid_hp - 0.1:
+		_fail("corpse test accidentally hit MID")
+	else:
+		print("CORPSE_OK")
 
 
 func _open_match(mode: int, hero: String) -> Node:

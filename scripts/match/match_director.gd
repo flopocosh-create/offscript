@@ -230,14 +230,17 @@ func _toggle_pause() -> void:
 		hud.set_paused(paused_match)
 
 
-func resolve_hit(victim: Node, amount: float, attacker: Node, headshot: bool) -> void:
+func resolve_hit(victim: Node, amount: float, attacker: Node, headshot: bool) -> bool:
 	if Game.mode == Game.Mode.CLIENT:
-		return
+		return false
 	if victim == null or not victim.alive:
-		return
-	victim.apply_damage(amount, attacker, headshot)
-	if Game.mode == Game.Mode.HOST:
+		return false
+	var landed := false
+	if victim.has_method("apply_damage"):
+		landed = bool(victim.apply_damage(amount, attacker, headshot))
+	if landed and Game.mode == Game.Mode.HOST:
 		_broadcast_vitals()
+	return landed
 
 
 func _broadcast_vitals() -> void:

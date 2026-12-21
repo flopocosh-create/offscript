@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Camera-aligned hitscan. Walls stop the ray before anyone behind them.
-## Damage falls off with travel so long lanes stay readable.
+## Allies and downed bodies do not eat the shot. Damage falls off with travel.
 
 
 static func trace(space: PhysicsDirectSpaceState3D, origin: Vector3, direction: Vector3, shooter: Node, match_ref: Node, damage: float, head_mult: float, reach: float, ricochets: int, apply := true, falloff_start := 999.0, falloff_end := 999.0, falloff_min := 1.0) -> Dictionary:
@@ -12,6 +12,7 @@ static func trace(space: PhysicsDirectSpaceState3D, origin: Vector3, direction: 
 		"victim": null,
 		"headshot": false,
 		"blocked": false,
+		"applied": false,
 		"damage": 0.0,
 		"segments": [],
 	}
@@ -35,19 +36,27 @@ static func trace(space: PhysicsDirectSpaceState3D, origin: Vector3, direction: 
 			return result
 		var point: Vector3 = hit.position
 		var normal: Vector3 = hit.normal
+		var step := from.distance_to(point)
 		result.segments.append([from, point])
 		result.hit = true
 		result.point = point
 		result.normal = normal
-		travelled += from.distance_to(point)
+		travelled += step
 		var collider = hit.collider
 		if collider != null and collider.has_meta("fighter"):
 			var victim = collider.get_meta("fighter")
-			if victim != null and victim != shooter and victim.alive:
+			if victim == shooter:
+				_exclude_fighter(exclude, victim, collider)
+				left -= step
+				from = point + dir * 0.03
+				continue
+			if victim != null and victim.alive:
 				var same_team: bool = shooter != null and victim.team == shooter.team and match_ref != null and not match_ref.free_for_all
 				if same_team:
-					result.blocked = true
-					return result
+					_exclude_fighter(exclude, victim, collider)
+					left -= step
+					from = point + dir * 0.03
+					continue
 				var headshot: bool = collider.has_meta("headshot")
 				var amount := damage * (head_mult if headshot else 1.0)
 				amount *= _falloff(travelled, falloff_start, falloff_end, falloff_min)
@@ -56,14 +65,21 @@ static func trace(space: PhysicsDirectSpaceState3D, origin: Vector3, direction: 
 				result.damage = amount
 				if apply:
 					if match_ref != null and match_ref.has_method("resolve_hit"):
-						match_ref.resolve_hit(victim, amount, shooter, headshot)
+						result.applied = bool(match_ref.resolve_hit(victim, amount, shooter, headshot))
 					elif victim.has_method("apply_damage"):
-						victim.apply_damage(amount, shooter, headshot)
+						result.applied = bool(victim.apply_damage(amount, shooter, headshot))
+				else:
+					result.applied = true
 				return result
+			# Downed body. Keep the ray going so a corpse cannot soak shots.
+			_exclude_fighter(exclude, victim, collider)
+			left -= step
+			from = point + dir * 0.03
+			continue
 		# Solid world. Ricochet only while a bounce remains.
 		if bounces > 0 and normal.length() > 0.1:
 			bounces -= 1
-			left -= from.distance_to(point)
+			left -= step
 			dir = dir.bounce(normal.normalized()).normalized()
 			from = point + normal.normalized() * 0.04
 			continue
@@ -83,8 +99,26 @@ static func _falloff(distance: float, start: float, finish: float, floor_mult: f
 
 static func _exclude(shooter: Node) -> Array[RID]:
 	var exclude: Array[RID] = []
-	if shooter is CollisionObject3D:
-		exclude.append(shooter.get_rid())
-	if shooter != null and shooter.get("head_body") != null:
-		exclude.append(shooter.head_body.get_rid())
+	_exclude_fighter(exclude, shooter, shooter if shooter is CollisionObject3D else null)
 	return exclude
+
+
+static func _exclude_fighter(exclude: Array[RID], fighter: Node, collider: Object) -> void:
+	if collider is CollisionObject3D:
+		var rid: RID = collider.get_rid()
+		if not exclude.has(rid):
+			exclude.append(rid)
+	if fighter is CollisionObject3D:
+		var body_rid: RID = fighter.get_rid()
+		if not exclude.has(body_rid):
+			exclude.append(body_rid)
+	if fighter != null and fighter.get("head_body") != null:
+		var head_rid: RID = fighter.head_body.get_rid()
+		if not exclude.has(head_rid):
+			exclude.append(head_rid)
+	if fighter != null:
+		for child in fighter.get_children():
+			if child is CollisionObject3D:
+				var child_rid: RID = child.get_rid()
+				if not exclude.has(child_rid):
+					exclude.append(child_rid)

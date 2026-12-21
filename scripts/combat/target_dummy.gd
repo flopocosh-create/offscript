@@ -13,6 +13,7 @@ var is_local_player := false
 var is_bot := false
 var match_ref: Node
 var head_body: StaticBody3D
+var body: StaticBody3D
 var moving := false
 var move_origin := Vector3.ZERO
 var move_time := 0.0
@@ -27,7 +28,7 @@ func setup(p_name: String, host: Node, does_move: bool) -> void:
 
 func _ready() -> void:
 	move_origin = global_position
-	var body := StaticBody3D.new()
+	body = StaticBody3D.new()
 	body.collision_layer = 2
 	body.collision_mask = 0
 	body.set_meta("fighter", self)
@@ -80,9 +81,9 @@ func eye_position() -> Vector3:
 	return global_position + Vector3(0, 1.62, 0)
 
 
-func apply_damage(amount: float, attacker: Node, headshot: bool) -> void:
+func apply_damage(amount: float, attacker: Node, headshot: bool) -> bool:
 	if not alive:
-		return
+		return false
 	health = max(0.0, health - amount)
 	last_attacker = attacker
 	if attacker != null and attacker.has_method("add_ult"):
@@ -92,10 +93,12 @@ func apply_damage(amount: float, attacker: Node, headshot: bool) -> void:
 		alive = false
 		deaths += 1
 		visible = false
+		_set_hittable(false)
 		if attacker != null:
 			attacker.kills += 1
 		match_ref.on_elimination(self, attacker, headshot)
 		get_tree().create_timer(2.0).timeout.connect(_revive)
+	return true
 
 
 func _revive() -> void:
@@ -104,6 +107,14 @@ func _revive() -> void:
 	health = MAX_HEALTH
 	alive = true
 	visible = true
+	_set_hittable(true)
+
+
+func _set_hittable(enabled: bool) -> void:
+	if body != null:
+		body.collision_layer = 2 if enabled else 0
+	if head_body != null:
+		head_body.collision_layer = 4 if enabled else 0
 
 
 func add_ult(_amount: float) -> void:

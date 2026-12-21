@@ -713,7 +713,7 @@ func _fire() -> void:
 		var result := Shot.trace(space, origin, dir, self, match_ref, damage, HEAD_MULT, reach, ricochets, apply, falloff_start, falloff_end, falloff_min)
 		_spawn_tracer(origin, result.point)
 		_ink_splat(result.point, result.normal, result.hit, result.victim)
-		if result.victim != null:
+		if result.victim != null and bool(result.get("applied", false)):
 			any_hit = true
 			any_head = any_head or result.headshot
 	if any_hit and is_local_player and match_ref != null:
@@ -773,29 +773,43 @@ func _melee() -> void:
 	melee_cd = 0.65
 	var origin := muzzle_origin()
 	var dir := aim_direction()
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * 2.4)
-	query.collision_mask = 1 | 2 | 4
-	query.exclude = [get_rid(), head_body.get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var space := get_world_3d().direct_space_state
+	var exclude: Array[RID] = [get_rid(), head_body.get_rid()]
+	var from := origin
+	var left := 2.4
 	AudioDirector.play_at("hit", origin + dir, 0.7)
-	if hit.is_empty():
-		return
-	var collider = hit.collider
-	if collider != null and collider.has_meta("fighter"):
-		var victim = collider.get_meta("fighter")
-		if victim != null and victim != self and victim.alive:
-			if victim.team == team and not match_ref.free_for_all:
-				return
-			match_ref.resolve_hit(victim, 42.0, self, collider.has_meta("headshot"))
-			if is_local_player:
+	while left > 0.05:
+		var query := PhysicsRayQueryParameters3D.create(from, from + dir * left)
+		query.collision_mask = 1 | 2 | 4
+		query.exclude = exclude
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			return
+		var collider = hit.collider
+		var point: Vector3 = hit.position
+		var step := from.distance_to(point)
+		if collider != null and collider.has_meta("fighter"):
+			var victim = collider.get_meta("fighter")
+			var same_team: bool = victim != null and victim.team == team and match_ref != null and not match_ref.free_for_all
+			if victim == null or victim == self or not victim.alive or same_team:
+				exclude.append(collider.get_rid())
+				if victim != null and victim.get("head_body") != null:
+					exclude.append(victim.head_body.get_rid())
+				left -= step
+				from = point + dir * 0.03
+				continue
+			var landed: bool = match_ref.resolve_hit(victim, 42.0, self, collider.has_meta("headshot"))
+			if landed and is_local_player:
 				match_ref.note_hit(collider.has_meta("headshot"))
+			return
+		return
 
 
-func apply_damage(amount: float, attacker: Node, headshot: bool) -> void:
+func apply_damage(amount: float, attacker: Node, headshot: bool) -> bool:
 	if not alive or protect_left > 0.0:
-		return
+		return false
 	if attacker != null and attacker.team == team and attacker != self and not match_ref.free_for_all:
-		return
+		return false
 	if brace_left > 0.0:
 		amount *= 0.5
 	if dash_resist > 0.0:
@@ -812,6 +826,7 @@ func apply_damage(amount: float, attacker: Node, headshot: bool) -> void:
 		_die(attacker, headshot)
 	else:
 		AudioDirector.play_at("headshot" if headshot else "hit", global_position, randf_range(0.95, 1.08))
+	return true
 
 
 func add_ult(amount: float) -> void:
@@ -827,7 +842,7 @@ func heal(amount: float) -> void:
 
 
 func apply_slow(duration: float, scale: float) -> void:
-	if not alive:
+	if not alive or protect_left > 0.0:
 		return
 	slow_left = max(slow_left, duration)
 	slow_mult = min(slow_mult, clampf(scale, 0.35, 1.0))
