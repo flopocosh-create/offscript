@@ -150,6 +150,20 @@ def cone(name, loc, r1, r2, depth, material, rot=(0, 0, 0), verts=18):
     return obj
 
 
+def reel(name, loc, radius, mats, parent, rot=(math.radians(90), 0, 0)):
+    """OFFSCRIPT film-reel insignia. Replaces the old red cross."""
+    parent_local(cyl(name, loc, radius, radius * 0.18, mats["nurse"], rot=rot, verts=20), parent)
+    parent_local(torus(name + "Rim", loc, radius * 0.92, radius * 0.08, mats["brass"], rot=rot), parent)
+    parent_local(cyl(name + "Hub", loc, radius * 0.22, radius * 0.22, mats["ink"], rot=rot, verts=12), parent)
+    axis = 1 if abs(rot[0]) > 1.0 else 0
+    for i, (dx, dz) in enumerate(((0.42, 0.0), (-0.42, 0.0), (0.0, 0.42), (0.0, -0.42))):
+        if axis == 1:
+            hole = (loc[0] + dx * radius, loc[1], loc[2] + dz * radius)
+        else:
+            hole = (loc[0], loc[1] + dx * radius, loc[2] + dz * radius)
+        parent_local(cyl(name + "Hole%d" % i, hole, radius * 0.13, radius * 0.22, mats["ink"], rot=rot, verts=10), parent)
+
+
 def torus(name, loc, major, minor, material, rot=(0, 0, 0)):
     bpy.ops.mesh.primitive_torus_add(
         location=loc, rotation=rot, major_radius=major, minor_radius=minor, major_segments=20, minor_segments=10
@@ -543,11 +557,9 @@ def build_hero(hero):
         parent_local(sphere("Dress", (0, -0.02, 0.98), 0.20, mats["ink"], (1.05, 0.72, 1.15), segs=16, rings=10), root)
         parent_local(sphere("Skirt", (0, -0.02, 0.72), 0.22, mats["ink"], (1.2, 0.85, 0.7), segs=16, rings=10), root)
         parent_local(sphere("Collar", (0, -0.10, 1.20), 0.12, mats["nurse"], (1.3, 0.45, 0.45), segs=12, rings=8), root)
-        parent_local(sphere("CrossV", (0, -0.18, 1.02), 0.055, mats["cross"], (0.32, 0.18, 1.35), segs=8, rings=6), root)
-        parent_local(sphere("CrossH", (0, -0.18, 1.02), 0.055, mats["cross"], (1.35, 0.18, 0.32), segs=8, rings=6), root)
+        reel("ChestReel", (0, -0.18, 1.02), 0.062, mats, root)
         parent_local(sphere("Armband", (-0.22, -0.02, 1.12), 0.06, mats["nurse"], (0.7, 0.7, 1.1), segs=10, rings=8), root)
-        parent_local(sphere("ArmCrossV", (-0.26, -0.04, 1.12), 0.025, mats["cross"], (0.3, 0.2, 1.2), segs=8, rings=6), root)
-        parent_local(sphere("ArmCrossH", (-0.26, -0.04, 1.12), 0.025, mats["cross"], (1.2, 0.2, 0.3), segs=8, rings=6), root)
+        reel("ArmReel", (-0.26, -0.04, 1.12), 0.028, mats, root, rot=(0, math.radians(90), 0))
     elif hero == "Hex":
         parent_local(sphere("Bodice", (0, -0.02, 1.08), 0.16, mats["ink"], (1.0, 0.7, 1.15), segs=14, rings=10), root)
         parent_local(sphere("Gown", (0, 0.0, 0.72), 0.22, mats["ink"], (1.05, 0.8, 1.45), segs=16, rings=10), root)
@@ -583,8 +595,7 @@ def build_hero(hero):
         cap(root, mats, head_z + 0.20)
     elif hero == "Patch":
         parent_local(sphere("NurseCap", (0, -0.02, head_z + 0.24), 0.18, mats["nurse"], (1.15, 0.85, 0.42), segs=14, rings=8), root)
-        parent_local(sphere("CapCrossV", (0, -0.16, head_z + 0.26), 0.04, mats["cross"], (0.3, 0.2, 1.2), segs=8, rings=6), root)
-        parent_local(sphere("CapCrossH", (0, -0.16, head_z + 0.26), 0.04, mats["cross"], (1.2, 0.2, 0.3), segs=8, rings=6), root)
+        reel("CapReel", (0, -0.16, head_z + 0.26), 0.046, mats, root)
         parent_local(torus("EarringL", (-0.30, -0.02, head_z - 0.08), 0.04, 0.009, mats["brass"], rot=(0, math.radians(90), 0)), root)
         parent_local(torus("EarringR", (0.30, -0.02, head_z - 0.08), 0.04, 0.009, mats["brass"], rot=(0, math.radians(90), 0)), root)
     elif hero == "Hex":
@@ -728,9 +739,8 @@ def add_gun(root, mats, kind, view=False, scale=1.0):
     elif kind == "medgun":
         put(box("Receiver", (0, y(0.0), z(0.02)), (sc(0.07), sc(0.26), sc(0.09)), mats["metal"], bevel=0.01))
         put(cyl("Barrel", (0, y(-0.28), z(0.03)), sc(0.026), sc(0.22), mats["nurse"], rot=(math.radians(90), 0, 0), verts=14))
-        put(cyl("Band", (0, y(-0.20), z(0.03)), sc(0.032), sc(0.035), mats["cross"], rot=(math.radians(90), 0, 0), verts=14))
-        put(box("CrossV", (0, y(-0.20), z(0.07)), (sc(0.012), sc(0.012), sc(0.05)), mats["cross"], bevel=0.002))
-        put(box("CrossH", (0, y(-0.20), z(0.07)), (sc(0.05), sc(0.012), sc(0.012)), mats["cross"], bevel=0.002))
+        put(cyl("Band", (0, y(-0.20), z(0.03)), sc(0.032), sc(0.035), mats["brass"], rot=(math.radians(90), 0, 0), verts=14))
+        reel("GunReel", (0, y(-0.20), z(0.07)), sc(0.028), mats, root)
         tank = empty("Tank", (0, y(0.02), z(0.10)))
         parent_local(tank, root)
         parent_local(cyl("Vial", (0, 0, 0), sc(0.026), sc(0.14), mats["cross"], rot=(math.radians(90), 0, 0), verts=12), tank)

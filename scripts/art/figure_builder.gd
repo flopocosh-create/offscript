@@ -137,6 +137,10 @@ static func add_viewmodel(camera: Camera3D, gun_name: String) -> Node3D:
 	if ResourceLoader.exists(path):
 		var model := instance_model(path)
 		model.name = "Weapon"
+		# The practice range desaturates the frame. The Racketeer viewmodel
+		# pushes gold, black, and ivory back up so they still read there.
+		if path.ends_with("view_tommy.glb"):
+			_grade_racketeer(model)
 		# Blender viewmodels face -Y; after glTF Y-up that is Godot -Z, the camera forward.
 		gun.add_child(model)
 		var motion: Node3D = load("res://scripts/art/viewmodel_motion.gd").new()
@@ -159,6 +163,25 @@ static func add_viewmodel(camera: Camera3D, gun_name: String) -> Node3D:
 	flash.no_depth_test = true
 	gun.add_child(flash)
 	return gun
+
+
+static func _grade_racketeer(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mesh_node := node as MeshInstance3D
+		var src: Material = null
+		if mesh_node.mesh != null and mesh_node.mesh.get_surface_count() > 0:
+			src = mesh_node.mesh.surface_get_material(0)
+		var graded := ShaderMaterial.new()
+		graded.shader = load("res://shaders/viewmodel.gdshader")
+		if src is BaseMaterial3D and (src as BaseMaterial3D).albedo_texture != null:
+			graded.set_shader_parameter("albedo_tex", (src as BaseMaterial3D).albedo_texture)
+			graded.set_shader_parameter("use_texture", 1.0)
+		elif src is BaseMaterial3D:
+			graded.set_shader_parameter("flat_color", (src as BaseMaterial3D).albedo_color)
+			graded.set_shader_parameter("use_texture", 0.0)
+		mesh_node.material_override = graded
+	for child in node.get_children():
+		_grade_racketeer(child)
 
 
 static func _hero_from_camera(camera: Camera3D) -> String:

@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b3e20f8yj02vn"
-path="res://.godot/imported/view_tommy_model_basecolor.jpg-67e1ef2e13b759ee155a906e45395a3c.ctex"
+uid="uid://dwboo88mdwlpm"
+path="res://.godot/imported/view_tommy_racketeer-albedo-graded.jpg-c8c8b8828d740c7bd00d17fca4996848.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "a5d09a897d7a329e3248addf716d1b35"
+"md5": "e71034d495de21a57a849f5d631c161f"
 }
 
 [deps]
 
-source_file="res://assets/models/view_tommy_model_basecolor.jpg"
-dest_files=["res://.godot/imported/view_tommy_model_basecolor.jpg-67e1ef2e13b759ee155a906e45395a3c.ctex"]
+source_file="res://assets/models/view_tommy_racketeer-albedo-graded.jpg"
+dest_files=["res://.godot/imported/view_tommy_racketeer-albedo-graded.jpg-c8c8b8828d740c7bd00d17fca4996848.ctex"]
 
 [params]
 
