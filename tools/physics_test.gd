@@ -22,6 +22,9 @@ func _initialize() -> void:
 	await _test_recoil(match_node)
 	await _test_reload_motion(match_node)
 	await _test_hose(match_node)
+	await _test_move_sway(match_node)
+	await _test_air_control(match_node)
+	await _test_hero_move(match_node)
 	await _test_ragdoll(match_node)
 	var dist_60 := await _test_move_distance(match_node)
 	await _benchmark_ticks(match_node, dist_60)
@@ -301,6 +304,123 @@ func _test_hose(match_node: Node) -> void:
 		_fail("hose scaled the body collision shape")
 	else:
 		print("HOSE_OK")
+
+
+func _test_move_sway(match_node: Node) -> void:
+	var player = match_node.local_player
+	player.global_position = Vector3(0, 0.2, 8)
+	player.yaw = 0.0
+	player.pitch = 0.0
+	player.velocity = Vector3.ZERO
+	player.wish = Vector2.ZERO
+	player.move_sway = Vector2.ZERO
+	for i in 8:
+		await physics_frame
+	player._apply_look(0.016)
+	var idle_pos: Vector3 = player.view_gun.position
+	var idle_rot: Vector3 = player.view_gun.rotation_degrees
+	Input.action_press("move_right")
+	for i in 18:
+		await physics_frame
+	player._apply_look(0.016)
+	Input.action_release("move_right")
+	var move_pos: Vector3 = player.view_gun.position
+	var move_rot: Vector3 = player.view_gun.rotation_degrees
+	var pos_delta: float = idle_pos.distance_to(move_pos)
+	var rot_delta: float = abs(move_rot.z - idle_rot.z) + abs(move_rot.y - idle_rot.y)
+	print("SWAY idle_pos=", idle_pos, " move_pos=", move_pos, " pos_delta=", pos_delta, " rot_delta=", rot_delta, " move_sway=", player.move_sway)
+	if pos_delta < 0.03 and rot_delta < 6.0:
+		_fail("moving did not sway the weapon, pos=%.3f rot=%.2f" % [pos_delta, rot_delta])
+	else:
+		print("SWAY_OK")
+
+
+func _test_air_control(match_node: Node) -> void:
+	var player = match_node.local_player
+	player.global_position = Vector3(0, 0.2, 8)
+	player.yaw = 0.0
+	player.velocity = Vector3.ZERO
+	player.wish = Vector2.ZERO
+	for i in 8:
+		await physics_frame
+	Input.action_press("jump")
+	await physics_frame
+	Input.action_release("jump")
+	for i in 4:
+		await physics_frame
+	var air_start: Vector3 = player.global_position
+	var airborne: bool = not player.is_on_floor()
+	Input.action_press("move_right")
+	for i in 12:
+		await physics_frame
+	Input.action_release("move_right")
+	var air_strafe: float = abs(player.global_position.x - air_start.x)
+	var still_air: bool = not player.is_on_floor()
+	print("AIR strafe=", air_strafe, " airborne_start=", airborne, " still_air=", still_air, " y=", player.global_position.y)
+	for i in 30:
+		await physics_frame
+		if player.is_on_floor():
+			break
+	player.global_position = Vector3(0, 0.2, 8)
+	player.velocity = Vector3.ZERO
+	for i in 8:
+		await physics_frame
+	Input.action_press("jump")
+	await physics_frame
+	Input.action_release("jump")
+	for i in 4:
+		await physics_frame
+	var drift_start: Vector3 = player.global_position
+	for i in 12:
+		await physics_frame
+	var air_drift: float = abs(player.global_position.x - drift_start.x)
+	print("AIR drift=", air_drift, " y=", player.global_position.y)
+	if not airborne:
+		_fail("air control test never left the floor")
+	elif air_strafe < 0.45:
+		_fail("air strafe was too weak, dx=%.2f" % air_strafe)
+	elif air_strafe < air_drift + 0.35:
+		_fail("air strafe did not beat idle drift, strafe=%.2f drift=%.2f" % [air_strafe, air_drift])
+	else:
+		print("AIR_OK")
+
+
+func _apply_hero_move(player: Node, hero: String) -> void:
+	var Heroes = load("res://scripts/combat/heroes.gd")
+	player.hero_name = hero
+	player.kit = Heroes.kit(hero)
+	player.WALK_SPEED = float(player.kit.speed)
+
+
+func _hero_walk(player: Node, hero: String) -> float:
+	_apply_hero_move(player, hero)
+	player.global_position = Vector3(0, 0.2, 8)
+	player.yaw = 0.0
+	player.velocity = Vector3.ZERO
+	player.wish = Vector2.ZERO
+	for i in 10:
+		await physics_frame
+	var start: Vector3 = player.global_position
+	Input.action_press("move_forward")
+	for i in 30:
+		await physics_frame
+	Input.action_release("move_forward")
+	return player.global_position.distance_to(start)
+
+
+func _test_hero_move(match_node: Node) -> void:
+	var player = match_node.local_player
+	var racket := await _hero_walk(player, "Racket")
+	var brute := await _hero_walk(player, "Brute")
+	var hush := await _hero_walk(player, "Hush")
+	_apply_hero_move(player, "Racket")
+	print("HERO_MOVE racket=", racket, " brute=", brute, " hush=", hush)
+	if brute >= racket - 0.25:
+		_fail("Brute did not move shorter than Racket, brute=%.2f racket=%.2f" % [brute, racket])
+	elif hush <= racket + 0.08:
+		_fail("Hush did not move farther than Racket, hush=%.2f racket=%.2f" % [hush, racket])
+	else:
+		print("HERO_MOVE_OK")
 
 
 func _test_ragdoll(match_node: Node) -> void:

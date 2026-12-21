@@ -12,7 +12,9 @@ const COYOTE := 0.12
 const JUMP_BUFFER := 0.14
 const GROUND_ACCEL := 92.0
 const GROUND_FRICTION := 98.0
-const AIR_ACCEL := 30.0
+const AIR_ACCEL := 42.0
+const AIR_DRAG := 7.5
+const AIR_STEER := 26.0
 const OUT_OF_COMBAT := 3.4
 const REGEN_PER_SEC := 18.0
 
@@ -79,6 +81,7 @@ var jump_buffer := 0.0
 var was_on_floor := true
 var look_delta := Vector2.ZERO
 var sway := Vector2.ZERO
+var move_sway := Vector2.ZERO
 var gun_kick := 0.0
 var hose := Vector3.ONE
 var hose_target := Vector3.ONE
@@ -607,20 +610,22 @@ func _move(delta: float) -> void:
 	if dash_left > 0.0:
 		velocity.x = dash_velocity.x
 		velocity.z = dash_velocity.z
-	else:
+	elif grounded:
 		var target := direction * speed
-		var accel := _ground_accel() if grounded else _air_accel()
-		if direction.length() < 0.05 and grounded:
+		var accel := _ground_accel()
+		if direction.length() < 0.05:
 			accel = _ground_friction()
 		# Strafe keeps most of the hero speed so circle-strafing stays usable.
-		if grounded and abs(wish.x) > 0.2 and abs(wish.y) < 0.2:
+		if abs(wish.x) > 0.2 and abs(wish.y) < 0.2:
 			target *= 0.96
 		velocity.x = move_toward(velocity.x, target.x, accel * delta)
 		velocity.z = move_toward(velocity.z, target.z, accel * delta)
+	else:
+		_air_move(delta, direction, speed)
 	if not grounded:
 		velocity.y -= GRAVITY * delta
 	elif want_jump and coyote_left > 0.0:
-		velocity.y = JUMP_VELOCITY
+		velocity.y = _jump_velocity()
 		jump_buffer = 0.0
 		coyote_left = 0.0
 		_hose(Vector3(0.86, 1.22, 0.86))
@@ -698,19 +703,30 @@ func _apply_look(delta: float) -> void:
 		)
 		sway = sway.lerp(sway_goal, clamp(delta * 9.0, 0.0, 1.0))
 		look_delta = look_delta.lerp(Vector2.ZERO, clamp(delta * 8.0, 0.0, 1.0))
+		var basis_yaw := Basis(Vector3.UP, yaw)
+		var side_speed := velocity.dot(basis_yaw.x)
+		var forward_speed := velocity.dot(-basis_yaw.z)
+		var pace: float = max(WALK_SPEED, 0.1)
+		var move_goal := Vector2(
+			clampf(-side_speed / pace, -1.0, 1.0),
+			clampf(forward_speed / pace, -1.0, 1.0)
+		)
+		if not is_on_floor():
+			move_goal *= 1.15
+		move_sway = move_sway.lerp(move_goal, clamp(delta * 8.5, 0.0, 1.0))
 		var reload_t := 0.0
 		if reloading > 0.0:
 			reload_t = sin((1.0 - reloading / max(RELOAD_TIME, 0.01)) * PI)
 		var reload_dip := reload_t * 0.22
 		view_gun.position = Vector3(
-			0.22 + sway.x * 0.045,
-			-0.18 - gun_kick * 0.035 - reload_dip + bob + sway.y * 0.03,
-			-0.38 + gun_kick * 0.07
+			0.22 + sway.x * 0.045 + move_sway.x * 0.075,
+			-0.18 - gun_kick * 0.035 - reload_dip + bob + sway.y * 0.03 - abs(move_sway.x) * 0.02 + move_sway.y * 0.018,
+			-0.38 + gun_kick * 0.07 - move_sway.y * 0.03
 		)
 		view_gun.rotation_degrees = Vector3(
-			4.0 + gun_kick * 11.0 + reload_t * 62.0 + sway.y * 6.0,
-			18.0 + sway.x * 14.0,
-			-4.0 + gun_kick * 3.2 + reload_t * 18.0 + sway.x * 8.0
+			4.0 + gun_kick * 11.0 + reload_t * 62.0 + sway.y * 6.0 + move_sway.y * 5.0,
+			18.0 + sway.x * 14.0 + move_sway.x * 11.0,
+			-4.0 + gun_kick * 3.2 + reload_t * 18.0 + sway.x * 8.0 + move_sway.x * 9.0
 		)
 		view_gun.scale = Vector3(hose.x, hose.y, hose.z)
 		var drum := view_gun.get_node_or_null("Drum")
@@ -1042,6 +1058,7 @@ func respawn_at(at: Vector3, face_yaw: float) -> void:
 	hose_target = Vector3.ONE
 	gun_kick = 0.0
 	sway = Vector2.ZERO
+	move_sway = Vector2.ZERO
 	if figure != null:
 		figure.scale = Vector3.ONE
 		figure.visible = not is_local_player
@@ -1055,28 +1072,122 @@ func respawn_at(at: Vector3, face_yaw: float) -> void:
 	_apply_look(0.016)
 
 
+func _air_move(delta: float, direction: Vector3, speed: float) -> void:
+	var planar := Vector3(velocity.x, 0.0, velocity.z)
+	if direction.length() < 0.05:
+		planar = planar.move_toward(Vector3.ZERO, _air_drag() * delta)
+	else:
+		var wish_dir := direction.normalized()
+		var along_speed := planar.dot(wish_dir)
+		var add := speed - along_speed
+		if add > 0.0:
+			planar += wish_dir * min(add, _air_accel() * delta)
+		# Bleed sideways speed so a jump can be steered without a ground snap.
+		var along := wish_dir * planar.dot(wish_dir)
+		var side := planar - along
+		side = side.move_toward(Vector3.ZERO, _air_steer() * delta)
+		planar = along + side
+		var cap: float = max(speed, Vector2(velocity.x, velocity.z).length())
+		if planar.length() > cap:
+			planar = planar.normalized() * cap
+	velocity.x = planar.x
+	velocity.z = planar.z
+
+
 func _ground_accel() -> float:
 	match hero_name:
-		"Brute", "Boiler":
-			return GROUND_ACCEL * 0.82
-		"Hush", "Smudge":
-			return GROUND_ACCEL * 1.12
+		"Brute":
+			return GROUND_ACCEL * 0.72
+		"Boiler":
+			return GROUND_ACCEL * 0.78
+		"Hush":
+			return GROUND_ACCEL * 1.18
+		"Smudge":
+			return GROUND_ACCEL * 1.08
+		"Jinx":
+			return GROUND_ACCEL * 1.1
+		"Patch":
+			return GROUND_ACCEL * 0.94
+		"Hex":
+			return GROUND_ACCEL * 0.9
+		"Static":
+			return GROUND_ACCEL * 1.04
 		_:
 			return GROUND_ACCEL
 
 
 func _air_accel() -> float:
 	match hero_name:
-		"Hush", "Jinx":
-			return AIR_ACCEL * 1.2
+		"Hush":
+			return AIR_ACCEL * 1.28
+		"Jinx":
+			return AIR_ACCEL * 1.22
+		"Smudge":
+			return AIR_ACCEL * 1.1
 		"Brute":
-			return AIR_ACCEL * 0.75
+			return AIR_ACCEL * 0.62
+		"Boiler":
+			return AIR_ACCEL * 0.7
+		"Hex":
+			return AIR_ACCEL * 0.86
 		_:
 			return AIR_ACCEL
 
 
+func _air_steer() -> float:
+	match hero_name:
+		"Hush", "Jinx":
+			return AIR_STEER * 1.3
+		"Smudge":
+			return AIR_STEER * 1.12
+		"Brute":
+			return AIR_STEER * 0.55
+		"Boiler":
+			return AIR_STEER * 0.65
+		_:
+			return AIR_STEER
+
+
+func _air_drag() -> float:
+	match hero_name:
+		"Brute", "Boiler":
+			return AIR_DRAG * 1.35
+		"Hush", "Jinx":
+			return AIR_DRAG * 0.72
+		"Smudge":
+			return AIR_DRAG * 0.8
+		_:
+			return AIR_DRAG
+
+
+func _jump_velocity() -> float:
+	match hero_name:
+		"Brute":
+			return JUMP_VELOCITY * 0.86
+		"Boiler":
+			return JUMP_VELOCITY * 0.9
+		"Hush":
+			return JUMP_VELOCITY * 1.1
+		"Jinx":
+			return JUMP_VELOCITY * 1.08
+		"Smudge":
+			return JUMP_VELOCITY * 1.04
+		_:
+			return JUMP_VELOCITY
+
+
 func _ground_friction() -> float:
-	return GROUND_FRICTION * (1.15 if hero_name == "Brute" else 1.0)
+	match hero_name:
+		"Brute":
+			return GROUND_FRICTION * 1.2
+		"Boiler":
+			return GROUND_FRICTION * 1.12
+		"Smudge":
+			return GROUND_FRICTION * 0.72
+		"Hush":
+			return GROUND_FRICTION * 1.06
+		_:
+			return GROUND_FRICTION
 
 
 func _hose(amount: Vector3) -> void:

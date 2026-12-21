@@ -185,6 +185,45 @@ func _initialize() -> void:
 	player._apply_look(0.0)
 	await _settle(0.45)
 	await _save("10-ragdoll.png")
+
+	player.global_position = Vector3(0, 0.2, 8)
+	player.yaw = 0.0
+	player.pitch = 0.0
+	player.velocity = Vector3.ZERO
+	player.move_sway = Vector2.ZERO
+	player._apply_look(0.0)
+	await _settle(0.2)
+	var idle_gun: Vector3 = player.view_gun.position
+	await _save("12-sway-idle.png")
+	Input.action_press("move_right")
+	for i in 16:
+		await physics_frame
+	player._apply_look(0.016)
+	var sway_gun: Vector3 = player.view_gun.position
+	print("PLAY_SWAY idle=", idle_gun, " move=", sway_gun, " delta=", idle_gun.distance_to(sway_gun), " move_sway=", player.move_sway)
+	await _save("13-sway-move.png")
+	Input.action_release("move_right")
+	for i in 12:
+		await physics_frame
+
+	player.global_position = Vector3(0, 0.2, 6)
+	player.yaw = 0.0
+	player.pitch = deg_to_rad(-6.0)
+	player.velocity = Vector3.ZERO
+	player._apply_look(0.0)
+	Input.action_press("jump")
+	await physics_frame
+	Input.action_release("jump")
+	for i in 5:
+		await physics_frame
+	var air_start: Vector3 = player.global_position
+	Input.action_press("move_right")
+	for i in 12:
+		await physics_frame
+	Input.action_release("move_right")
+	player._apply_look(0.016)
+	print("PLAY_AIR dx=", player.global_position.x - air_start.x, " y=", player.global_position.y, " floor=", player.is_on_floor(), " move_sway=", player.move_sway)
+	await _save("14-air-strafe.png")
 	await _profile("range")
 	print("PLAY_OK")
 	quit(0)
