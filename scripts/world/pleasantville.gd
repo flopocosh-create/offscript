@@ -31,6 +31,7 @@ func build() -> void:
 	_boundary()
 	_signs()
 	_spawns()
+	_prefer_mesh_lods(self)
 
 
 func _environment() -> void:
@@ -748,10 +749,6 @@ func _boundary() -> void:
 		var x := -36.0 + i * 9.0
 		_model("res://assets/models/sky_house.glb", Vector3(x, 0, -46), 0.0)
 		_model("res://assets/models/sky_house.glb", Vector3(x, 0, 46), 180.0)
-		if i % 2 == 0:
-			# Boundary pines read as faceted green cards behind the square. Use the imported tree.
-			var pine_h := 5.6
-			_landmark("res://assets/models/tree_tripo.glb", Vector3(x + 4.2, pine_h * 0.5, -42.5), float(i) * 20.0, pine_h)
 
 
 func _signs() -> void:
@@ -794,6 +791,14 @@ func _place_arch(at: Vector3, yaw: float) -> void:
 	# Lettered face looks toward +X at yaw 0. Yaw 270 turns that face toward the south street camera.
 	var face_yaw := 270.0 if yaw == 0.0 else 90.0
 	_landmark("res://assets/models/arch_tripo.glb", at, face_yaw, 7.2)
+
+
+func _prefer_mesh_lods(node: Node) -> void:
+	# Imported meshes already carry LODs. A modest bias recovers the night-street frame rate.
+	if node is MeshInstance3D:
+		(node as MeshInstance3D).lod_bias = 0.35
+	for child in node.get_children():
+		_prefer_mesh_lods(child)
 
 
 func _landmark(path: String, at: Vector3, yaw: float, scale: float) -> Node3D:
