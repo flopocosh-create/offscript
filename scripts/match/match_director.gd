@@ -256,6 +256,7 @@ func _broadcast_vitals() -> void:
 			"kills": fighter.kills,
 			"deaths": fighter.deaths,
 			"ult": fighter.ult_charge,
+			"wait": respawn_left(fighter),
 		})
 	rpc("client_vitals", packet)
 
@@ -302,6 +303,7 @@ func client_vitals(packet: Array) -> void:
 				else:
 					fighter.alive = row.alive
 					fighter.health = row.hp
+				_sync_client_wait(fighter, float(row.get("wait", 0.0)))
 
 
 func _tick_control(delta: float) -> void:
@@ -364,7 +366,22 @@ func respawn_left(fighter: Node) -> float:
 	return 0.0
 
 
+func _sync_client_wait(fighter: Node, wait: float) -> void:
+	for i in respawn_queue.size():
+		if respawn_queue[i].fighter == fighter:
+			if wait <= 0.0:
+				respawn_queue.remove_at(i)
+			else:
+				respawn_queue[i].time = wait
+			return
+	if wait > 0.0:
+		respawn_queue.append({"fighter": fighter, "time": wait})
+
+
 func _respawn(fighter: Node) -> void:
+	# The host places the respawn. A client countdown is only for the wait label.
+	if Game.mode == Game.Mode.CLIENT:
+		return
 	if match_over or fighter == null or not fighter.has_method("respawn_at"):
 		return
 	var points: Array = world.spawn_points
