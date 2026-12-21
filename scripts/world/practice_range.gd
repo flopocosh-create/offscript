@@ -232,7 +232,6 @@ func _window(at: Vector3) -> void:
 	prop.set_meta("surface", "glass")
 	var wood := FigureBuilder.material_for("Wood", false)
 	var glass := _glass_mat(Color(0.62, 0.74, 0.78))
-	var trim := FigureBuilder.material_for("Trim", false)
 	_prop_mesh_mat(prop, _box(Vector3(1.92, 0.12, 0.14)), Vector3(0, 0.86, 0), wood)
 	_prop_mesh_mat(prop, _box(Vector3(2.04, 0.1, 0.22)), Vector3(0, -0.9, 0.02), wood)
 	_prop_mesh_mat(prop, _box(Vector3(0.12, 1.72, 0.14)), Vector3(-0.9, 0, 0), wood)
@@ -241,7 +240,6 @@ func _window(at: Vector3) -> void:
 	_prop_mesh_mat(prop, _box(Vector3(1.68, 0.06, 0.08)), Vector3.ZERO, wood)
 	for pane in [Vector3(-0.42, 0.4, 0.01), Vector3(0.42, 0.4, 0.01), Vector3(-0.42, -0.4, 0.01), Vector3(0.42, -0.4, 0.01)]:
 		_prop_mesh_mat(prop, _box(Vector3(0.76, 0.72, 0.03)), pane, glass)
-		_prop_mesh_mat(prop, _box(Vector3(0.18, 0.03, 0.01)), pane + Vector3(-0.18, 0.16, 0.02), trim)
 	_prop_shape(prop, Vector3(1.92, 1.82, 0.16))
 
 
