@@ -503,8 +503,10 @@ func _place_theatre() -> void:
 
 func _place_diner() -> void:
 	# Sit north of the tunnel mouth so the window front faces the street.
-	_model("res://assets/models/diner.glb", Vector3(-30, 0, 14), 90.0)
-	_oriented_collider(Vector3(-30, 0, 14), 90.0, Vector3(0, 3.0, 0), Vector3(13.2, 6.4, 8.0))
+	# Tripo mesh is unit-scaled and centered, so lift it onto the ground and keep its textures.
+	var diner_scale := 8.04
+	_landmark("res://assets/models/diner.glb", Vector3(-30, 0.43512 * diner_scale, 14), 0.0, diner_scale)
+	_oriented_collider(Vector3(-30, 0, 14), 0.0, Vector3(0, 3.5, 0), Vector3(4.9, 7.0, 8.1))
 	pickup_points.append(Vector3(-25, 0.4, 2))
 	_model("res://assets/models/crate.glb", Vector3(-24.4, 0, 18.6), 18.0)
 	_model("res://assets/models/barrel.glb", Vector3(-24.8, 0, 9.6), 0.0)
@@ -780,6 +782,33 @@ func _model(path: String, at: Vector3, yaw: float) -> Node3D:
 	add_child(node)
 	_apply_town_look(node)
 	return node
+
+
+func _landmark(path: String, at: Vector3, yaw: float, scale: float) -> Node3D:
+	var packed: PackedScene = load(path)
+	var node: Node3D = packed.instantiate()
+	node.position = at
+	node.rotation_degrees.y = yaw
+	node.scale = Vector3.ONE * scale
+	add_child(node)
+	_keep_landmark_look(node)
+	return node
+
+
+func _keep_landmark_look(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mesh_node := node as MeshInstance3D
+		var src := mesh_node.get_active_material(0)
+		if src is BaseMaterial3D:
+			var mat := (src as BaseMaterial3D).duplicate() as BaseMaterial3D
+			mat.emission_enabled = true
+			mat.emission_texture = mat.albedo_texture
+			mat.emission = Color(1, 1, 1)
+			mat.emission_energy_multiplier = 0.32
+			mesh_node.material_override = mat
+		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for child in node.get_children():
+		_keep_landmark_look(child)
 
 
 func _nature(path: String, at: Vector3, yaw: float, scale: float) -> Node3D:
