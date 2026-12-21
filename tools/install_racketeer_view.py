@@ -8,6 +8,7 @@ from mathutils import Vector
 
 SRC = "/tmp/racketeer-raw.glb"
 GRADED = "/tmp/racketeer-albedo-graded.jpg"
+IVORY_ALBEDO = "/tmp/racketeer-albedo-ivory.jpg"
 OUT = "/agent/repos/tmp-3ac4c92ce5ace168/assets/models/view_tommy.glb"
 SLEEVE = "/tmp/racketeer-sleeve.png"
 TARGET_LENGTH = 0.52
@@ -80,7 +81,7 @@ def add_mesh(name, primitive, loc, scale, material, rot=(0, 0, 0), verts=16):
         bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=1.0, depth=1.0, location=loc)
     elif primitive == "torus":
         bpy.ops.mesh.primitive_torus_add(
-            major_radius=1.0, minor_radius=0.07, major_segments=verts, minor_segments=10, location=loc
+            major_radius=1.0, minor_radius=0.028, major_segments=verts, minor_segments=8, location=loc
         )
     else:
         bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc)
@@ -96,6 +97,30 @@ def add_mesh(name, primitive, loc, scale, material, rot=(0, 0, 0), verts=16):
     return obj
 
 
+def write_ivory_texture(path):
+    import struct
+    import zlib
+
+    w = h = 64
+    rows = []
+    for y in range(h):
+        row = bytearray([0])
+        for x in range(w):
+            wave = int(6 * abs(((x * 0.17 + y * 0.11) % 1.0) - 0.5))
+            row += bytes((248 - wave, 242 - wave, 226 - wave))
+        rows.append(bytes(row))
+    raw = b"".join(rows)
+
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    png = b"\x89PNG\r\n\x1a\n"
+    png += chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+    png += chunk(b"IDAT", zlib.compress(raw, 9))
+    png += chunk(b"IEND", b"")
+    open(path, "wb").write(png)
+
+
 def write_drum_texture(path):
     import struct
     import zlib
@@ -108,8 +133,8 @@ def write_drum_texture(path):
             u = (x + 0.5) / w
             v = (y + 0.5) / h
             ring = abs(((u * 18.0) % 1.0) - 0.5)
-            shade = 16 + int(10 * ring) + int(6 * abs(v - 0.5))
-            row += bytes((shade, max(0, shade - 1), max(0, shade - 3)))
+            shade = 8 + int(4 * ring)
+            row += bytes((shade, shade, max(0, shade - 1)))
         rows.append(bytes(row))
     raw = b"".join(rows)
 
@@ -132,8 +157,8 @@ def write_gold_texture(path):
     for y in range(h):
         row = bytearray([0])
         for x in range(w):
-            shade = 196 + ((x * 3 + y * 5) % 18)
-            row += bytes((shade, int(shade * 0.72), int(shade * 0.28)))
+            shade = 168 + ((x * 3 + y * 5) % 14)
+            row += bytes((shade, int(shade * 0.74), int(shade * 0.30)))
         rows.append(bytes(row))
     raw = b"".join(rows)
 
@@ -147,25 +172,107 @@ def write_gold_texture(path):
     open(path, "wb").write(png)
 
 
-def paint_ivory_grips(gun, ivory):
+def _grip_face(center):
+    # Only the hanging ivory. A taller box eats the stock and the receiver.
+    pistol = -0.004 < center.y < 0.090 and 0.006 < center.z < 0.078 and abs(center.x - SHIFT.x) < 0.016
+    fore = 0.180 < center.y < 0.256 and 0.014 < center.z < 0.078 and abs(center.x - SHIFT.x) < 0.016
+    return pistol or fore
+
+
+def paint_ivory_grips(gun):
+    """Recolor the tan grip islands to pale ivory. The viewmodel shader grades
+    the gun from one albedo, so a second material never reaches the camera."""
     image = bpy.data.images.load(GRADED)
     width, height = image.size
     pixels = list(image.pixels)
     mesh = gun.data
-    mesh.calc_loop_triangles()
     uv_layer = mesh.uv_layers.active
     if uv_layer is None:
         print("NO_UV")
         return
-    if len(mesh.materials) < 2:
-        mesh.materials.append(ivory)
-    ivory_index = list(mesh.materials).index(ivory)
-    painted = 0
+    mesh.calc_loop_triangles()
+    mask = bytearray(width * height)
+    marked = 0
+    for tri in mesh.loop_triangles:
+        poly = mesh.polygons[tri.polygon_index]
+        center = gun.matrix_world @ poly.center
+        if not _grip_face(center):
+            continue
+        uvs = [uv_layer.data[i].uv for i in tri.loops]
+        xs = [uv.x * width for uv in uvs]
+        ys = [uv.y * height for uv in uvs]
+        min_x = max(0, int(min(xs)) - 1)
+        max_x = min(width - 1, int(max(xs)) + 1)
+        min_y = max(0, int(min(ys)) - 1)
+        max_y = min(height - 1, int(max(ys)) + 1)
+        ax, ay = xs[0], ys[0]
+        bx, by = xs[1], ys[1]
+        cx, cy = xs[2], ys[2]
+        denom = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(denom) < 1e-8:
+            continue
+        for py in range(min_y, max_y + 1):
+            for px in range(min_x, max_x + 1):
+                w1 = ((by - cy) * (px + 0.5 - cx) + (cx - bx) * (py + 0.5 - cy)) / denom
+                w2 = ((cy - ay) * (px + 0.5 - cx) + (ax - cx) * (py + 0.5 - cy)) / denom
+                w3 = 1.0 - w1 - w2
+                if w1 < -0.08 or w2 < -0.08 or w3 < -0.08:
+                    continue
+                mask[py * width + px] = 1
+                marked += 1
+    # Cover island edges the triangle walk can miss.
+    dilated = bytearray(mask)
+    for y in range(1, height - 1):
+        row = y * width
+        for x in range(1, width - 1):
+            if mask[row + x]:
+                continue
+            if (
+                mask[row + x - 1]
+                or mask[row + x + 1]
+                or mask[row - width + x]
+                or mask[row + width + x]
+            ):
+                dilated[row + x] = 1
+    mask = dilated
+    recolored = 0
+    for index, bit in enumerate(mask):
+        if not bit:
+            continue
+        i = index * 4
+        r, g, b = pixels[i], pixels[i + 1], pixels[i + 2]
+        # Only the warm grip leather/ivory. Leave black metal and gold alone.
+        if not (r > 0.28 and r > g and g >= b - 0.02 and (r - b) > 0.06):
+            continue
+        luma = 0.299 * r + 0.587 * g + 0.114 * b
+        # Keep the engraved scroll as a darker ivory line, not a brown stain.
+        shade = max(0.0, min(1.0, (luma - 0.16) / 0.58))
+        pixels[i] = 0.78 + 0.20 * shade
+        pixels[i + 1] = 0.74 + 0.22 * shade
+        pixels[i + 2] = 0.64 + 0.28 * shade
+        recolored += 1
+    image.pixels = pixels
+    image.filepath_raw = IVORY_ALBEDO
+    image.file_format = "JPEG"
+    image.save()
+    print("IVORY_TEXELS", recolored, "RASTER", marked)
+
+
+def extract_ivory_grips(gun, ivory):
+    """Pull the grip faces onto their own mesh so they stay ivory.
+
+    The viewmodel shader grades one albedo for the whole gun mesh, so a second
+    material on that mesh never reaches the camera.
+    """
+    image = bpy.data.images.load(GRADED)
+    width, height = image.size
+    pixels = list(image.pixels)
+    mesh = gun.data
+    uv_layer = mesh.uv_layers.active
+    chosen = set()
     for poly in mesh.polygons:
         center = gun.matrix_world @ poly.center
-        grip = SHIFT.y - 0.16 < center.y < SHIFT.y - 0.04 and center.z < SHIFT.z + 0.02
-        fore = SHIFT.y + 0.05 < center.y < SHIFT.y + 0.16 and center.z < SHIFT.z + 0.03
-        if not (grip or fore):
+        if uv_layer is None or not _grip_face(center):
             continue
         u = v = 0.0
         for loop_index in poly.loop_indices:
@@ -177,15 +284,55 @@ def paint_ivory_grips(gun, ivory):
         x = min(width - 1, max(0, int(u * width)))
         y = min(height - 1, max(0, int(v * height)))
         i = (y * width + x) * 4
-        luma = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2]
-        if luma > 0.38:
-            poly.material_index = ivory_index
-            painted += 1
-    print("IVORY_FACES", painted)
+        r, g, b = pixels[i], pixels[i + 1], pixels[i + 2]
+        # The grip boxes are tight. Take every face in them so no tan shell stays in front.
+        chosen.add(poly.index)
+    print("IVORY_GRIP_FACES", len(chosen), "OF", len(mesh.polygons))
+    if not chosen or len(chosen) > 12000:
+        print("IVORY_GRIP_ABORT")
+        return None
+
+    src = bmesh.new()
+    src.from_mesh(mesh)
+    src.faces.ensure_lookup_table()
+    src.normal_update()
+    grip_bm = bmesh.new()
+    uv_src = src.loops.layers.uv.active
+    uv_dst = grip_bm.loops.layers.uv.new("UVMap")
+    vert_map = {}
+    for face in src.faces:
+        if face.index not in chosen:
+            continue
+        new_verts = []
+        for vert in face.verts:
+            if vert.index not in vert_map:
+                # Sit a hair outside the old grip so leftover tan faces cannot show through.
+                vert_map[vert.index] = grip_bm.verts.new(vert.co + vert.normal * 0.0006)
+            new_verts.append(vert_map[vert.index])
+        new_face = grip_bm.faces.new(new_verts)
+        new_face.smooth = True
+        if uv_src is not None:
+            for loop, new_loop in zip(face.loops, new_face.loops):
+                new_loop[uv_dst].uv = loop[uv_src].uv
+    grip_mesh = bpy.data.meshes.new("IvoryGrips")
+    grip_bm.to_mesh(grip_mesh)
+    grip_bm.free()
+    grip = bpy.data.objects.new("IvoryGrips", grip_mesh)
+    bpy.context.scene.collection.objects.link(grip)
+    grip.matrix_world = gun.matrix_world.copy()
+    grip_mesh.materials.append(ivory)
+
+    kill = [face for face in src.faces if face.index in chosen]
+    bmesh.ops.delete(src, geom=kill, context="FACES")
+    src.to_mesh(mesh)
+    src.free()
+    mesh.update()
+    print("GUN_FACES_LEFT", len(mesh.polygons))
+    return grip
 
 
-def replace_gun_albedo(gun):
-    image = bpy.data.images.load(GRADED)
+def replace_gun_albedo(gun, path=GRADED):
+    image = bpy.data.images.load(path)
     for slot in gun.material_slots:
         material = slot.material
         if material is None or not material.use_nodes:
@@ -225,53 +372,74 @@ def region_center(gun, pred):
     return acc / len(pts), len(pts)
 
 
-def add_hand(name, loc, mirror, glove, sleeve, cuff):
-    root = empty(name, loc)
-    ox, oy, oz = loc
+def add_hand(name, grip, mirror, glove, sleeve, cuff):
+    """Wrap a white glove around a vertical ivory grip.
 
-    def at(dx, dy, dz):
-        return (ox + dx * mirror, oy + dy, oz + dz)
+    The camera sees the -X side. The palm sits on that side, fingers curl
+    around the front and onto the far side, and the thumb locks the near edge.
+    """
+    gx, gy, gz = grip
+    root = empty(name, (gx, gy, gz))
 
-    palm = add_mesh(name + "Palm", "sphere", at(0.0, 0.0, 0.0), (0.020, 0.016, 0.028), glove)
+    def place(dx, dy, dz):
+        return (gx + dx, gy + dy, gz + dz)
+
+    # Palm sits just off the camera side. Fingers cross the ivory face so the hold reads.
+    palm = add_mesh(name + "Palm", "sphere", place(-0.016 * mirror, -0.004, -0.004), (0.011, 0.013, 0.020), glove)
     parent_keep(palm, root)
-    # Fingers curl across the ivory grip so the hand reads as a hold.
-    for i, z in enumerate((0.012, 0.004, -0.004, -0.012)):
-        base = add_mesh(
+    for i, z in enumerate((0.015, 0.005, -0.005, -0.015)):
+        knuckle = add_mesh(
             f"{name}Finger{i}",
             "sphere",
-            at(0.010, -0.010, z),
-            (0.007, 0.008, 0.008),
+            place(-0.010 * mirror, 0.004, z),
+            (0.006, 0.007, 0.006),
             glove,
         )
-        parent_keep(base, root)
+        parent_keep(knuckle, root)
+        mid = add_mesh(
+            f"{name}Mid{i}",
+            "sphere",
+            place(0.002 * mirror, 0.012, z),
+            (0.006, 0.007, 0.006),
+            glove,
+        )
+        parent_keep(mid, root)
         tip = add_mesh(
             f"{name}Tip{i}",
             "sphere",
-            at(0.016, 0.002, z - 0.001),
-            (0.006, 0.007, 0.007),
+            place(0.012 * mirror, 0.002, z - 0.001),
+            (0.0055, 0.006, 0.0055),
             glove,
         )
         parent_keep(tip, root)
-    thumb = add_mesh(name + "Thumb", "sphere", at(-0.004, -0.012, 0.014), (0.007, 0.008, 0.011), glove)
+    thumb = add_mesh(
+        name + "Thumb",
+        "sphere",
+        place(-0.006 * mirror, -0.012, 0.016),
+        (0.0065, 0.007, 0.010),
+        glove,
+    )
     parent_keep(thumb, root)
-    wrist = add_mesh(name + "Wrist", "sphere", at(0.0, 0.004, -0.022), (0.018, 0.016, 0.016), glove)
+    wrist = add_mesh(name + "Wrist", "sphere", place(-0.016 * mirror, -0.006, -0.030), (0.014, 0.014, 0.014), glove)
     parent_keep(wrist, root)
+    # Cuff overlaps the wrist so the glove and sleeve read as one arm.
     cuff_obj = add_mesh(
         name + "Cuff",
         "cyl",
-        at(0.0, 0.008, -0.034),
-        (0.020, 0.020, 0.018),
+        place(-0.018 * mirror, -0.004, -0.048),
+        (0.018, 0.018, 0.028),
         cuff,
-        rot=(math.radians(82), 0, 0),
+        rot=(math.radians(6), 0, math.radians(-4 * mirror)),
     )
     parent_keep(cuff_obj, root)
+    # Long sleeve starts inside the cuff and runs off the bottom of the frame.
     sleeve_obj = add_mesh(
         name + "Sleeve",
         "cyl",
-        at(0.0, 0.004, -0.030),
-        (0.020, 0.020, 0.055),
+        place(-0.022 * mirror, 0.002, -0.168),
+        (0.020, 0.020, 0.26),
         sleeve,
-        rot=(math.radians(82), 0, math.radians(3 * mirror)),
+        rot=(math.radians(8), math.radians(3 * mirror), math.radians(-6 * mirror)),
     )
     parent_keep(sleeve_obj, root)
     return root
@@ -290,41 +458,61 @@ def main():
     mins, maxs = mesh_bounds(gun)
     gun.location -= (mins + maxs) * 0.5
     apply_transforms(gun)
+    drum_pts = []
+    for vert in gun.data.vertices:
+        world = gun.matrix_world @ vert.co
+        if abs(world.x) > 0.018 and -0.04 < world.y < 0.06 and world.z < 0.03:
+            drum_pts.append(world.copy())
+    if drum_pts:
+        drum_local = sum(drum_pts, Vector()) / len(drum_pts)
+        drum_radius = 0.5 * max(
+            max(p.y for p in drum_pts) - min(p.y for p in drum_pts),
+            max(p.z for p in drum_pts) - min(p.z for p in drum_pts),
+        )
+        drum_half = 0.5 * (max(p.x for p in drum_pts) - min(p.x for p in drum_pts))
+    else:
+        drum_local = Vector((0.0, 0.016, -0.036))
+        drum_radius = 0.048
+        drum_half = 0.042
+    print("DRUM_LOCAL", tuple(round(v, 4) for v in drum_local), round(drum_radius, 4), round(drum_half, 4), len(drum_pts))
     cut_spoked_drum(gun)
     gun.location = SHIFT
     apply_transforms(gun)
-    ivory = mat("Ivory", (0.86, 0.80, 0.68), 0.48)
-    paint_ivory_grips(gun, ivory)
+    paint_ivory_grips(gun)
+    replace_gun_albedo(gun, IVORY_ALBEDO)
+    write_ivory_texture("/tmp/racketeer-ivory.png")
+    ivory = image_mat("Ivory", "/tmp/racketeer-ivory.png", 0.42)
+    grips = extract_ivory_grips(gun, ivory)
     mins, maxs = mesh_bounds(gun)
     print("FIT", tuple(round(v, 4) for v in mins), tuple(round(v, 4) for v in maxs))
 
-    drum_hit = region_center(gun, lambda p: abs(p.x) < 0.02 and SHIFT.y - 0.04 < p.y < SHIFT.y + 0.05 and p.z < SHIFT.z - 0.02)
     grip_hit = region_center(
         gun,
-        lambda p: SHIFT.y - 0.16 < p.y < SHIFT.y - 0.05 and p.z < SHIFT.z - 0.01,
+        lambda p: -0.005 < p.y < 0.082 and p.z < 0.055,
     )
     fore_hit = region_center(
         gun,
-        lambda p: SHIFT.y + 0.04 < p.y < SHIFT.y + 0.14 and p.z < SHIFT.z + 0.01,
+        lambda p: 0.188 < p.y < 0.250 and p.z < 0.062,
     )
-    print("DRUM_HINT", drum_hit)
     print("GRIP_HINT", grip_hit)
     print("FORE_HINT", fore_hit)
 
     root = empty("ViewTommy")
     parent_keep(gun, root)
+    if grips is not None:
+        parent_keep(grips, root)
 
     write_drum_texture("/tmp/racketeer-drum.png")
     write_gold_texture("/tmp/racketeer-gold.png")
-    drum_mat = image_mat("RacketeerDrum", "/tmp/racketeer-drum.png", 0.5)
-    gold = image_mat("RacketeerGold", "/tmp/racketeer-gold.png", 0.32)
-    # Original drum center after the same fit, then the framing shift.
-    drum_at = Vector((0.0, 0.016 * scale, 0.088 * scale - 0.1236 * scale)) + SHIFT
+    drum_mat = image_mat("RacketeerDrum", "/tmp/racketeer-drum.png", 0.55)
+    gold = image_mat("RacketeerGold", "/tmp/racketeer-gold.png", 0.28)
+    drum_at = drum_local + SHIFT
     print("DRUM_AT", tuple(round(v, 4) for v in drum_at))
     drum = empty("Drum", tuple(drum_at))
     parent_keep(drum, root)
-    radius = 0.044
-    half_w = 0.040
+    # Match the measured sheet drum: solid black face, thin gold rim, small hub.
+    radius = max(0.046, min(0.052, drum_radius))
+    half_w = max(0.036, min(0.046, drum_half))
     body = add_mesh(
         "DrumBody",
         "cyl",
@@ -339,8 +527,8 @@ def main():
         face = add_mesh(
             "DrumFace" + side,
             "cyl",
-            (drum_at.x + sign * (half_w - 0.002), drum_at.y, drum_at.z),
-            (radius - 0.006, radius - 0.006, 0.004),
+            (drum_at.x + sign * (half_w - 0.001), drum_at.y, drum_at.z),
+            (radius - 0.004, radius - 0.004, 0.003),
             drum_mat,
             rot=(0, math.radians(90), 0),
             verts=48,
@@ -349,8 +537,8 @@ def main():
         rim = add_mesh(
             "DrumRim" + side,
             "torus",
-            (drum_at.x + sign * half_w, drum_at.y, drum_at.z),
-            (radius - 0.002, radius - 0.002, radius - 0.002),
+            (drum_at.x + sign * (half_w + 0.001), drum_at.y, drum_at.z),
+            (radius - 0.001, radius - 0.001, radius - 0.001),
             gold,
             rot=(0, math.radians(90), 0),
             verts=48,
@@ -359,8 +547,8 @@ def main():
     hub = add_mesh(
         "DrumHub",
         "cyl",
-        (drum_at.x - half_w - 0.003, drum_at.y, drum_at.z),
-        (0.012, 0.012, 0.008),
+        (drum_at.x - half_w - 0.002, drum_at.y, drum_at.z),
+        (0.009, 0.009, 0.006),
         gold,
         rot=(0, math.radians(90), 0),
         verts=20,
@@ -384,15 +572,14 @@ def main():
     sleeve = image_mat("Suit", SLEEVE, 0.7)
     cuff = mat("Shirt", (0.88, 0.84, 0.74), 0.55)
 
-    grip = grip_hit[0] if grip_hit else Vector((SHIFT.x, SHIFT.y - 0.10, SHIFT.z - 0.04))
-    fore = fore_hit[0] if fore_hit else Vector((SHIFT.x, SHIFT.y + 0.09, SHIFT.z - 0.02))
-    # Sit the palm on the camera side of each ivory grip, at grip height.
-    # Keep the right glove on the camera side of the pistol grip, below the receiver.
-    # Godot shows the -X side. Keep the right glove on that face of the pistol grip.
-    hand_r = add_hand("HandR", (grip.x - 0.032, grip.y + 0.028, grip.z - 0.002), 1.0, glove, sleeve, cuff)
+    grip = grip_hit[0] if grip_hit else Vector((SHIFT.x, 0.04, 0.034))
+    fore = fore_hit[0] if fore_hit else Vector((SHIFT.x, 0.22, 0.042))
+    print("HAND_R", tuple(round(v, 4) for v in grip))
+    print("HAND_L", tuple(round(v, 4) for v in fore))
+    # Nudge each glove onto the ivory so the fingers cross the grip instead of sitting beside it.
+    hand_r = add_hand("HandR", (grip.x + 0.006, grip.y + 0.004, grip.z), 1.0, glove, sleeve, cuff)
     parent_keep(hand_r, root)
-    # Foregrip sits ahead of the drum. Keep the left hand on that ivory, above the drum face.
-    hand_l = add_hand("HandL", (fore.x - 0.022, fore.y - 0.012, fore.z + 0.008), -1.0, glove, sleeve, cuff)
+    hand_l = add_hand("HandL", (fore.x + 0.004, fore.y - 0.002, fore.z - 0.004), -1.0, glove, sleeve, cuff)
     parent_keep(hand_l, root)
 
     bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_apply=True, export_yup=True)
