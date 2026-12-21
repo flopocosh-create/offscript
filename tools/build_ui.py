@@ -139,15 +139,13 @@ def check_box(on: bool) -> Image.Image:
 
 
 def ability_slot() -> Image.Image:
-	img = Image.new("RGBA", (88, 88), (0, 0, 0, 0))
+	img = Image.new("RGBA", (96, 96), (0, 0, 0, 0))
 	draw = ImageDraw.Draw(img)
-	draw.rounded_rectangle((2, 2, 85, 85), radius=8, fill=INK)
-	draw.rounded_rectangle((6, 6, 81, 81), radius=6, fill=(18, 16, 14, 230))
-	draw.rounded_rectangle((6, 6, 81, 81), radius=6, outline=BRASS, width=2)
-	# film corners
-	for cx, cy in ((10, 10), (70, 10), (10, 70), (70, 70)):
-		draw.rectangle((cx, cy, cx + 8, cy + 6), outline=PAPER_DIM)
-	return noise(img, 8, seed=44)
+	draw.ellipse((2, 2, 93, 93), fill=INK)
+	draw.ellipse((6, 6, 89, 89), fill=BRASS)
+	draw.ellipse((14, 14, 81, 81), fill=(16, 12, 10, 235))
+	draw.ellipse((18, 18, 77, 77), outline=(244, 220, 150, 160), width=1)
+	return noise(img, 6, seed=44)
 
 
 def health_pip() -> Image.Image:
@@ -166,20 +164,12 @@ def crosshair() -> Image.Image:
 	img = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
 	draw = ImageDraw.Draw(img)
 	cx, cy = 64, 64
-	# ghost registration from a bad broadcast
-	draw.ellipse((cx - 5, cy - 4, cx + 3, cy + 4), outline=(156, 32, 24, 90), width=2)
-	draw.ellipse((cx - 3, cy - 4, cx + 5, cy + 4), outline=(62, 78, 92, 90), width=2)
-	# film-gate corners
-	for x, y, dx, dy in ((18, 18, 1, 1), (110, 18, -1, 1), (18, 110, 1, -1), (110, 110, -1, -1)):
-		draw.line((x, y, x + 16 * dx, y), fill=INK, width=4)
-		draw.line((x, y, x, y + 16 * dy), fill=INK, width=4)
-		draw.line((x, y, x + 16 * dx, y), fill=CREAM, width=2)
-		draw.line((x, y, x, y + 16 * dy), fill=CREAM, width=2)
-	arms = [(-28, 0, -12, 0), (12, 0, 28, 0), (0, -28, 0, -12), (0, 12, 0, 28)]
+	draw.ellipse((cx - 16, cy - 16, cx + 16, cy + 16), outline=INK, width=3)
+	draw.ellipse((cx - 15, cy - 15, cx + 15, cy + 15), outline=BRASS, width=2)
+	arms = [(-30, 0, -18, 0), (18, 0, 30, 0), (0, -30, 0, -18), (0, 18, 0, 30)]
 	for x1, y1, x2, y2 in arms:
-		draw.line((cx + x1, cy + y1, cx + x2, cy + y2), fill=INK, width=5)
+		draw.line((cx + x1, cy + y1, cx + x2, cy + y2), fill=INK, width=4)
 		draw.line((cx + x1, cy + y1, cx + x2, cy + y2), fill=CREAM, width=2)
-	draw.polygon([(cx, cy - 6), (cx + 6, cy), (cx, cy + 6), (cx - 6, cy)], outline=INK)
 	draw.ellipse((cx - 2, cy - 2, cx + 2, cy + 2), fill=RED)
 	return img
 
@@ -247,14 +237,13 @@ def scanlines(img: Image.Image, step: int = 3, alpha: int = 38) -> Image.Image:
 def crt_frame(size: int = 384) -> tuple[Image.Image, ImageDraw.ImageDraw]:
 	img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
 	draw = ImageDraw.Draw(img)
-	draw.rounded_rectangle((2, 2, size - 3, size - 3), radius=28, fill=(18, 16, 14, 255))
-	draw.rounded_rectangle((10, 10, size - 11, size - 11), radius=22, fill=BRASS)
-	draw.rounded_rectangle((18, 18, size - 19, size - 19), radius=18, fill=INK)
-	draw.rounded_rectangle((26, 26, size - 27, size - 78), radius=14, fill=PAPER)
-	# registration marks
-	draw.line((34, 40, 50, 40), fill=RED, width=2)
-	draw.line((42, 32, 42, 48), fill=RED, width=2)
-	draw.ellipse((size - 58, 34, size - 42, 50), outline=REEL, width=2)
+	draw.rounded_rectangle((2, 2, size - 3, size - 3), radius=18, fill=(28, 18, 12, 255))
+	draw.rounded_rectangle((8, 8, size - 9, size - 9), radius=14, fill=BRASS)
+	draw.rounded_rectangle((16, 16, size - 17, size - 17), radius=10, fill=(42, 28, 16, 255))
+	draw.rounded_rectangle((24, 24, size - 25, size - 70), radius=8, fill=(236, 226, 204, 255))
+	# corner studs
+	for x, y in ((18, 18), (size - 30, 18), (18, size - 30), (size - 30, size - 30)):
+		draw.ellipse((x, y, x + 12, y + 12), fill=BRASS, outline=INK)
 	return img, draw
 
 
@@ -393,8 +382,7 @@ def portrait(hero: str) -> Image.Image:
 		draw.text(((size - tw) / 2 + 6, size - 68), hero.upper(), font=f, fill=CREAM)
 	except OSError:
 		draw.text((120, size - 64), hero.upper(), fill=CREAM)
-	img = scanlines(img, 3, 42)
-	return noise(img, 8, seed=sum(ord(c) for c in hero))
+	return noise(img, 6, seed=sum(ord(c) for c in hero))
 
 
 ABILITIES = {
@@ -440,9 +428,11 @@ ABILITIES = {
 def ability_icon(name: str) -> Image.Image:
 	img = Image.new("RGBA", (96, 96), (0, 0, 0, 0))
 	draw = ImageDraw.Draw(img)
-	draw.ellipse((4, 4, 91, 91), fill=INK)
-	draw.ellipse((10, 10, 85, 85), fill=PAPER)
-	draw.ellipse((16, 16, 79, 79), outline=BRASS, width=2)
+	draw.ellipse((2, 2, 93, 93), fill=INK)
+	draw.ellipse((6, 6, 89, 89), fill=BRASS)
+	draw.ellipse((12, 12, 83, 83), fill=(28, 20, 14, 255))
+	draw.ellipse((16, 16, 79, 79), fill=PAPER)
+	draw.ellipse((18, 18, 77, 77), outline=BRASS, width=1)
 	slug = ABILITIES.get(name, "")
 	ink = INK
 	if slug == "sidestep":
@@ -573,7 +563,7 @@ def ability_icon(name: str) -> Image.Image:
 			draw.rectangle((24 + i * 10, 28, 34 + i * 10, 68), fill=col)
 	else:
 		draw.ellipse((34, 34, 62, 62), outline=ink, width=3)
-	return scanlines(noise(img, 6, seed=sum(ord(c) for c in name)), 4, 28)
+	return noise(img, 5, seed=sum(ord(c) for c in name))
 
 
 def health_tube() -> Image.Image:
@@ -643,6 +633,88 @@ def channel_bug() -> Image.Image:
 	return img
 
 
+def curtain(side: str, width: int = 220, height: int = 900) -> Image.Image:
+	img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+	px = img.load()
+	for y in range(height):
+		for x in range(width):
+			t = x / (width - 1)
+			if side == "right":
+				t = 1.0 - t
+			fold = 0.55 + 0.45 * math.sin((x * 0.085) + math.sin(y * 0.01) * 1.4)
+			edge = max(0.0, 1.0 - t * 1.15)
+			a = int(min(255, edge * 230))
+			r = int(78 + fold * 70)
+			g = int(10 + fold * 12)
+			b = int(12 + fold * 10)
+			px[x, y] = (r, g, b, a)
+	return img.filter(ImageFilter.GaussianBlur(0.6))
+
+
+def title_card() -> Image.Image:
+	img = Image.new("RGBA", (420, 560), (0, 0, 0, 0))
+	draw = ImageDraw.Draw(img)
+	draw.rounded_rectangle((6, 6, 413, 553), radius=10, fill=(48, 32, 18, 255))
+	draw.rounded_rectangle((12, 12, 407, 547), radius=8, fill=BRASS)
+	draw.rounded_rectangle((20, 20, 399, 539), radius=6, fill=(244, 234, 210, 255))
+	draw.rectangle((20, 20, 399, 28), fill=RED)
+	return noise(img, 7, seed=19)
+
+
+def film_reel() -> Image.Image:
+	img = Image.new("RGBA", (180, 180), (0, 0, 0, 0))
+	draw = ImageDraw.Draw(img)
+	draw.ellipse((6, 6, 173, 173), fill=(22, 16, 12, 255), outline=BRASS, width=6)
+	draw.ellipse((28, 28, 151, 151), outline=BRASS, width=3)
+	draw.ellipse((72, 72, 107, 107), fill=BRASS, outline=INK, width=2)
+	for ang in range(0, 360, 60):
+		rad = math.radians(ang)
+		x = 90 + int(math.cos(rad) * 42)
+		y = 90 + int(math.sin(rad) * 42)
+		draw.ellipse((x - 14, y - 14, x + 14, y + 14), fill=(12, 10, 8, 255), outline=BRASS, width=2)
+	return img
+
+
+def portrait_ring() -> Image.Image:
+	img = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
+	draw = ImageDraw.Draw(img)
+	draw.ellipse((2, 2, 157, 157), fill=INK)
+	draw.ellipse((8, 8, 151, 151), fill=BRASS)
+	draw.ellipse((18, 18, 141, 141), fill=(0, 0, 0, 0))
+	draw.ellipse((14, 14, 145, 145), outline=(244, 220, 150, 255), width=2)
+	return img
+
+
+def ammo_dial() -> Image.Image:
+	img = Image.new("RGBA", (168, 168), (0, 0, 0, 0))
+	draw = ImageDraw.Draw(img)
+	draw.ellipse((4, 4, 163, 163), fill=(16, 12, 10, 230))
+	draw.ellipse((4, 4, 163, 163), outline=BRASS, width=6)
+	draw.ellipse((16, 16, 151, 151), outline=(90, 64, 28, 255), width=2)
+	draw.arc((22, 22, 145, 145), 200, 340, fill=RED, width=5)
+	return img
+
+
+def ornate_frame(selected: bool = False) -> Image.Image:
+	img = Image.new("RGBA", (180, 200), (0, 0, 0, 0))
+	draw = ImageDraw.Draw(img)
+	edge = RED if selected else BRASS
+	draw.rounded_rectangle((2, 2, 177, 197), radius=10, fill=(24, 16, 12, 255))
+	draw.rounded_rectangle((8, 8, 171, 191), radius=8, outline=edge, width=5)
+	draw.rounded_rectangle((16, 16, 163, 183), radius=6, outline=(244, 220, 150, 180), width=1)
+	for x, y in ((10, 10), (158, 10), (10, 178), (158, 178)):
+		draw.ellipse((x, y, x + 12, y + 12), fill=edge, outline=INK)
+	return img
+
+
+def cinema_bar() -> Image.Image:
+	img = Image.new("RGBA", (64, 28), (8, 6, 5, 235))
+	draw = ImageDraw.Draw(img)
+	draw.line((0, 2, 63, 2), fill=BRASS, width=2)
+	draw.line((0, 25, 63, 25), fill=BRASS, width=1)
+	return img
+
+
 def logo_rule() -> Image.Image:
 	img = Image.new("RGBA", (420, 18), (0, 0, 0, 0))
 	draw = ImageDraw.Draw(img)
@@ -684,6 +756,15 @@ def main() -> None:
 	save(ult_reel(True), os.path.join(OUT, "ult_progress.png"))
 	save(scan_overlay(), os.path.join(OUT, "scan_overlay.png"))
 	save(channel_bug(), os.path.join(OUT, "channel_bug.png"))
+	save(curtain("left"), os.path.join(OUT, "curtain_left.png"))
+	save(curtain("right"), os.path.join(OUT, "curtain_right.png"))
+	save(title_card(), os.path.join(OUT, "title_card.png"))
+	save(film_reel(), os.path.join(OUT, "film_reel.png"))
+	save(portrait_ring(), os.path.join(OUT, "portrait_ring.png"))
+	save(ammo_dial(), os.path.join(OUT, "ammo_dial.png"))
+	save(ornate_frame(False), os.path.join(OUT, "ornate_frame.png"))
+	save(ornate_frame(True), os.path.join(OUT, "ornate_frame_hot.png"))
+	save(cinema_bar(), os.path.join(OUT, "cinema_bar.png"))
 	for hero in ["Racket", "Brute", "Boiler", "Smudge", "Hush", "Jinx", "Patch", "Hex", "Static"]:
 		save(portrait(hero), os.path.join(PORTRAITS, "%s.png" % hero.lower()))
 	for ability, slug in ABILITIES.items():

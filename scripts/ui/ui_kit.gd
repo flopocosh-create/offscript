@@ -277,3 +277,48 @@ static func broadcast_overlay() -> ColorRect:
 	mat.shader = load("res://assets/ui/broadcast.gdshader")
 	overlay.material = mat
 	return overlay
+
+
+static func circle_portrait(hero_name: String, size: float) -> TextureRect:
+	var portrait := TextureRect.new()
+	portrait.texture = portrait_name_tex(hero_name)
+	portrait.custom_minimum_size = Vector2(size, size)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/ui/circle_mask.gdshader")
+	portrait.material = mat
+	return portrait
+
+
+static func portrait_name_tex(hero_name: String) -> Texture2D:
+	return portrait(hero_name)
+
+
+static func card_button(text: String, callback: Callable, play: bool = false) -> Button:
+	fonts()
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(300, 48 if play else 42)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.flat = true
+	if font_title:
+		button.add_theme_font_override("font", font_title)
+	button.add_theme_font_size_override("font_size", 28 if play else 22)
+	button.add_theme_color_override("font_color", RED if play else INK)
+	button.add_theme_color_override("font_hover_color", RED)
+	button.add_theme_color_override("font_pressed_color", RED)
+	button.add_theme_color_override("font_focus_color", RED if play else INK)
+	var empty := StyleBoxEmpty.new()
+	empty.content_margin_left = 8
+	empty.content_margin_right = 8
+	button.add_theme_stylebox_override("normal", empty)
+	button.add_theme_stylebox_override("hover", empty)
+	button.add_theme_stylebox_override("pressed", empty)
+	button.add_theme_stylebox_override("focus", empty)
+	button.pressed.connect(func():
+		AudioDirector.play_ui()
+		callback.call()
+	)
+	return button

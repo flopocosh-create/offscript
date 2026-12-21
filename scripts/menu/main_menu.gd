@@ -89,26 +89,34 @@ func _backdrop() -> void:
 	add_child(grain)
 	add_child(UiKit.broadcast_overlay())
 
+	_curtain(true)
+	_curtain(false)
 	_film_bar(true)
 	_film_bar(false)
 
-	var bug := TextureRect.new()
-	bug.texture = load("res://assets/ui/channel_bug.png")
-	bug.anchor_left = 0.0
-	bug.anchor_top = 0.0
-	bug.offset_left = 36
-	bug.offset_top = 40
-	bug.offset_right = 256
-	bug.offset_bottom = 88
-	bug.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bug.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	bug.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bug)
+
+func _curtain(left: bool) -> void:
+	var cloth := TextureRect.new()
+	cloth.texture = load("res://assets/ui/curtain_left.png" if left else "res://assets/ui/curtain_right.png")
+	cloth.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cloth.stretch_mode = TextureRect.STRETCH_SCALE
+	cloth.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cloth.anchor_top = 0.0
+	cloth.anchor_bottom = 1.0
+	if left:
+		cloth.anchor_left = 0.0
+		cloth.anchor_right = 0.0
+		cloth.offset_right = 180
+	else:
+		cloth.anchor_left = 1.0
+		cloth.anchor_right = 1.0
+		cloth.offset_left = -180
+	add_child(cloth)
 
 
 func _film_bar(top: bool) -> void:
 	var strip := TextureRect.new()
-	strip.texture = load("res://assets/ui/film_strip.png")
+	strip.texture = load("res://assets/ui/cinema_bar.png")
 	strip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	strip.stretch_mode = TextureRect.STRETCH_SCALE
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -117,91 +125,99 @@ func _film_bar(top: bool) -> void:
 	if top:
 		strip.anchor_top = 0.0
 		strip.anchor_bottom = 0.0
-		strip.offset_bottom = 28
+		strip.offset_bottom = 22
 	else:
 		strip.anchor_top = 1.0
 		strip.anchor_bottom = 1.0
-		strip.offset_top = -28
+		strip.offset_top = -22
 	add_child(strip)
 
 
 func _home_screen() -> void:
-	var studio := _label("CHARKOAL STUDIOS  ·  LIVE FEED", 16, false)
-	studio.set_anchors_preset(PRESET_TOP_LEFT)
-	studio.offset_left = 48
-	studio.offset_top = 108
-	studio.offset_right = 460
-	studio.offset_bottom = 136
+	var studio := _label("CHARKOAL STUDIOS PRESENTS", 16, false)
+	studio.anchor_left = 0.58
+	studio.anchor_right = 0.94
+	studio.anchor_top = 0.08
+	studio.offset_bottom = 28
+	studio.add_theme_color_override("font_color", UiKit.BRASS)
 	add_child(studio)
 
-	var title := _label("OFFSCRIPT", 78, true)
-	title.anchor_left = 0.56
+	var title := _label("OFFSCRIPT", 72, true)
+	title.anchor_left = 0.58
 	title.anchor_right = 0.96
-	title.anchor_top = 0.10
-	title.anchor_bottom = 0.10
-	title.offset_top = 0
-	title.offset_bottom = 92
-	title.add_theme_color_override("font_color", Color(0.96, 0.93, 0.86))
-	title.add_theme_constant_override("outline_size", 14)
+	title.anchor_top = 0.11
+	title.offset_bottom = 84
+	title.add_theme_color_override("font_color", Color(0.86, 0.70, 0.36))
+	title.add_theme_constant_override("outline_size", 10)
 	add_child(title)
 
-	var rule := TextureRect.new()
-	rule.texture = load("res://assets/ui/logo_rule.png")
-	rule.anchor_left = 0.56
-	rule.anchor_right = 0.90
-	rule.anchor_top = 0.10
-	rule.anchor_bottom = 0.10
-	rule.offset_top = 90
-	rule.offset_bottom = 110
-	rule.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rule.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(rule)
-
-	var tag := _label("You were never supposed to leave the frame.", 18, false)
-	tag.anchor_left = 0.56
+	var tag := _label("THE HERO SHOOTER", 18, false)
+	tag.anchor_left = 0.58
 	tag.anchor_right = 0.96
-	tag.anchor_top = 0.10
-	tag.anchor_bottom = 0.10
-	tag.offset_top = 112
-	tag.offset_bottom = 148
+	tag.anchor_top = 0.11
+	tag.offset_top = 78
+	tag.offset_bottom = 108
+	tag.add_theme_color_override("font_color", UiKit.CREAM)
 	add_child(tag)
 
-	var nav := VBoxContainer.new()
-	nav.anchor_left = 0.56
-	nav.anchor_right = 0.56
-	nav.anchor_top = 0.34
-	nav.anchor_bottom = 0.34
-	nav.offset_right = 360
-	nav.offset_bottom = 280
-	nav.add_theme_constant_override("separation", 10)
-	add_child(nav)
-	nav.add_child(UiKit.nav_button("PLAY", func(): _go("play"), true))
-	nav.add_child(UiKit.nav_button("HEROES", func(): _go("heroes")))
-	nav.add_child(UiKit.nav_button("SETTINGS", _open_settings))
-	nav.add_child(UiKit.nav_button("EXIT", func(): get_tree().quit()))
+	var reel := TextureRect.new()
+	reel.texture = load("res://assets/ui/film_reel.png")
+	reel.anchor_left = 0.50
+	reel.anchor_top = 0.34
+	reel.offset_right = 150
+	reel.offset_bottom = 150
+	reel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	reel.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	reel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(reel)
 
-	var cast_plate := PanelContainer.new()
-	cast_plate.anchor_left = 0.56
-	cast_plate.anchor_right = 0.56
-	cast_plate.anchor_top = 0.78
-	cast_plate.anchor_bottom = 0.78
-	cast_plate.offset_right = 360
-	cast_plate.offset_bottom = 92
-	cast_plate.add_theme_stylebox_override("panel", UiKit.ink_panel())
-	add_child(cast_plate)
-	var cast_row := HBoxContainer.new()
-	cast_row.add_theme_constant_override("separation", 12)
-	cast_plate.add_child(cast_row)
-	var portrait := TextureRect.new()
-	portrait.texture = UiKit.portrait(Game.hero)
-	portrait.custom_minimum_size = Vector2(72, 72)
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	cast_row.add_child(portrait)
+	var card := TextureRect.new()
+	card.texture = load("res://assets/ui/title_card.png")
+	card.anchor_left = 0.58
+	card.anchor_top = 0.30
+	card.offset_right = 400
+	card.offset_bottom = 500
+	card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	card.stretch_mode = TextureRect.STRETCH_SCALE
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(card)
+
+	var nav := VBoxContainer.new()
+	nav.anchor_left = 0.60
+	nav.anchor_top = 0.36
+	nav.offset_right = 320
+	nav.offset_bottom = 280
+	nav.add_theme_constant_override("separation", 8)
+	add_child(nav)
+	nav.add_child(UiKit.card_button("PLAY", func(): _go("play"), true))
+	nav.add_child(UiKit.card_button("HEROES", func(): _go("heroes")))
+	nav.add_child(UiKit.card_button("SETTINGS", _open_settings))
+	nav.add_child(UiKit.card_button("EXIT", func(): get_tree().quit()))
+
 	var kit: Dictionary = Heroes.kit(Game.hero)
-	var cast := _label("NOW CASTING\n%s  ·  %s" % [Game.hero.to_upper(), str(kit.role).to_upper()], 16, false)
-	cast.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var cast_row := HBoxContainer.new()
+	cast_row.anchor_left = 0.60
+	cast_row.anchor_top = 0.68
+	cast_row.offset_right = 320
+	cast_row.offset_bottom = 84
+	cast_row.add_theme_constant_override("separation", 10)
+	add_child(cast_row)
+	var ring_wrap := Control.new()
+	ring_wrap.custom_minimum_size = Vector2(72, 72)
+	cast_row.add_child(ring_wrap)
+	var portrait := UiKit.circle_portrait(Game.hero, 56)
+	portrait.position = Vector2(8, 8)
+	ring_wrap.add_child(portrait)
+	var ring := TextureRect.new()
+	ring.texture = load("res://assets/ui/portrait_ring.png")
+	ring.set_anchors_preset(PRESET_FULL_RECT)
+	ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ring.stretch_mode = TextureRect.STRETCH_SCALE
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring_wrap.add_child(ring)
+	var cast := Label.new()
+	cast.text = "NOW CASTING\n%s  ·  %s" % [Game.hero.to_upper(), str(kit.role).to_upper()]
+	UiKit.style_label(cast, 15, false, true)
 	cast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cast_row.add_child(cast)
 
@@ -228,7 +244,7 @@ func _play_screen() -> void:
 	grid.add_child(_mode_card("PRACTICE RANGE", "Targets, a moving dummy, and a wall.", func(): Game.start_range()))
 	grid.add_child(_mode_card("MULTIPLAYER", "Host or join a LAN 1v1 on port 7777.", func(): _go("multi")))
 	var back := UiKit.nav_button("BACK", func(): _go("home"))
-	back.position = Vector2(52, 760)
+	back.position = Vector2(52, 740)
 	add_child(back)
 
 
@@ -286,7 +302,7 @@ func _heroes_screen() -> void:
 		col.add_child(row)
 
 	var back := UiKit.nav_button("BACK", func(): _go("home"))
-	back.position = Vector2(48, 760)
+	back.position = Vector2(48, 740)
 	add_child(back)
 
 
@@ -313,7 +329,7 @@ func _multi_screen() -> void:
 	col.add_child(address_field)
 	col.add_child(UiKit.paper_button("JOIN", func(): Game.join_lan(address_field.text)))
 	var back := UiKit.nav_button("BACK", func(): _go("play"))
-	back.position = Vector2(52, 760)
+	back.position = Vector2(52, 740)
 	add_child(back)
 
 
@@ -322,16 +338,16 @@ func _mode_card(title: String, blurb: String, callback: Callable) -> Button:
 	button.custom_minimum_size = Vector2(340, 118)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.text = "%s\n%s" % [title, blurb]
-	if font_body:
-		button.add_theme_font_override("font", font_body)
-	button.add_theme_font_size_override("font_size", 16)
-	button.add_theme_color_override("font_color", UiKit.CREAM)
-	button.add_theme_color_override("font_hover_color", UiKit.INK)
-	button.add_theme_color_override("font_pressed_color", UiKit.INK)
-	button.add_theme_stylebox_override("normal", UiKit.button_idle())
-	button.add_theme_stylebox_override("hover", UiKit.button_hover())
-	button.add_theme_stylebox_override("pressed", UiKit.button_hover())
-	button.add_theme_stylebox_override("focus", UiKit.button_idle())
+	if font_title:
+		button.add_theme_font_override("font", font_title)
+	button.add_theme_font_size_override("font_size", 18)
+	button.add_theme_color_override("font_color", UiKit.INK)
+	button.add_theme_color_override("font_hover_color", UiKit.RED)
+	button.add_theme_color_override("font_pressed_color", UiKit.RED)
+	button.add_theme_stylebox_override("normal", UiKit.paper_panel())
+	button.add_theme_stylebox_override("hover", UiKit.paper_panel())
+	button.add_theme_stylebox_override("pressed", UiKit.paper_panel())
+	button.add_theme_stylebox_override("focus", UiKit.paper_panel())
 	button.pressed.connect(func():
 		AudioDirector.play_ui()
 		callback.call()
@@ -342,25 +358,28 @@ func _mode_card(title: String, blurb: String, callback: Callable) -> Button:
 func _hero_card(hero_name: String) -> Button:
 	var kit: Dictionary = Heroes.kit(hero_name)
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(168, 176)
+	button.custom_minimum_size = Vector2(168, 188)
 	button.clip_contents = true
-	var idle := StyleBoxFlat.new()
-	idle.bg_color = Color(0.05, 0.045, 0.04, 0.2)
-	idle.border_color = UiKit.BRASS if Game.hero == hero_name else Color(0.08, 0.07, 0.06)
-	idle.set_border_width_all(3 if Game.hero == hero_name else 2)
-	var hover := idle.duplicate()
-	hover.border_color = UiKit.RED
-	button.add_theme_stylebox_override("normal", idle)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", hover)
-	button.add_theme_stylebox_override("focus", idle)
+	button.flat = true
+	var empty := StyleBoxEmpty.new()
+	button.add_theme_stylebox_override("normal", empty)
+	button.add_theme_stylebox_override("hover", empty)
+	button.add_theme_stylebox_override("pressed", empty)
+	button.add_theme_stylebox_override("focus", empty)
+	var frame := TextureRect.new()
+	frame.texture = load("res://assets/ui/ornate_frame_hot.png" if Game.hero == hero_name else "res://assets/ui/ornate_frame.png")
+	frame.set_anchors_preset(PRESET_FULL_RECT)
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.stretch_mode = TextureRect.STRETCH_SCALE
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(frame)
 	var portrait := TextureRect.new()
 	portrait.texture = UiKit.portrait(hero_name)
 	portrait.set_anchors_preset(PRESET_FULL_RECT)
-	portrait.offset_left = 6
-	portrait.offset_top = 6
-	portrait.offset_right = -6
-	portrait.offset_bottom = -6
+	portrait.offset_left = 16
+	portrait.offset_top = 16
+	portrait.offset_right = -16
+	portrait.offset_bottom = -16
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE

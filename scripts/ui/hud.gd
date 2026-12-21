@@ -100,7 +100,6 @@ func _build() -> void:
 	_build_abilities()
 	_build_ammo()
 	_build_scoreboard()
-	_build_channel_bug()
 
 	toast_label = _anchored_label("", 26, Vector2(0.5, 0.18), true)
 	respawn_label = _anchored_label("", 26, Vector2(0.5, 0.46), true)
@@ -190,12 +189,20 @@ func _build_health() -> void:
 	row.add_theme_constant_override("separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(row)
-	hero_portrait = TextureRect.new()
-	hero_portrait.custom_minimum_size = Vector2(92, 92)
-	hero_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	hero_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	hero_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(hero_portrait)
+	var portrait_wrap := Control.new()
+	portrait_wrap.custom_minimum_size = Vector2(96, 96)
+	portrait_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(portrait_wrap)
+	hero_portrait = UiKit.circle_portrait("Racket", 72)
+	hero_portrait.position = Vector2(12, 12)
+	portrait_wrap.add_child(hero_portrait)
+	var ring := TextureRect.new()
+	ring.texture = load("res://assets/ui/portrait_ring.png")
+	ring.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ring.stretch_mode = TextureRect.STRETCH_SCALE
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait_wrap.add_child(ring)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 4)
@@ -240,10 +247,10 @@ func _build_abilities() -> void:
 	wrap.anchor_right = 0.5
 	wrap.anchor_top = 1.0
 	wrap.anchor_bottom = 1.0
-	wrap.offset_left = -230
-	wrap.offset_right = 230
-	wrap.offset_top = -228
-	wrap.offset_bottom = -28
+	wrap.offset_left = -210
+	wrap.offset_right = 210
+	wrap.offset_top = -248
+	wrap.offset_bottom = -18
 	wrap.add_theme_constant_override("separation", 8)
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(wrap)
@@ -287,20 +294,21 @@ func _build_abilities() -> void:
 
 func _ability_slot(key: String) -> Control:
 	var slot := Control.new()
-	slot.custom_minimum_size = Vector2(108, 100)
+	slot.custom_minimum_size = Vector2(100, 124)
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg := TextureRect.new()
 	bg.texture = load("res://assets/ui/ability_slot.png")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bg.anchor_bottom = 0.82
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.add_child(bg)
 	var icon := TextureRect.new()
-	icon.anchor_left = 0.18
-	icon.anchor_right = 0.82
-	icon.anchor_top = 0.16
-	icon.anchor_bottom = 0.68
+	icon.anchor_left = 0.16
+	icon.anchor_right = 0.84
+	icon.anchor_top = 0.10
+	icon.anchor_bottom = 0.70
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -314,10 +322,10 @@ func _ability_slot(key: String) -> Control:
 	cd_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.add_child(cd_fill)
 	var name := Label.new()
-	name.anchor_left = 0.06
-	name.anchor_right = 0.94
-	name.anchor_top = 0.66
-	name.anchor_bottom = 0.84
+	name.anchor_left = 0.0
+	name.anchor_right = 1.0
+	name.anchor_top = 0.74
+	name.anchor_bottom = 0.90
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.style_label(name, 10, false, false)
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -325,8 +333,8 @@ func _ability_slot(key: String) -> Control:
 	var cd := Label.new()
 	cd.anchor_left = 0.08
 	cd.anchor_right = 0.92
-	cd.anchor_top = 0.82
-	cd.anchor_bottom = 0.98
+	cd.anchor_top = 0.88
+	cd.anchor_bottom = 1.0
 	cd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.style_label(cd, 12, true, false)
 	cd.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -362,39 +370,47 @@ func _key_chip(text: String) -> Control:
 
 func _build_ammo() -> void:
 	var plate := PanelContainer.new()
-	plate.anchor_left = 0.98
-	plate.anchor_right = 0.98
-	plate.anchor_top = 0.82
-	plate.anchor_bottom = 0.82
-	plate.offset_left = -250
-	plate.offset_right = 0
-	plate.offset_bottom = 148
+	plate.anchor_left = 1.0
+	plate.anchor_right = 1.0
+	plate.anchor_top = 0.78
+	plate.anchor_bottom = 0.78
+	plate.offset_left = -210
+	plate.offset_right = -28
+	plate.offset_bottom = 182
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.add_theme_stylebox_override("panel", UiKit.ink_panel())
+	var empty := StyleBoxEmpty.new()
+	plate.add_theme_stylebox_override("panel", empty)
 	root.add_child(plate)
+	var dial := TextureRect.new()
+	dial.texture = load("res://assets/ui/ammo_dial.png")
+	dial.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dial.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dial.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	dial.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(dial)
 	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(col)
 	var cap := Label.new()
 	cap.text = "MAGAZINE"
-	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.style_label(cap, 12, false, false)
 	cap.add_theme_color_override("font_color", UiKit.BRASS)
 	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(cap)
 	ammo_label = Label.new()
-	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.style_label(ammo_label, 40, true, false)
 	ammo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(ammo_label)
 	mag_label = Label.new()
-	mag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	mag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.style_label(mag_label, 14, false, false)
 	mag_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(mag_label)
 	ammo_row = HBoxContainer.new()
-	ammo_row.alignment = BoxContainer.ALIGNMENT_END
-	ammo_row.add_theme_constant_override("separation", 1)
+	ammo_row.visible = false
 	ammo_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(ammo_row)
 
@@ -505,7 +521,7 @@ func _process(_delta: float) -> void:
 	var hero := str(player.get("hero_name")) if player.get("hero_name") != null else Game.hero
 	hero_portrait.texture = UiKit.portrait(hero)
 	hero_name_label.text = "%s  ·  %s" % [hero.to_upper(), str(Heroes.kit(hero).role).to_upper()]
-	health_label.text = "%d" % int(player.health)
+	health_label.text = "%d  /  %d" % [int(player.health), int(player.MAX_HEALTH)]
 	_ensure_pips(player.MAX_HEALTH)
 	var ratio: float = clampf(player.health / max(player.MAX_HEALTH, 1.0), 0.0, 1.0)
 	health_fill.anchor_right = ratio
@@ -590,12 +606,12 @@ func _refresh_abilities(player: Node) -> void:
 			slot.fill.anchor_bottom = 0.08
 			slot.bg.modulate = Color(1.15, 1.05, 0.7)
 		elif value <= 0.0:
-			slot.cd.text = "READY"
+			slot.cd.text = ""
 			slot.fill.anchor_bottom = 0.08
 			slot.bg.modulate = Color.WHITE
 		else:
 			slot.cd.text = "%.1f" % value
-			slot.fill.anchor_bottom = 0.08 + clampf(value / 8.0, 0.08, 0.84)
+			slot.fill.anchor_bottom = 0.08 + clampf(value / 8.0, 0.08, 0.70)
 			slot.bg.modulate = Color(0.75, 0.75, 0.75)
 
 

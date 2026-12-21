@@ -12,6 +12,7 @@
 - Main menu title sits clear of the key-art character.
 - Main menu, hero select, settings, HUD, pause, and scoreboard use original paper-and-ink chrome instead of unstyled engine widgets.
 - Hero portraits, ability icons, health, ammo, ultimate, and the crosshair now read as a corrupted vintage cartoon broadcast.
+- Menu and HUD presentation moved toward a premium film title card: velvet curtains, gold frames, circular portrait, and a magazine dial.
 - Ink hits no longer paste a blot onto the local camera.
 
 This is still a vertical slice. It is not a finished commercial hero shooter.
