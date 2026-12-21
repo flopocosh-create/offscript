@@ -17,6 +17,18 @@ func _initialize() -> void:
 	current_scene._go("heroes")
 	await _settle()
 	_save("/tmp/offscript_heroes.png")
+	game.hero = "Patch"
+	current_scene.hero_category = "SUPPORT"
+	current_scene._rebuild()
+	await _settle()
+	_save("/tmp/offscript_heroes_patch.png")
+	game.hero = "Brute"
+	current_scene.hero_category = "TANK"
+	current_scene._rebuild()
+	await _settle()
+	_save("/tmp/offscript_heroes_tank.png")
+	game.hero = "Racket"
+	current_scene.hero_category = "DAMAGE"
 
 	current_scene._go("home")
 	await _settle()

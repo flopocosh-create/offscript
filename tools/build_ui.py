@@ -247,142 +247,24 @@ def crt_frame(size: int = 384) -> tuple[Image.Image, ImageDraw.ImageDraw]:
 	return img, draw
 
 
-def portrait(hero: str) -> Image.Image:
-	size = 384
-	img, draw = crt_frame(size)
-	look = 6
 
-	def head(fill=CREAM, box=(92, 88, 292, 300)):
-		draw.ellipse((box[0] + 6, box[1] + 10, box[2] + 6, box[3] + 10), fill=(20, 16, 12, 50))
-		draw.ellipse(box, fill=fill, outline=INK, width=7)
-		draw.arc((box[0] + 18, box[1] + 18, box[2] - 30, box[3] - 40), 200, 330, fill=(255, 250, 236, 90), width=6)
+def offscript_insignia(draw: ImageDraw.ImageDraw, cx: int, cy: int, scale: float = 1.0) -> None:
+	"""Original studio mark: a film reel with a stitch, not a medical cross."""
+	r = int(16 * scale)
+	draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=BRASS, outline=INK, width=max(2, int(2 * scale)))
+	draw.ellipse((cx - r + 5, cy - r + 5, cx + r - 5, cy + r - 5), outline=INK, width=max(1, int(scale)))
+	hole = max(2, int(3 * scale))
+	for dx, dy in ((-7, 0), (7, 0), (0, -7), (0, 7)):
+		hx = cx + int(dx * scale)
+		hy = cy + int(dy * scale)
+		draw.ellipse((hx - hole, hy - hole, hx + hole, hy + hole), fill=INK)
+	draw.ellipse((cx - 3, cy - 3, cx + 3, cy + 3), fill=CREAM, outline=INK)
+	draw.arc((cx - int(10 * scale), cy + int(8 * scale), cx + int(12 * scale), cy + int(20 * scale)), 200, 340, fill=INK, width=max(2, int(2 * scale)))
 
-	def body(fill=INK_SOFT, box=(70, 230, 314, 360)):
-		draw.pieslice(box, 200, 340, fill=fill, outline=INK)
-		draw.arc((box[0] + 20, box[1] + 8, box[2] - 20, box[3] - 20), 210, 330, fill=(255, 255, 255, 30), width=4)
 
-	if hero == "Racket":
-		body((28, 28, 34, 255))
-		draw.polygon([(118, 292), (128, 248), (148, 292)], fill=CREAM, outline=INK)
-		draw.polygon([(236, 292), (256, 248), (266, 292)], fill=CREAM, outline=INK)
-		head()
-		draw.ellipse((78, 86, 306, 132), fill=INK)
-		draw.rounded_rectangle((118, 42, 266, 108), radius=10, fill=INK)
-		draw.rectangle((118, 86, 266, 104), fill=RED)
-		draw.rectangle((248, 90, 292, 100), fill=BRASS)
-		pie_eye(draw, 154, 168, 24, look)
-		pie_eye(draw, 230, 168, 24, look)
-		draw.arc((142, 196, 246, 258), 18, 162, fill=INK, width=6)
-		draw.polygon([(250, 214), (286, 204), (262, 236)], fill=CREAM, outline=INK)
-		draw.ellipse((168, 228, 180, 240), fill=RED)
-	elif hero == "Brute":
-		body((62, 34, 24, 255), (48, 220, 336, 370))
-		head(box=(78, 100, 306, 318))
-		draw.ellipse((70, 78, 314, 128), fill=(42, 30, 22, 255))
-		draw.rounded_rectangle((108, 52, 276, 96), radius=8, fill=(42, 30, 22, 255))
-		pie_eye(draw, 150, 178, 20, 3)
-		pie_eye(draw, 234, 178, 20, 3)
-		draw.polygon([(176, 214), (192, 248), (208, 214)], fill=(214, 186, 150, 255), outline=INK)
-		draw.line((140, 248, 244, 248), fill=INK, width=8)
-		draw.rectangle((128, 278, 256, 300), fill=INK_SOFT)
-	elif hero == "Boiler":
-		body((84, 38, 24, 255))
-		draw.rounded_rectangle((88, 86, 296, 312), radius=36, fill=(176, 96, 48, 255), outline=INK, width=7)
-		draw.rectangle((112, 118, 272, 146), fill=INK)
-		for i in range(5):
-			draw.rounded_rectangle((120, 162 + i * 22, 264, 174 + i * 22), radius=3, fill=INK)
-		draw.ellipse((132, 100, 164, 132), fill=CREAM, outline=INK, width=4)
-		draw.ellipse((220, 100, 252, 132), fill=CREAM, outline=INK, width=4)
-		draw.ellipse((142, 110, 156, 124), fill=INK)
-		draw.ellipse((230, 110, 244, 124), fill=INK)
-		draw.polygon([(176, 78), (192, 36), (208, 78)], fill=BRASS, outline=INK)
-		draw.ellipse((184, 28, 200, 44), fill=RED, outline=INK)
-		draw.arc((150, 250, 234, 292), 20, 160, fill=INK, width=5)
-	elif hero == "Smudge":
-		body((16, 14, 14, 255))
-		draw.ellipse((86, 92, 300, 314), fill=(22, 20, 18, 255), outline=INK, width=7)
-		draw.ellipse((108, 128, 176, 214), fill=(46, 40, 36, 255))
-		draw.ellipse((70, 210, 118, 268), fill=(22, 20, 18, 255))
-		draw.ellipse((268, 188, 318, 246), fill=(22, 20, 18, 255))
-		pie_eye(draw, 156, 176, 22, look)
-		pie_eye(draw, 230, 176, 22, look)
-		draw.arc((156, 214, 236, 268), 12, 168, fill=PAPER, width=5)
-		draw.ellipse((246, 232, 268, 254), fill=RED)
-	elif hero == "Hush":
-		body((18, 18, 22, 255))
-		head(fill=(230, 226, 216, 255))
-		draw.polygon([(100, 118), (192, 36), (284, 118), (268, 132), (192, 70), (116, 132)], fill=INK)
-		pie_eye(draw, 154, 176, 20, 0)
-		pie_eye(draw, 230, 176, 20, 0)
-		draw.line((168, 236, 216, 236), fill=INK, width=4)
-		draw.rectangle((178, 252, 206, 262), fill=RED)
-		draw.arc((118, 150, 150, 200), 80, 260, fill=INK, width=3)
-	elif hero == "Jinx":
-		body((36, 26, 48, 255))
-		head()
-		draw.ellipse((92, 70, 292, 128), fill=(56, 30, 40, 255))
-		draw.polygon([(104, 108), (72, 36), (148, 96)], fill=(56, 30, 40, 255), outline=INK)
-		draw.polygon([(250, 100), (312, 48), (276, 118)], fill=(56, 30, 40, 255), outline=INK)
-		pie_eye(draw, 154, 172, 23, look)
-		pie_eye(draw, 232, 168, 23, look + 4)
-		draw.arc((146, 200, 250, 274), 12, 168, fill=INK, width=6)
-		draw.ellipse((252, 214, 272, 234), fill=BRASS, outline=INK, width=3)
-		draw.polygon([(188, 248), (198, 268), (178, 268)], fill=RED)
-	elif hero == "Patch":
-		body((214, 208, 196, 255))
-		head()
-		draw.rounded_rectangle((112, 58, 272, 112), radius=6, fill=CREAM, outline=INK, width=4)
-		draw.rectangle((176, 48, 208, 122), fill=RED)
-		draw.rectangle((142, 74, 242, 98), fill=RED)
-		pie_eye(draw, 154, 176, 22, look)
-		pie_eye(draw, 230, 176, 22, look)
-		draw.arc((160, 214, 224, 258), 20, 160, fill=INK, width=5)
-		draw.line((250, 214, 286, 250), fill=INK, width=4)
-		draw.line((286, 214, 250, 250), fill=INK, width=4)
-		draw.arc((96, 200, 130, 250), 40, 200, fill=INK, width=3)
-	elif hero == "Hex":
-		body((40, 28, 32, 255))
-		head()
-		draw.arc((122, 154, 186, 210), 200, 350, fill=INK, width=4)
-		draw.arc((198, 154, 262, 210), 190, 340, fill=INK, width=4)
-		draw.line((186, 180, 198, 180), fill=INK, width=4)
-		pie_eye(draw, 154, 178, 18, look)
-		pie_eye(draw, 230, 178, 18, look)
-		draw.line((154, 236, 230, 236), fill=INK, width=4)
-		draw.polygon([(262, 248), (322, 188), (336, 202), (276, 262)], fill=RED, outline=INK)
-		draw.rectangle((300, 176, 318, 196), fill=BRASS, outline=INK)
-	elif hero == "Static":
-		body((22, 28, 38, 255))
-		draw.rounded_rectangle((86, 84, 298, 308), radius=24, fill=(34, 38, 48, 255), outline=INK, width=7)
-		rng = random.Random(9)
-		for _ in range(220):
-			x = rng.randint(104, 280)
-			y = rng.randint(104, 286)
-			c = rng.randint(70, 210)
-			draw.point((x, y), fill=(c, c, min(255, c + 20), 255))
-		draw.rounded_rectangle((116, 156, 176, 188), radius=4, fill=CREAM, outline=INK, width=3)
-		draw.rounded_rectangle((208, 156, 268, 188), radius=4, fill=CREAM, outline=INK, width=3)
-		draw.rectangle((134, 166, 160, 180), fill=INK)
-		draw.rectangle((226, 166, 252, 180), fill=INK)
-		draw.rectangle((140, 230, 244, 246), fill=BRASS)
-		draw.polygon([(192, 36), (206, 86), (178, 86)], fill=BRASS, outline=INK)
-		draw.ellipse((184, 24, 200, 40), fill=RED)
-	else:
-		head()
-		pie_eye(draw, 154, 176, 22)
-		pie_eye(draw, 230, 176, 22)
 
-	# lower-third caption
-	draw.rectangle((26, size - 74, size - 27, size - 27), fill=INK)
-	draw.rectangle((26, size - 74, 42, size - 27), fill=RED)
-	try:
-		f = font(FONT_TITLE, 26)
-		bbox = draw.textbbox((0, 0), hero.upper(), font=f)
-		tw = bbox[2] - bbox[0]
-		draw.text(((size - tw) / 2 + 6, size - 68), hero.upper(), font=f, fill=CREAM)
-	except OSError:
-		draw.text((120, size - 64), hero.upper(), fill=CREAM)
-	return noise(img, 6, seed=sum(ord(c) for c in hero))
+# Hero portraits are cropped from studio sheets by tools/crop_portraits.py.
+# This file does not draw faces.
 
 
 ABILITIES = {
@@ -527,14 +409,14 @@ def ability_icon(name: str) -> Image.Image:
 		draw.ellipse((58, 24, 72, 38), outline=ink, width=3)
 		draw.arc((28, 48, 52, 74), 20, 200, fill=RED, width=3)
 	elif slug == "triage":
-		draw.rectangle((42, 26, 54, 70), fill=RED)
-		draw.rectangle((28, 42, 68, 54), fill=RED)
+		offscript_insignia(draw, 48, 46, scale=1.15)
 	elif slug == "rush":
 		draw.polygon([(26, 48), (50, 28), (50, 40), (72, 40), (48, 68), (48, 56), (26, 56)], fill=ink)
 	elif slug == "second_take":
-		draw.rectangle((28, 36, 68, 68), outline=ink, width=3)
-		draw.polygon([(28, 36), (48, 22), (68, 36)], fill=ink)
-		draw.line((36, 50, 60, 50), fill=RED, width=3)
+		draw.polygon([(28, 40), (68, 40), (64, 72), (32, 72)], outline=ink)
+		draw.polygon([(28, 40), (36, 26), (76, 26), (68, 40)], fill=ink)
+		draw.line((40, 32, 62, 32), fill=PAPER, width=2)
+		offscript_insignia(draw, 48, 56, scale=0.7)
 	elif slug == "glyph":
 		draw.ellipse((28, 28, 68, 68), outline=ink, width=3)
 		draw.polygon([(48, 32), (60, 48), (48, 64), (36, 48)], outline=RED)
@@ -765,11 +647,10 @@ def main() -> None:
 	save(ornate_frame(False), os.path.join(OUT, "ornate_frame.png"))
 	save(ornate_frame(True), os.path.join(OUT, "ornate_frame_hot.png"))
 	save(cinema_bar(), os.path.join(OUT, "cinema_bar.png"))
-	for hero in ["Racket", "Brute", "Boiler", "Smudge", "Hush", "Jinx", "Patch", "Hex", "Static"]:
-		save(portrait(hero), os.path.join(PORTRAITS, "%s.png" % hero.lower()))
 	for ability, slug in ABILITIES.items():
 		save(ability_icon(ability), os.path.join(ICONS, "%s.png" % slug))
 	print("UI_ASSETS_OK")
+	print("Portraits are cropped by tools/crop_portraits.py and are not redrawn here.")
 
 
 if __name__ == "__main__":

@@ -3,12 +3,14 @@ extends Control
 const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
 const Heroes := preload("res://scripts/combat/heroes.gd")
 const UiKit := preload("res://scripts/ui/ui_kit.gd")
+const HeroSelect := preload("res://scripts/menu/hero_select.gd")
 
 var font_body: Font
 var font_title: Font
 var settings_panel: PanelContainer
 var settings_dim: ColorRect
 var screen := "home"
+var hero_category := ""
 var flicker := 0.0
 var address_field: LineEdit
 
@@ -28,6 +30,9 @@ func _process(delta: float) -> void:
 	if art:
 		var pulse := 0.94 + sin(flicker * 17.0) * 0.012 + sin(flicker * 3.1) * 0.016
 		art.modulate = Color(pulse, pulse, pulse * 0.98)
+	var pivot := find_child("PreviewPivot", true, false)
+	if pivot is Node3D:
+		(pivot as Node3D).rotate_y(delta * 0.18)
 
 
 func _rebuild() -> void:
@@ -249,61 +254,9 @@ func _play_screen() -> void:
 
 
 func _heroes_screen() -> void:
-	_heading("HEROES")
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.position = Vector2(48, 168)
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	add_child(grid)
-	for hero_name in Heroes.ORDER:
-		grid.add_child(_hero_card(hero_name))
-
-	var dossier := PanelContainer.new()
-	dossier.anchor_left = 1.0
-	dossier.anchor_right = 1.0
-	dossier.anchor_top = 0.18
-	dossier.anchor_bottom = 0.78
-	dossier.offset_left = -460
-	dossier.offset_right = -40
-	dossier.add_theme_stylebox_override("panel", UiKit.paper_panel())
-	add_child(dossier)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
-	dossier.add_child(col)
-	var kit: Dictionary = Heroes.kit(Game.hero)
-	var name := Label.new()
-	name.text = Game.hero.to_upper()
-	UiKit.style_label(name, 32, true, true)
-	col.add_child(name)
-	var role := Label.new()
-	role.text = str(kit.role).to_upper()
-	UiKit.style_label(role, 16, false, true)
-	role.add_theme_color_override("font_color", UiKit.RED)
-	col.add_child(role)
-	var blurb := Label.new()
-	blurb.text = str(kit.blurb)
-	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiKit.style_label(blurb, 16, false, true)
-	col.add_child(blurb)
-	for pair in [["Q", kit.q], ["E", kit.e], ["SHIFT", kit.shift], ["F", kit.ult]]:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		var icon := TextureRect.new()
-		icon.texture = UiKit.ability_icon(str(pair[1]))
-		icon.custom_minimum_size = Vector2(28, 28)
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		row.add_child(icon)
-		var label := Label.new()
-		label.text = "%s    %s" % [pair[0], pair[1]]
-		UiKit.style_label(label, 16, false, true)
-		row.add_child(label)
-		col.add_child(row)
-
-	var back := UiKit.nav_button("BACK", func(): _go("home"))
-	back.position = Vector2(48, 740)
-	add_child(back)
+	if hero_category == "":
+		hero_category = HeroSelect.category_for(Game.hero)
+	HeroSelect.present(self)
 
 
 func _multi_screen() -> void:
@@ -351,44 +304,6 @@ func _mode_card(title: String, blurb: String, callback: Callable) -> Button:
 	button.pressed.connect(func():
 		AudioDirector.play_ui()
 		callback.call()
-	)
-	return button
-
-
-func _hero_card(hero_name: String) -> Button:
-	var kit: Dictionary = Heroes.kit(hero_name)
-	var button := Button.new()
-	button.custom_minimum_size = Vector2(168, 188)
-	button.clip_contents = true
-	button.flat = true
-	var empty := StyleBoxEmpty.new()
-	button.add_theme_stylebox_override("normal", empty)
-	button.add_theme_stylebox_override("hover", empty)
-	button.add_theme_stylebox_override("pressed", empty)
-	button.add_theme_stylebox_override("focus", empty)
-	var frame := TextureRect.new()
-	frame.texture = load("res://assets/ui/ornate_frame_hot.png" if Game.hero == hero_name else "res://assets/ui/ornate_frame.png")
-	frame.set_anchors_preset(PRESET_FULL_RECT)
-	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	frame.stretch_mode = TextureRect.STRETCH_SCALE
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(frame)
-	var portrait := TextureRect.new()
-	portrait.texture = UiKit.portrait(hero_name)
-	portrait.set_anchors_preset(PRESET_FULL_RECT)
-	portrait.offset_left = 16
-	portrait.offset_top = 16
-	portrait.offset_right = -16
-	portrait.offset_bottom = -16
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(portrait)
-	button.tooltip_text = "%s  ·  %s" % [hero_name, kit.role]
-	button.pressed.connect(func():
-		AudioDirector.play_ui()
-		Game.hero = hero_name
-		_rebuild()
 	)
 	return button
 
