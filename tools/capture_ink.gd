@@ -40,6 +40,16 @@ func _initialize() -> void:
 	await RenderingServer.frame_post_draw
 	_save("/tmp/offscript_ink_body.png")
 	print("BODY_HP ", dummy.health)
+	# Mid-range body shot, closer to a normal practice engagement.
+	player.global_position = dummy.global_position + Vector3(0.0, 0.0, 8.0)
+	await process_frame
+	_aim_at(player, dummy.global_position + Vector3(0.0, 1.2, 0.0))
+	await process_frame
+	player._fire()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	_save("/tmp/offscript_ink_body_mid.png")
+	print("BODY_MID_HP ", dummy.health)
 	# Cover wall used by the range gunplay check.
 	player.global_position = Vector3(-6.0, 0.0, -1.2)
 	await process_frame

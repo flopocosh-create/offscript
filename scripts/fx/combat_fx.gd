@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Short-lived combat presentation. Gameplay still owns damage.
-## Body hits stay small so the target silhouette remains readable.
+## Body splats stay on the chest so the head and limbs remain readable.
 
 const MAX_LIVE := 80
 
@@ -84,17 +84,15 @@ static func ink_hit(host: Node, point: Vector3, normal: Vector3, headshot: bool,
 	if live >= MAX_LIVE:
 		return
 	var n := normal.normalized() if normal.length() > 0.1 else Vector3.UP
-	# Keep the mark off the torso. A body-sized quad reads as a black square.
-	var origin := point + n * 0.1
-	# Small blot and droplets. A body-sized stamp hid the dummy in QA.
-	_ink_mark(host, origin, n, 0.22 if headshot else 0.18, 0.36, "res://assets/fx/ink_rim.png")
-	_flash(host, origin, 0.16 if headshot else 0.12, Color(1.0, 0.93, 0.62, 0.9), 0.14)
-	_ring(host, origin, 0.18 if headshot else 0.14, 0.14)
+	# Chest-sized cartoon splat. Thick cream edge keeps it readable on a dark suit.
+	var origin := point + n * 0.18
+	_ink_mark(host, origin, n, 0.5 if headshot else 0.42, 0.75, "res://assets/fx/ink_splat.png")
+	_flash(host, origin, 0.14 if headshot else 0.11, Color(1.0, 0.93, 0.62, 0.8), 0.12)
 	var flecks := 8 if headshot else 6
 	for i in flecks:
-		var spray := (n + Vector3(randf_range(-0.9, 0.9), randf_range(-0.05, 1.0), randf_range(-0.9, 0.9))).normalized()
-		_fleck(host, origin, spray, 0.08 if headshot else 0.07, 0.3)
-	_burst(host, origin, n, texture("res://assets/fx/ink_drop.png"), 10 if headshot else 8, Color(0.05, 0.05, 0.06, 0.95), 2.2, 0.36)
+		var spray := (n + Vector3(randf_range(-1.0, 1.0), randf_range(-0.15, 1.0), randf_range(-1.0, 1.0))).normalized()
+		_fleck(host, origin, spray, 0.11 if headshot else 0.09, 0.38)
+	_burst(host, origin, n, texture("res://assets/fx/ink_drop.png"), 12 if headshot else 9, Color(0.05, 0.05, 0.06, 0.95), 2.4, 0.4)
 
 
 static func world_impact(host: Node, point: Vector3, normal: Vector3) -> void:
@@ -103,12 +101,12 @@ static func world_impact(host: Node, point: Vector3, normal: Vector3) -> void:
 	if live >= MAX_LIVE:
 		return
 	var n := normal.normalized() if normal.length() > 0.1 else Vector3.UP
-	_ink_mark(host, point + n * 0.03, n, 0.28, 0.44, "res://assets/fx/ink_hit.png")
-	_flash(host, point + n * 0.05, 0.12, Color(1.0, 0.9, 0.65, 0.75), 0.1)
-	for i in 5:
-		var spray := (n + Vector3(randf_range(-0.7, 0.7), randf_range(-0.2, 0.8), randf_range(-0.7, 0.7))).normalized()
-		_fleck(host, point + n * 0.04, spray, 0.07, 0.28)
-	_burst(host, point + n * 0.03, n, texture("res://assets/fx/ink_drop.png"), 7, Color(0.06, 0.06, 0.07, 0.94), 1.8, 0.3)
+	_ink_mark(host, point + n * 0.03, n, 0.72, 0.85, "res://assets/fx/ink_splat.png")
+	_flash(host, point + n * 0.05, 0.12, Color(1.0, 0.9, 0.65, 0.7), 0.1)
+	for i in 8:
+		var spray := (n + Vector3(randf_range(-0.9, 0.9), randf_range(-0.3, 0.9), randf_range(-0.9, 0.9))).normalized()
+		_fleck(host, point + n * 0.04, spray, 0.11, 0.36)
+	_burst(host, point + n * 0.03, n, texture("res://assets/fx/ink_drop.png"), 10, Color(0.06, 0.06, 0.07, 0.94), 2.0, 0.36)
 
 
 static func reload_fx(host: Node, at: Vector3, dir: Vector3) -> void:
@@ -168,11 +166,12 @@ static func _ink_mark(host: Node, at: Vector3, normal: Vector3, size: float, lif
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_texture = tex
-	mat.albedo_color = Color(1, 1, 1, 0.94)
+	mat.albedo_color = Color(1, 1, 1, 0.96)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	mark.material_override = mat
+	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	host.add_child(mark)
 	mark.global_position = at
 	var n := normal.normalized() if normal.length() > 0.1 else Vector3.FORWARD
@@ -180,8 +179,8 @@ static func _ink_mark(host: Node, at: Vector3, normal: Vector3, size: float, lif
 	mark.look_at(at - n, up)
 	mark.rotate_object_local(Vector3.BACK, randf() * TAU)
 	var tween := host.create_tween()
-	tween.tween_interval(life * 0.4)
-	tween.tween_property(mat, "albedo_color:a", 0.0, life * 0.6)
+	tween.tween_interval(life * 0.45)
+	tween.tween_property(mat, "albedo_color:a", 0.0, life * 0.55)
 	tween.tween_callback(mark.queue_free)
 
 

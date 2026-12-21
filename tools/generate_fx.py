@@ -91,6 +91,61 @@ def ink_blob(size: int, seed: int, droplets: int, stretch: float = 1.0) -> np.nd
     return rgba
 
 
+def _dilate(mask: np.ndarray, radius: int) -> np.ndarray:
+    out = mask.copy()
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            if dx * dx + dy * dy > radius * radius:
+                continue
+            out = np.maximum(out, np.roll(np.roll(mask, dy, axis=0), dx, axis=1))
+    return out
+
+
+def ink_splat(size: int = 256) -> np.ndarray:
+    rng = np.random.default_rng(31)
+    x, y = grid(size)
+    field = np.zeros((size, size), dtype=np.float64)
+    # Cartoon blot with fingers, plus satellite drops. Thick cream edge reads on a black suit.
+    lobes = [
+        (0.0, 0.02, 0.46),
+        (-0.22, 0.12, 0.26),
+        (0.24, -0.06, 0.24),
+        (0.06, -0.24, 0.2),
+        (-0.14, -0.2, 0.18),
+        (0.16, 0.2, 0.17),
+    ]
+    for cx, cy, rad in lobes:
+        d = np.sqrt((x - cx) ** 2 + (y - cy) ** 2)
+        field += np.clip(1.0 - d / rad, 0.0, 1.0) ** 1.05
+    for i in range(8):
+        ang = (i / 8.0) * math.tau + 0.3
+        length = 0.34 + (i % 3) * 0.05
+        cx, cy = math.cos(ang) * length, math.sin(ang) * length
+        rad = 0.07 + (i % 2) * 0.02
+        d = np.sqrt((x - cx) ** 2 + ((y - cy) * 1.35) ** 2)
+        field += np.clip(1.0 - d / rad, 0.0, 1.0) ** 1.05 * 0.95
+    for _ in range(16):
+        ang = rng.uniform(0.0, math.tau)
+        dist = rng.uniform(0.58, 0.88)
+        cx, cy = math.cos(ang) * dist, math.sin(ang) * dist
+        rad = rng.uniform(0.028, 0.06)
+        d = np.sqrt((x - cx) ** 2 + (y - cy) ** 2)
+        field += np.clip(1.0 - d / rad, 0.0, 1.0) ** 1.05
+    mask = (field > 0.28).astype(np.float64)
+    outline = np.clip(_dilate(mask, 14) - mask, 0.0, 1.0)
+    # Keep the outline inside the frame.
+    outline[0:2, :] = 0
+    outline[-2:, :] = 0
+    outline[:, 0:2] = 0
+    outline[:, -2:] = 0
+    rgba = np.zeros((size, size, 4), dtype=np.float64)
+    rgba[..., 0] = mask * 12.0 + outline * 232.0
+    rgba[..., 1] = mask * 11.0 + outline * 214.0
+    rgba[..., 2] = mask * 14.0 + outline * 168.0
+    rgba[..., 3] = np.clip(mask + outline, 0.0, 1.0) * 255.0
+    return rgba
+
+
 def ink_rim(size: int = 256) -> np.ndarray:
     blob = ink_blob(size, 12, 12, 1.05)
     alpha = blob[..., 3] / 255.0
@@ -244,6 +299,7 @@ def main() -> None:
     write_png(os.path.join(ROOT, "ink_splash.png"), ink_blob(512, 3, 10, 1.15))
     write_png(os.path.join(ROOT, "ink_hit.png"), ink_blob(256, 8, 14, 1.0))
     write_png(os.path.join(ROOT, "ink_rim.png"), ink_rim())
+    write_png(os.path.join(ROOT, "ink_splat.png"), ink_splat())
     write_png(os.path.join(ROOT, "ink_drop.png"), ink_drop())
     write_png(os.path.join(ROOT, "impact.png"), impact())
     write_png(os.path.join(ROOT, "elim.png"), ink_blob(512, 21, 18, 1.25))
