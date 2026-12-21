@@ -193,10 +193,16 @@ static func add_viewmodel(camera: Camera3D, gun_name: String) -> Node3D:
 		# pushes gold, black, and ivory back up so they still read there.
 		if path.ends_with("view_tommy.glb"):
 			_grade_racketeer(model)
-			# The shared pose crops the stick magazine and both cuffs.
-			# Lift and ease the tommy back so the mag, grip, and hands stay in frame.
-			model.position = Vector3(-0.01, 0.22, 0.08)
-			model.scale = Vector3(0.80, 0.80, 0.80)
+			_shade_tommy_hands(model)
+			_shade_tommy_ivory(model)
+			_shorten_tommy_sleeves(model)
+			# The shared ViewGun yaw turns the imported tommy into a side
+			# profile that fills the right of the frame. Yaw it back toward
+			# the camera and seat it low on the right so the barrel, drum,
+			# grip, and both gloves stay readable without covering the street.
+			model.position = Vector3(0.09, -0.08, 0.02)
+			model.rotation_degrees = Vector3(-6.0, -12.0, -6.0)
+			model.scale = Vector3(0.76, 0.76, 0.76)
 		elif path.ends_with("view_patch.glb") or path.ends_with("view_static.glb") or path.ends_with("view_hex.glb") or path.ends_with("view_scatter.glb") or path.ends_with("view_sprayer.glb"):
 			_matte_hero(model)
 		# Installed viewmodels face Godot -Z, the camera forward.
@@ -237,6 +243,12 @@ static func _light_viewmodel(camera: Camera3D, gun: Node3D) -> void:
 	lamp.omni_range = 2.4
 	lamp.shadow_enabled = false
 	lamp.position = Vector3(0.05, 0.08, 0.12)
+	# The tommy gloves are untextured. A softer lamp keeps the fingers
+	# from washing out to flat white on the night street.
+	if _hero_from_camera(camera) == "Racket":
+		lamp.light_energy = 0.58
+		lamp.omni_range = 1.8
+		lamp.position = Vector3(-0.14, 0.16, 0.18)
 	camera.add_child(lamp)
 
 
@@ -245,6 +257,53 @@ static func _set_visual_layer(node: Node, layer: int) -> void:
 		(node as VisualInstance3D).layers = layer
 	for child in node.get_children():
 		_set_visual_layer(child, layer)
+
+
+static func _shade_tommy_hands(node: Node) -> void:
+	# Glove and cuff meshes have no albedo texture. The flat grade turns
+	# the finger spheres into pale blobs. Toon bands keep the imported
+	# hand shapes readable. Sleeves keep their pinstripe texture.
+	if node is MeshInstance3D and str(node.name).begins_with("Hand") and not str(node.name).ends_with("Sleeve"):
+		var mesh_node := node as MeshInstance3D
+		var shaded := ShaderMaterial.new()
+		shaded.shader = load("res://shaders/view_glove.gdshader")
+		var cuff := str(node.name).ends_with("Cuff")
+		shaded.set_shader_parameter("albedo", Color(0.74, 0.70, 0.60) if cuff else Color(0.64, 0.60, 0.50))
+		# Finger spheres are about 0.012 across. The character outline
+		# width of 0.014 swallows them into one pale blob. A hairline
+		# ink edge keeps the joints separate without merging the hand.
+		var ink := outline_mat().duplicate() as ShaderMaterial
+		ink.set_shader_parameter("width", 0.0016)
+		shaded.next_pass = ink
+		mesh_node.material_override = shaded
+	for child in node.get_children():
+		_shade_tommy_hands(child)
+
+
+static func _shade_tommy_ivory(node: Node) -> void:
+	# The ivory grip sheet is nearly white. Under the viewmodel lamp it
+	# floods the fingers and reads as a pale hand blob. A shaded cream
+	# keeps the imported grip while the wrapped fingers stay visible.
+	if node is MeshInstance3D and str(node.name) == "IvoryGrips":
+		var mesh_node := node as MeshInstance3D
+		var shaded := ShaderMaterial.new()
+		shaded.shader = load("res://shaders/view_glove.gdshader")
+		shaded.set_shader_parameter("albedo", Color(0.78, 0.72, 0.56))
+		var ink := outline_mat().duplicate() as ShaderMaterial
+		ink.set_shader_parameter("width", 0.003)
+		shaded.next_pass = ink
+		mesh_node.material_override = shaded
+	for child in node.get_children():
+		_shade_tommy_ivory(child)
+
+
+static func _shorten_tommy_sleeves(model: Node3D) -> void:
+	# The imported sleeves hang well below the grip and cover the street.
+	# Scale the existing sleeve meshes up toward the cuff. The gun stays.
+	for sleeve_name in ["HandLSleeve", "HandRSleeve"]:
+		var sleeve := model.find_child(sleeve_name, true, false)
+		if sleeve is Node3D:
+			(sleeve as Node3D).scale = Vector3(1.0, 0.22, 1.0)
 
 
 static func _grade_racketeer(node: Node) -> void:
