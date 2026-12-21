@@ -4,6 +4,7 @@ const FigureBuilder := preload("res://scripts/art/figure_builder.gd")
 const Heroes := preload("res://scripts/combat/heroes.gd")
 const Shot := preload("res://scripts/combat/shot.gd")
 const TracerScript := preload("res://scripts/combat/projectile.gd")
+const CombatFx := preload("res://scripts/fx/combat_fx.gd")
 
 const GRAVITY := 26.5
 const JUMP_VELOCITY := 8.6
@@ -836,7 +837,15 @@ func _begin_reload() -> void:
 	reloading = RELOAD_TIME * (0.72 if ult_left > 0.0 else 1.0)
 	muzzle_left = 0.0
 	_update_muzzle_flash()
-	AudioDirector.play_at("reload", global_position, randf_range(0.95, 1.05))
+	if is_local_player:
+		AudioDirector.play("reload", randf_range(0.96, 1.04), -1.0)
+	else:
+		AudioDirector.play_at("reload", global_position, randf_range(0.95, 1.05))
+	if match_ref != null:
+		var eject := global_position + Vector3(0.0, 1.15, 0.0) + aim_direction() * 0.35
+		if view_gun != null:
+			eject = view_gun.to_global(Vector3(0.04, -0.02, -0.08))
+		CombatFx.reload_fx(match_ref, eject, aim_direction())
 
 
 func _fire() -> void:
@@ -905,7 +914,7 @@ func _fire() -> void:
 		var apply := Game.mode != Game.Mode.CLIENT
 		var result := Shot.trace(space, origin, dir, self, match_ref, damage, HEAD_MULT, reach, ricochets, apply, falloff_start, falloff_end, falloff_min)
 		_spawn_tracer(origin, result.point)
-		_ink_splat(result.point, result.normal, result.hit, result.victim, result.get("collider"))
+		_present_shot(result)
 		if result.victim != null and bool(result.get("applied", false)):
 			any_hit = true
 			any_head = any_head or result.headshot
@@ -913,16 +922,20 @@ func _fire() -> void:
 		match_ref.note_hit(any_head)
 	if match_ref != null and match_ref.has_method("request_shot") and (Game.mode == Game.Mode.HOST or Game.mode == Game.Mode.CLIENT):
 		match_ref.request_shot(origin, base_dir, ricochets)
-	muzzle_left = 0.045
+	muzzle_left = 0.16
 	_update_muzzle_flash()
 	if view_gun != null:
 		var flash := view_gun.get_node_or_null("Muzzle")
 		if flash:
 			flash.rotation_degrees.z = randf() * 180.0
-	if is_local_player:
-		AudioDirector.play("gunshot", randf_range(0.94, 1.06))
-	else:
-		AudioDirector.play_at("gunshot", global_position, randf_range(0.92, 1.05))
+	var barrel := origin + base_dir * 0.42
+	if view_gun != null:
+		barrel = view_gun.to_global(Vector3(0.0, 0.02, -0.52))
+	elif figure != null:
+		barrel = eye_position() + base_dir * 0.55
+	if match_ref != null:
+		CombatFx.muzzle_flash(match_ref, barrel, base_dir, str(kit.gun), is_local_player)
+	AudioDirector.play_weapon(str(kit.gun), global_position, is_local_player)
 
 
 func _spawn_tracer(from: Vector3, to: Vector3) -> void:
@@ -971,6 +984,25 @@ func _ink_splat(point: Vector3, normal: Vector3, hit: bool, victim: Node = null,
 	preload("res://scripts/combat/impact_fx.gd").spawn(match_ref, point, normal, collider)
 
 
+func _present_shot(result: Dictionary) -> void:
+	if match_ref == null:
+		return
+	if result.segments.size() > 1:
+		for i in range(result.segments.size() - 1):
+			var bounce: Vector3 = result.segments[i][1]
+			CombatFx.world_impact(match_ref, bounce, Vector3.UP)
+			AudioDirector.play_at("ricochet", bounce, randf_range(0.92, 1.12))
+	if not result.hit:
+		return
+	var local: Node = match_ref.local_player if match_ref != null else null
+	if result.victim != null:
+		CombatFx.ink_hit(match_ref, result.point, result.normal, result.headshot, local)
+	else:
+		_ink_splat(result.point, result.normal, result.hit, result.victim, result.get("collider"))
+		CombatFx.world_impact(match_ref, result.point, result.normal)
+		AudioDirector.play_at("impact", result.point, randf_range(0.92, 1.1), -2.0)
+
+
 func _melee() -> void:
 	melee_cd = 0.65
 	var origin := muzzle_origin()
@@ -979,7 +1011,7 @@ func _melee() -> void:
 	var exclude: Array[RID] = [get_rid(), head_body.get_rid()]
 	var from := origin
 	var left := 2.4
-	AudioDirector.play_at("hit", origin + dir, 0.7)
+	AudioDirector.play_at("melee", origin + dir, randf_range(0.94, 1.06))
 	while left > 0.05:
 		var query := PhysicsRayQueryParameters3D.create(from, from + dir * left)
 		query.collision_mask = 1 | 2 | 4
@@ -1002,10 +1034,15 @@ func _melee() -> void:
 				continue
 			if _bot_spares_walker(victim):
 				return
+			if match_ref != null:
+				CombatFx.ink_hit(match_ref, hit.position, hit.normal, collider.has_meta("headshot"), match_ref.local_player)
 			var landed: bool = match_ref.resolve_hit(victim, 42.0, self, collider.has_meta("headshot"))
 			if landed and is_local_player:
 				match_ref.note_hit(collider.has_meta("headshot"))
 			return
+		if match_ref != null:
+			CombatFx.world_impact(match_ref, hit.position, hit.normal)
+			AudioDirector.play_at("impact", hit.position, 0.9, -3.0)
 		return
 
 
@@ -1102,7 +1139,11 @@ func _die(killer: Node, headshot: bool) -> void:
 		killer.kills += 1
 		killer.add_ult(16.0)
 	AudioDirector.play_at("elim", global_position)
+	if killer != null and killer.get("is_local_player") == true:
+		AudioDirector.play("elim", randf_range(0.98, 1.04), -1.5)
 	_elimination_burst()
+	if match_ref != null:
+		CombatFx.elimination(match_ref, global_position)
 	_spawn_ragdoll(killer)
 	if figure != null:
 		figure.visible = false
@@ -1141,6 +1182,7 @@ func _elimination_burst() -> void:
 		tween.tween_property(blot, "scale", Vector3(1.5, 1.5, 1.5), 0.16)
 		tween.tween_property(blot, "scale", Vector3(0.05, 0.05, 0.05), 0.4)
 		tween.tween_callback(blot.queue_free)
+
 
 
 func respawn_at(at: Vector3, face_yaw: float) -> void:
@@ -1349,4 +1391,4 @@ func _footsteps(delta: float) -> void:
 	step_timer -= delta
 	if step_timer <= 0.0:
 		step_timer = 0.32 if getaway_left <= 0.0 else 0.22
-		AudioDirector.play_at("footstep", global_position, randf_range(0.85, 1.1))
+		AudioDirector.play_footstep(global_position, is_local_player)

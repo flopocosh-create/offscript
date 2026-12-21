@@ -43,6 +43,7 @@ godot --headless --path . --script res://tools/gameplay_test.gd
 godot --headless --path . --script res://tools/physics_test.gd
 godot --headless --path . --script res://tools/team_test.gd
 godot --headless --path . --script res://tools/settings_test.gd
+godot --headless --path . --script res://tools/audio_fx_check.gd
 ```
 
 See `docs/TEST_RESULTS.md`, `docs/KNOWN_ISSUES.md`, and `docs/ASSET_LICENSES.md`.
