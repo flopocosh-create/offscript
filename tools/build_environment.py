@@ -164,6 +164,38 @@ def mesh_from(name, verts, faces, material):
     return obj
 
 
+def curved_shell(name, cx, cy, radius, a0, a1, z0, height, material, segs=18, thick=0.34):
+    """Quarter-round wall. Angles are radians in the XY plane."""
+    verts = []
+    faces = []
+    for i in range(segs + 1):
+        ang = a0 + (a1 - a0) * i / segs
+        ca, sa = math.cos(ang), math.sin(ang)
+        outer = radius
+        inner = max(0.05, radius - thick)
+        verts.extend((
+            (cx + ca * outer, cy + sa * outer, z0),
+            (cx + ca * outer, cy + sa * outer, z0 + height),
+            (cx + ca * inner, cy + sa * inner, z0 + height),
+            (cx + ca * inner, cy + sa * inner, z0),
+        ))
+    for i in range(segs):
+        b = i * 4
+        n = b + 4
+        faces.append((b, n, n + 1, b + 1))
+        faces.append((b + 1, n + 1, n + 2, b + 2))
+        faces.append((b + 2, n + 2, n + 3, b + 3))
+        faces.append((b + 3, n + 3, n, b))
+    faces.append((0, 3, 2, 1))
+    last = segs * 4
+    faces.append((last, last + 1, last + 2, last + 3))
+    return mesh_from(name, verts, faces, material)
+
+
+def along_arc(cx, cy, radius, ang):
+    return (cx + math.cos(ang) * radius, cy + math.sin(ang) * radius, ang + math.pi * 0.5)
+
+
 def empty(name):
     obj = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(obj)
@@ -507,54 +539,82 @@ def build_diner():
     reset()
     mats = palette()
     root = empty("Diner")
-    # Night-sheet diner: maroon corner front, checker base, striped awning, neon sign.
-    parent(box("Body", (0.2, 0.2, 2.7), (9.6, 6.4, 5.0), mats["Maroon"]), root)
-    parent(cyl("Corner", (-5.15, -2.55, 2.7), 1.7, 5.0, mats["Maroon"], verts=28), root)
-    parent(box("Wing", (4.6, 0.4, 2.55), (2.4, 5.6, 4.7), mats["Maroon"]), root)
-    parent(box("Roof", (0.1, 0.15, 5.35), (12.2, 7.0, 0.28), mats["Ink"]), root)
-    parent(box("Cornice", (0.0, -3.15, 5.15), (12.4, 0.28, 0.22), mats["Cream"]), root)
-    parent(box("Parapet", (-1.2, -3.05, 5.85), (6.4, 0.22, 1.15), mats["Maroon"]), root)
-    # Checker tile wraps the sidewalk edge.
-    for i in range(16):
-        x = -6.0 + i * 0.78
-        for row, z in enumerate((0.28, 0.72)):
+    # Crooked corner diner: the street end curves, and the awning, glass, and checker follow it.
+    cx, cy, radius = -2.35, -0.55, 2.55
+    parent(box("Body", (1.55, 0.35, 2.55), (7.6, 5.9, 4.95), mats["Maroon"]), root)
+    parent(curved_shell("Corner", cx, cy, radius, math.pi, math.pi * 1.5, 0.06, 5.05, mats["Maroon"], 22, 0.42), root)
+    parent(box("Wing", (5.35, 0.55, 2.4), (2.15, 5.3, 4.55), mats["Maroon"]), root)
+    parent(box("SideWall", (-2.2, 1.15, 2.45), (0.42, 4.3, 4.7), mats["Maroon"]), root)
+    parent(box("Roof", (1.15, 0.25, 5.18), (9.4, 6.5, 0.24), mats["Ink"]), root)
+    parent(curved_shell("RoofCurve", cx, cy, radius + 0.12, math.pi, math.pi * 1.5, 5.05, 0.22, mats["Ink"], 18, 0.85), root)
+    parent(box("Cornice", (1.7, -2.72, 4.95), (7.4, 0.22, 0.18), mats["Cream"]), root)
+    parent(curved_shell("CorniceCurve", cx, cy, radius + 0.06, math.pi, math.pi * 1.5, 4.86, 0.16, mats["Cream"], 16, 0.12), root)
+    parent(box("Parapet", (1.4, -2.58, 5.72), (4.6, 0.18, 0.92), mats["Maroon"]), root)
+    # Checker base follows the front and wraps the curve.
+    for i in range(11):
+        x = -1.85 + i * 0.72
+        for row, z in enumerate((0.26, 0.68)):
             tile = mats["Cream"] if (i + row) % 2 == 0 else mats["Ink"]
-            parent(box("Tile", (x, -3.28, z), (0.74, 0.08, 0.4), tile, do_bevel=False), root)
-    parent(box("Kick", (0.0, -3.22, 1.02), (12.2, 0.1, 0.16), mats["Accent"]), root)
-    # Warm front windows, deep enough to read as a lit room.
-    for x in (-2.55, -0.85, 1.55, 3.25):
-        parent(box("WinFrame", (x, -3.05, 2.35), (1.45, 0.12, 2.15), mats["Cream"]), root)
-        parent(box("Win", (x, -3.14, 2.35), (1.18, 0.04, 1.85), mats["Glass"], do_bevel=False), root)
-        parent(box("MullV", (x, -3.18, 2.35), (0.04, 0.03, 1.85), mats["Trim"], do_bevel=False), root)
-        parent(box("MullH", (x, -3.18, 2.35), (1.18, 0.03, 0.04), mats["Trim"], do_bevel=False), root)
-        parent(box("Sill", (x, -3.22, 1.28), (1.55, 0.16, 0.08), mats["Cream"]), root)
-    parent(box("DoorFrame", (0.35, -3.06, 1.55), (1.15, 0.12, 2.55), mats["Cream"]), root)
-    parent(box("Door", (0.35, -3.14, 1.48), (0.88, 0.08, 2.3), mats["Accent"]), root)
-    parent(box("DoorGlass", (0.35, -3.2, 2.05), (0.52, 0.03, 0.78), mats["Glass"], do_bevel=False), root)
-    # Corner glass on the rounded end.
-    parent(box("CornerGlass", (-5.05, -4.15, 2.3), (1.35, 0.05, 1.9), mats["Glass"], do_bevel=False), root)
-    parent(box("CornerFrame", (-5.05, -4.08, 2.3), (1.55, 0.1, 2.15), mats["Cream"]), root)
-    # Striped awning with a scalloped lip.
-    parent(box("Awning", (-0.4, -4.15, 3.55), (10.6, 1.85, 0.1), mats["Cream"], rot=(math.radians(16), 0, 0)), root)
-    for i in range(14):
-        parent(box("Stripe", (-5.3 + i * 0.74, -4.22, 3.48), (0.32, 1.7, 0.035), mats["Accent"], rot=(math.radians(16), 0, 0), do_bevel=False), root)
-    for i in range(15):
-        parent(box("Valance", (-5.5 + i * 0.74, -4.95, 3.05), (0.5, 0.06, 0.34), mats["Cream" if i % 2 == 0 else "Accent"], do_bevel=False), root)
-    parent(box("NeonBoard", (1.35, -3.28, 4.62), (4.6, 0.14, 1.35), mats["Ink"]), root)
-    lettering(root, "PATCH'S", (0.35, -3.4, 4.82), 0.44, mats["Neon"], max_width=2.9)
-    lettering(root, "DINER", (2.55, -3.4, 4.32), 0.32, mats["Cream"], max_width=1.9)
-    parent(box("FaceRim", (-2.55, -3.22, 4.62), (1.55, 0.1, 1.55), mats["Cream"]), root)
-    parent(poster_plane("DinerFace", (-2.55, -3.32, 4.62), (1.28, 1.28), mats["PosterMascot"]), root)
+            parent(box("Tile", (x, -2.68, z), (0.68, 0.08, 0.38), tile, do_bevel=False), root)
+    for i in range(9):
+        ang = math.pi + (math.pi * 0.5) * (i + 0.5) / 9.0
+        x, y, yaw = along_arc(cx, cy, radius + 0.02, ang)
+        for row, z in enumerate((0.26, 0.68)):
+            tile = mats["Cream"] if (i + row) % 2 == 0 else mats["Ink"]
+            parent(box("CurveTile", (x, y, z), (0.46, 0.08, 0.38), tile, rot=(0, 0, yaw), do_bevel=False), root)
+    parent(box("Kick", (1.55, -2.64, 0.98), (7.5, 0.08, 0.12), mats["Accent"], do_bevel=False), root)
+    parent(curved_shell("KickCurve", cx, cy, radius + 0.04, math.pi, math.pi * 1.5, 0.92, 0.12, mats["Accent"], 14, 0.08), root)
+    # Front windows and a door, then glass set into the curve.
+    for x in (-0.55, 1.15, 2.85, 4.35):
+        parent(box("WinFrame", (x, -2.64, 2.35), (1.32, 0.1, 2.05), mats["Cream"]), root)
+        parent(box("Win", (x, -2.72, 2.35), (1.06, 0.04, 1.75), mats["Glass"], do_bevel=False), root)
+        parent(box("MullV", (x, -2.76, 2.35), (0.04, 0.03, 1.75), mats["Trim"], do_bevel=False), root)
+        parent(box("MullH", (x, -2.76, 2.35), (1.06, 0.03, 0.04), mats["Trim"], do_bevel=False), root)
+        parent(box("Sill", (x, -2.8, 1.32), (1.4, 0.14, 0.08), mats["Cream"]), root)
+    parent(box("DoorFrame", (1.95, -2.66, 1.5), (1.08, 0.1, 2.45), mats["Cream"]), root)
+    parent(box("Door", (1.95, -2.74, 1.42), (0.82, 0.06, 2.2), mats["Accent"]), root)
+    parent(box("DoorGlass", (1.95, -2.8, 1.95), (0.46, 0.03, 0.72), mats["Glass"], do_bevel=False), root)
+    for ang in (math.radians(200), math.radians(225), math.radians(250)):
+        x, y, yaw = along_arc(cx, cy, radius - 0.02, ang)
+        parent(box("CurveFrame", (x, y, 2.32), (1.28, 0.1, 2.08), mats["Cream"], rot=(0, 0, yaw)), root)
+        gx, gy, _ = along_arc(cx, cy, radius + 0.04, ang)
+        parent(box("CurveGlass", (gx, gy, 2.32), (1.02, 0.04, 1.78), mats["Glass"], rot=(0, 0, yaw), do_bevel=False), root)
+    # Striped awning wraps the front and the curve. The hanging skirt is what the street camera sees.
+    parent(box("Awning", (1.7, -3.55, 3.55), (7.2, 1.7, 0.1), mats["Cream"], rot=(math.radians(22), 0, 0)), root)
+    for i in range(12):
+        parent(box("Stripe", (-1.85 + i * 0.62, -3.7, 3.42), (0.28, 1.55, 0.04), mats["Accent"], rot=(math.radians(22), 0, 0), do_bevel=False), root)
+    for i in range(13):
+        parent(box("Valance", (-1.95 + i * 0.58, -4.35, 2.78), (0.5, 0.08, 0.55), mats["Cream" if i % 2 == 0 else "Accent"], do_bevel=False), root)
+    for i in range(8):
+        ang = math.pi + (math.pi * 0.5) * (i + 0.5) / 8.0
+        x, y, yaw = along_arc(cx, cy, radius + 0.85, ang)
+        parent(box("CurveAwning", (x, y, 3.28), (0.62, 1.15, 0.08), mats["Cream" if i % 2 == 0 else "Accent"], rot=(math.radians(16), 0, yaw), do_bevel=False), root)
+        lx, ly, _ = along_arc(cx, cy, radius + 1.35, ang)
+        parent(box("CurveValance", (lx, ly, 2.92), (0.42, 0.05, 0.28), mats["Accent" if i % 2 == 0 else "Cream"], rot=(0, 0, yaw), do_bevel=False), root)
+    # Readable neon board, with the mascot leaning over the curved corner.
+    parent(box("NeonBoard", (2.15, -2.82, 4.48), (4.5, 0.12, 1.22), mats["Ink"]), root)
+    lettering(root, "PATCH'S", (1.35, -2.94, 4.64), 0.42, mats["Neon"], max_width=2.7)
+    lettering(root, "DINER", (3.35, -2.94, 4.24), 0.3, mats["Cream"], max_width=1.8)
+    hx, hy, hyaw = along_arc(cx, cy, radius + 0.35, math.radians(228))
+    parent(sphere("Hair", (hx, hy, 5.22), 0.7, mats["Ink"], (1.05, 0.62, 0.92), 16), root)
+    parent(sphere("MascotHead", (hx, hy - 0.18, 5.08), 0.52, mats["Cream"], (1.0, 0.5, 1.0), 16), root)
+    parent(poster_plane("DinerFace", (hx, hy - 0.48, 5.04), (0.92, 0.84), mats["PosterMascot"]), root)
+    parent(box("MascotBody", (hx + 0.12, hy + 0.02, 4.22), (0.78, 0.42, 0.95), mats["Cream"], rot=(0, 0, hyaw)), root)
+    parent(box("MascotApron", (hx + 0.12, hy - 0.22, 4.05), (0.5, 0.06, 0.7), mats["Cream"], do_bevel=False), root)
+    hose(root, "MascotArm", (hx + 0.38, hy - 0.08, 4.4), (hx + 1.25, hy - 0.42, 4.7), 0.1, mats["Cream"])
+    glove(root, mats, (hx + 1.48, hy - 0.55, 4.82), 1.25, wave=True)
+    hose(root, "MascotArmL", (hx - 0.28, hy - 0.02, 4.35), (hx - 0.55, hy - 0.28, 4.05), 0.09, mats["Cream"])
     # Sidewalk stools and the all-night board.
-    for x, y in ((-2.2, -5.35), (-0.7, -5.45), (0.9, -5.4)):
-        parent(cyl("StoolPost", (x, y, 0.42), 0.06, 0.78, mats["Metal"], verts=8), root)
-        parent(cyl("Stool", (x, y, 0.86), 0.28, 0.1, mats["Accent"], verts=14), root)
-        parent(cyl("StoolRim", (x, y, 0.92), 0.3, 0.03, mats["Cream"], verts=14), root)
-    parent(box("Board", (2.6, -5.15, 0.7), (0.7, 0.08, 1.15), mats["Ink"]), root)
-    lettering(root, "OPEN\n24\nHOURS", (2.6, -5.22, 0.72), 0.16, mats["Cream"], max_width=0.58, line_gap=0.85)
-    parent(cyl("Stack", (3.6, 1.4, 6.35), 0.16, 1.6, mats["Metal"], verts=12), root)
-    parent(cyl("StackLip", (3.6, 1.4, 7.2), 0.24, 0.08, mats["Trim"], verts=12), root)
-    parent(box("Step", (0.35, -3.7, 0.12), (1.8, 0.7, 0.18), mats["Stone"]), root)
+    for x, y in ((-0.15, -4.85), (1.35, -4.95), (2.85, -4.85)):
+        parent(cyl("StoolPost", (x, y, 0.42), 0.055, 0.76, mats["Metal"], verts=8), root)
+        parent(cyl("Stool", (x, y, 0.84), 0.26, 0.09, mats["Accent"], verts=14), root)
+        parent(cyl("StoolRim", (x, y, 0.9), 0.28, 0.03, mats["Cream"], verts=14), root)
+    parent(box("Board", (4.15, -4.55, 0.68), (0.68, 0.07, 1.12), mats["Ink"]), root)
+    lettering(root, "OPEN\n24\nHOURS", (4.15, -4.62, 0.7), 0.15, mats["Cream"], max_width=0.56, line_gap=0.85)
+    parent(cyl("Stack", (4.55, 1.55, 6.15), 0.15, 1.5, mats["Metal"], verts=12), root)
+    parent(cyl("StackLip", (4.55, 1.55, 6.95), 0.22, 0.08, mats["Trim"], verts=12), root)
+    parent(box("Step", (1.95, -3.2, 0.1), (1.55, 0.58, 0.16), mats["Stone"]), root)
+    lean_meshes(0.04)
     export("diner.glb", root)
 
 
@@ -562,63 +622,71 @@ def build_theatre():
     reset()
     mats = palette()
     root = empty("Theatre")
-    # Picture palace: dark stone, art-deco crown, lit marquee, carpet, and ropes.
-    parent(box("Body", (0, 0.8, 5.1), (14.4, 9.2, 9.8), mats["NightWall"]), root)
-    parent(box("WingL", (-8.0, 1.2, 3.8), (2.4, 6.6, 7.2), mats["NightWall"]), root)
-    parent(box("WingR", (8.0, 1.2, 3.8), (2.4, 6.6, 7.2), mats["NightWall"]), root)
-    parent(box("Base", (0, 0.4, 0.22), (17.2, 10.0, 0.44), mats["Stone"]), root)
-    parent(box("Facade", (0, -4.15, 5.0), (14.6, 0.45, 9.6), mats["NightWall"]), root)
-    # Sunburst crown.
-    # Stepped art-deco crown. Thin rays read as a barcode from the street camera.
-    parent(box("CrownStep0", (0, -4.35, 9.95), (8.8, 0.7, 0.42), mats["Cream"]), root)
-    parent(box("CrownStep1", (0, -4.42, 10.5), (6.4, 0.62, 0.55), mats["NightWall"]), root)
-    parent(box("CrownStep2", (0, -4.48, 11.15), (4.2, 0.55, 0.55), mats["Cream"]), root)
-    parent(box("CrownStep3", (0, -4.54, 11.75), (2.2, 0.48, 0.5), mats["Accent"]), root)
-    parent(box("CrownCap", (0, -4.58, 12.25), (0.7, 0.4, 0.45), mats["Glow"]), root)
-    for x in (-3.6, -2.4, 2.4, 3.6):
-        parent(box("CrownFin", (x, -4.5, 10.7), (0.22, 0.28, 1.5), mats["Cream"]), root)
-    parent(box("Cornice", (0, -4.35, 9.45), (15.0, 0.32, 0.28), mats["Cream"]), root)
-    for x in (-6.6, 6.6):
-        parent(box("Pilaster", (x, -4.4, 4.8), (0.42, 0.28, 8.6), mats["Cream"]), root)
-        parent(box("PilasterCap", (x, -4.48, 9.2), (0.62, 0.32, 0.28), mats["Cream"]), root)
-    for x in (-4.6, -2.5, 2.5, 4.6):
-        night_arch_window(root, mats, x, -4.35, 7.15, 0.85, 1.45)
-    # Entrance.
-    parent(box("DoorReveal", (0, -4.35, 1.85), (3.3, 0.35, 3.5), mats["Ink"]), root)
-    parent(box("DoorL", (-0.7, -4.5, 1.7), (1.15, 0.08, 3.05), mats["Accent"]), root)
-    parent(box("DoorR", (0.7, -4.5, 1.7), (1.15, 0.08, 3.05), mats["Accent"]), root)
-    parent(box("DoorLiteL", (-0.7, -4.56, 2.15), (0.62, 0.03, 1.2), mats["Glass"], do_bevel=False), root)
-    parent(box("DoorLiteR", (0.7, -4.56, 2.15), (0.62, 0.03, 1.2), mats["Glass"], do_bevel=False), root)
-    parent(box("CurtainL", (-2.15, -4.55, 2.3), (0.7, 0.12, 3.4), mats["Accent"]), root)
-    parent(box("CurtainR", (2.15, -4.55, 2.3), (0.7, 0.12, 3.4), mats["Accent"]), root)
-    for x in (-3.7, 3.7):
-        parent(cyl("Column", (x, -4.85, 3.15), 0.28, 5.6, mats["Cream"], verts=16), root)
-        parent(cyl("ColumnBase", (x, -4.85, 0.4), 0.4, 0.28, mats["Stone"], verts=14), root)
-        parent(box("ColumnCap", (x, -4.85, 6.05), (0.72, 0.72, 0.22), mats["Cream"]), root)
-    # Marquee.
-    parent(box("Marquee", (0, -6.15, 4.55), (11.2, 3.2, 0.38), mats["Ink"]), root)
-    parent(box("MarqueeUnder", (0, -6.15, 4.28), (10.8, 2.9, 0.08), mats["Glow"], do_bevel=False), root)
-    parent(box("MarqueeFace", (0, -7.7, 5.15), (10.6, 0.16, 1.35), mats["Ink"], do_bevel=False), root)
-    lettering(root, "THE OFFSCRIPT", (0, -7.84, 5.42), 0.42, mats["Cream"], max_width=9.4)
-    lettering(root, "PICTURE PALACE", (0, -7.84, 4.92), 0.28, mats["Neon"], max_width=8.2)
-    parent(box("LetterBoard", (0, -7.72, 4.05), (8.6, 0.12, 1.15), mats["Cream"], do_bevel=False), root)
-    lettering(root, "NOW SHOWING", (0, -7.84, 4.32), 0.18, mats["Letter"], max_width=4.0)
-    lettering(root, "THE INK KING", (0, -7.84, 3.88), 0.22, mats["Letter"], max_width=5.2)
-    for i in range(16):
-        x = -5.1 + i * 0.68
-        parent(sphere("Bulb", (x, -7.78, 3.62), 0.09, mats["Glow"], segments=8), root)
-        parent(sphere("BulbTop", (x, -7.78, 5.9), 0.08, mats["Glow"], segments=8), root)
-    for x in (-5.7, 5.7):
-        parent(box("PosterFrame", (x, -4.42, 2.45), (1.55, 0.1, 2.35), mats["Cream"]), root)
-        parent(poster_plane("Poster", (x, -4.52, 2.45), (1.28, 2.05), mats["PosterMilk" if x < 0 else "PosterBone"]), root)
-    # Carpet and rope line.
-    parent(box("Carpet", (0, -6.4, 0.06), (3.2, 4.2, 0.05), mats["Accent"], do_bevel=False), root)
-    parent(box("Step", (0, -5.15, 0.12), (4.4, 1.2, 0.18), mats["Stone"]), root)
-    for x in (-2.3, 2.3):
-        for y in (-5.6, -7.3):
-            parent(cyl("Stanchion", (x, y, 0.48), 0.05, 0.9, mats["Glow"], verts=10), root)
-            parent(sphere("StanchionTop", (x, y, 0.96), 0.08, mats["Glow"], segments=8), root)
-        hose(root, "Rope", (x, -5.6, 0.78), (x, -7.3, 0.78), 0.025, mats["Accent"], 8)
+    # Picture palace with a deep hall, a projecting marquee, and a readable letter board.
+    parent(box("Hall", (0, 1.85, 5.05), (13.4, 10.6, 9.7), mats["NightWall"]), root)
+    parent(box("WingL", (-7.7, 0.85, 3.55), (2.3, 7.4, 6.7), mats["NightWall"]), root)
+    parent(box("WingR", (7.7, 0.85, 3.55), (2.3, 7.4, 6.7), mats["NightWall"]), root)
+    parent(box("Base", (0, 1.0, 0.2), (16.6, 11.4, 0.4), mats["Stone"]), root)
+    parent(box("Facade", (0, -3.95, 4.9), (14.0, 0.55, 9.4), mats["NightWall"]), root)
+    parent(box("Cornice", (0, -4.15, 9.55), (14.6, 0.34, 0.26), mats["Cream"]), root)
+    # Stepped art-deco crown. Wide cream courses, no thin rays.
+    parent(box("CrownStep0", (0, -4.25, 10.1), (9.2, 0.9, 0.55), mats["Cream"]), root)
+    parent(box("CrownStep1", (0, -4.35, 10.75), (6.8, 0.78, 0.62), mats["NightWall"]), root)
+    parent(box("CrownStep2", (0, -4.42, 11.45), (4.4, 0.66, 0.62), mats["Cream"]), root)
+    parent(box("CrownArch", (0, -4.5, 11.55), (2.4, 0.55, 0.55), mats["Cream"]), root)
+    parent(box("CrownCap", (0, -4.55, 12.05), (0.7, 0.4, 0.32), mats["Glow"]), root)
+    for x in (-4.3, 4.3):
+        parent(box("CrownPier", (x, -4.4, 10.85), (0.42, 0.4, 1.5), mats["Cream"]), root)
+    for x in (-6.35, 6.35):
+        parent(box("Pilaster", (x, -4.2, 4.7), (0.42, 0.3, 8.4), mats["Cream"]), root)
+        parent(box("PilasterCap", (x, -4.28, 9.05), (0.6, 0.34, 0.24), mats["Cream"]), root)
+    for x in (-4.35, -2.35, 2.35, 4.35):
+        night_arch_window(root, mats, x, -4.15, 7.35, 0.82, 1.4)
+    # Recessed entrance so the front has depth behind the columns.
+    parent(box("DoorReveal", (0, -3.55, 1.8), (3.5, 1.15, 3.45), mats["Ink"]), root)
+    parent(box("DoorL", (-0.68, -4.15, 1.65), (1.1, 0.08, 2.95), mats["Accent"]), root)
+    parent(box("DoorR", (0.68, -4.15, 1.65), (1.1, 0.08, 2.95), mats["Accent"]), root)
+    parent(box("DoorLiteL", (-0.68, -4.22, 2.1), (0.58, 0.03, 1.15), mats["Glass"], do_bevel=False), root)
+    parent(box("DoorLiteR", (0.68, -4.22, 2.1), (0.58, 0.03, 1.15), mats["Glass"], do_bevel=False), root)
+    parent(box("CurtainL", (-2.15, -4.28, 2.2), (0.7, 0.14, 3.3), mats["Accent"]), root)
+    parent(box("CurtainR", (2.15, -4.28, 2.2), (0.7, 0.14, 3.3), mats["Accent"]), root)
+    for x in (-3.6, 3.6):
+        parent(cyl("Column", (x, -4.85, 3.05), 0.28, 5.5, mats["Cream"], verts=16), root)
+        parent(cyl("ColumnBase", (x, -4.85, 0.38), 0.4, 0.26, mats["Stone"], verts=14), root)
+        parent(box("ColumnCap", (x, -4.85, 5.9), (0.7, 0.7, 0.2), mats["Cream"]), root)
+    # Marquee projects toward the street. The orange underside is the depth cue from this camera.
+    parent(box("Marquee", (0, -6.55, 5.05), (11.8, 4.1, 0.36), mats["Ink"]), root)
+    parent(box("MarqueeUnder", (0, -6.55, 4.72), (11.3, 3.7, 0.16), mats["Glow"], do_bevel=False), root)
+    parent(box("MarqueeCheekL", (-5.8, -6.55, 5.35), (0.2, 3.9, 1.05), mats["Ink"]), root)
+    parent(box("MarqueeCheekR", (5.8, -6.55, 5.35), (0.2, 3.9, 1.05), mats["Ink"]), root)
+    parent(box("MarqueeFace", (0, -8.35, 5.85), (11.2, 0.2, 1.45), mats["Ink"], do_bevel=False), root)
+    lettering(root, "THE OFFSCRIPT", (0, -8.5, 6.12), 0.42, mats["Cream"], max_width=9.6)
+    lettering(root, "PICTURE PALACE", (0, -8.5, 5.58), 0.28, mats["Neon"], max_width=8.4)
+    parent(box("LetterBoard", (0, -8.28, 3.85), (9.2, 0.16, 1.85), mats["Cream"], do_bevel=False), root)
+    lettering(root, "NOW SHOWING", (0, -8.42, 4.28), 0.28, mats["Letter"], max_width=5.4)
+    lettering(root, "THE INK KING", (0, -8.42, 3.72), 0.34, mats["Letter"], max_width=6.4)
+    for i in range(18):
+        x = -5.5 + i * 0.65
+        parent(sphere("Bulb", (x, -8.4, 2.82), 0.09, mats["Glow"], segments=8), root)
+        parent(sphere("BulbTop", (x, -8.48, 6.62), 0.08, mats["Glow"], segments=8), root)
+    # Crown mascot, waving, clear of the lettering.
+    parent(sphere("CrownHair", (-0.15, -4.85, 11.85), 0.55, mats["Ink"], (1.05, 0.7, 0.9), 14), root)
+    parent(sphere("CrownHead", (0.0, -5.05, 11.72), 0.42, mats["Cream"], (1.0, 0.5, 1.0), 14), root)
+    parent(poster_plane("CrownFace", (0.0, -5.18, 11.7), (0.92, 0.84), mats["PosterMascot"]), root)
+    parent(box("CrownBody", (0.0, -4.8, 10.95), (0.78, 0.36, 0.82), mats["Cream"]), root)
+    hose(root, "CrownArm", (0.34, -4.9, 11.12), (1.05, -5.12, 11.62), 0.085, mats["Cream"])
+    glove(root, mats, (1.22, -5.24, 11.78), 1.1, wave=True)
+    for x in (-5.65, 5.65):
+        parent(box("PosterFrame", (x, -4.22, 2.4), (1.48, 0.1, 2.25), mats["Cream"]), root)
+        parent(poster_plane("Poster", (x, -4.32, 2.4), (1.22, 1.95), mats["PosterMilk" if x < 0 else "PosterBone"]), root)
+    parent(box("Carpet", (0, -6.55, 0.05), (3.15, 4.5, 0.05), mats["Accent"], do_bevel=False), root)
+    parent(box("Step", (0, -5.05, 0.12), (4.6, 1.15, 0.16), mats["Stone"]), root)
+    parent(box("Step2", (0, -5.75, 0.22), (4.2, 0.7, 0.12), mats["Stone"]), root)
+    for x in (-2.25, 2.25):
+        for y in (-5.7, -7.55):
+            parent(cyl("Stanchion", (x, y, 0.46), 0.045, 0.86, mats["Glow"], verts=10), root)
+            parent(sphere("StanchionTop", (x, y, 0.92), 0.07, mats["Glow"], segments=8), root)
+        hose(root, "Rope", (x, -5.7, 0.74), (x, -7.55, 0.74), 0.022, mats["Accent"], 8)
     export("theatre.glb", root)
 
 
@@ -732,43 +800,48 @@ def build_statue():
     parent(cyl("PlinthCap", (0, 0, 1.68), 1.0, 0.12, mats["Stone"], verts=22), root)
     parent(box("Plaque", (0, -0.84, 1.28), (0.78, 0.05, 0.32), mats["WallMustard"], do_bevel=False), root)
     lettering(root, "TOWN", (0, -0.94, 1.29), 0.22, mats["Letter"], max_width=0.66)
-    # Fountain statue: top hat, tailcoat, pie, and a wave. Built as a prop, not a generated character.
-    for x, y in ((-0.38, -0.28), (0.4, -0.12)):
-        parent(sphere("Shoe", (x, y, 1.98), 0.3, mats["Ink"], (1.25, 1.85, 0.55), 18), root)
-        parent(sphere("Sole", (x, y, 1.84), 0.26, mats["Cream"], (1.2, 1.8, 0.14), 10), root)
-    hose(root, "LegL", (-0.16, -0.04, 2.14), (-0.12, 0.0, 2.85), 0.11, mats["Ink"])
-    hose(root, "LegR", (0.18, 0.0, 2.14), (0.16, 0.02, 2.85), 0.11, mats["Ink"])
-    parent(box("Trouser", (0.0, 0.0, 3.05), (0.72, 0.42, 0.7), mats["Ink"]), root)
-    parent(box("Coat", (0.0, 0.02, 3.72), (1.15, 0.62, 1.25), mats["Ink"]), root)
-    parent(box("CoatTailL", (-0.34, 0.32, 3.05), (0.34, 0.14, 1.05), mats["Ink"]), root)
-    parent(box("CoatTailR", (0.36, 0.32, 3.05), (0.34, 0.14, 1.05), mats["Ink"]), root)
-    parent(box("Shirt", (0.0, -0.32, 3.82), (0.42, 0.1, 0.85), mats["Cream"], do_bevel=False), root)
-    parent(cyl("HatBrimWide", (0.0, 0.0, 5.7), 0.92, 0.06, mats["Ink"], verts=22), root)
-    parent(box("LapL", (-0.22, -0.3, 3.95), (0.16, 0.06, 0.7), mats["Ink"], rot=(0.0, 0.0, math.radians(12)), do_bevel=False), root)
-    parent(box("LapR", (0.22, -0.3, 3.95), (0.16, 0.06, 0.7), mats["Ink"], rot=(0.0, 0.0, math.radians(-12)), do_bevel=False), root)
-    parent(box("BowL", (-0.16, -0.36, 4.22), (0.22, 0.06, 0.12), mats["Accent"]), root)
-    parent(box("BowR", (0.16, -0.36, 4.22), (0.22, 0.06, 0.12), mats["Accent"]), root)
-    parent(sphere("BowKnot", (0.0, -0.4, 4.22), 0.07, mats["Accent"], segments=8), root)
-    parent(cyl("Neck", (0.0, -0.02, 4.38), 0.12, 0.16, mats["Ink"], verts=10), root)
-    parent(sphere("Head", (0.0, 0.0, 5.05), 0.78, mats["Ink"], (1.02, 0.92, 1.0), 28), root)
-    parent(sphere("FacePad", (0.0, -0.48, 4.98), 0.62, mats["Cream"], (1.0, 0.32, 0.95), 22), root)
-    parent(poster_plane("MascotFace", (0.0, -0.72, 4.98), (1.15, 1.05), mats["PosterMascot"]), root)
-    parent(cyl("HatBrim", (0.0, 0.0, 5.72), 0.72, 0.07, mats["Ink"], verts=20), root)
-    parent(cyl("HatCrown", (0.0, 0.0, 6.12), 0.42, 0.72, mats["Ink"], verts=18), root)
-    parent(cyl("HatBand", (0.0, 0.0, 5.84), 0.44, 0.1, mats["Accent"], verts=18), root)
-    hose(root, "ArmL", (-0.42, -0.02, 3.95), (-0.95, -0.18, 3.45), 0.09, mats["Ink"])
-    hose(root, "ArmL2", (-0.95, -0.18, 3.45), (-0.72, -0.48, 3.15), 0.08, mats["Ink"])
-    parent(cyl("CuffL", (-0.72, -0.48, 3.15), 0.1, 0.07, mats["Cream"], verts=10), root)
-    glove(root, mats, (-0.62, -0.62, 3.02), 1.2, wave=False)
-    parent(cyl("Pie", (-0.48, -0.86, 3.22), 0.38, 0.1, mats["Cream"], rot=(math.radians(78), 0, 0), verts=18), root)
-    parent(cyl("PieFill", (-0.48, -0.92, 3.26), 0.26, 0.05, mats["Accent"], rot=(math.radians(78), 0, 0), verts=16), root)
-    parent(cyl("PieCrust", (-0.48, -0.9, 3.24), 0.4, 0.04, mats["Wood"], rot=(math.radians(78), 0, 0), verts=18), root)
-    hose(root, "ArmR", (0.42, -0.02, 4.0), (1.05, -0.08, 4.55), 0.09, mats["Ink"])
-    hose(root, "ArmR2", (1.05, -0.08, 4.55), (1.18, -0.22, 5.15), 0.08, mats["Ink"])
-    parent(cyl("CuffR", (1.18, -0.22, 5.15), 0.11, 0.07, mats["Cream"], rot=(math.radians(70), 0, 0), verts=10), root)
-    glove(root, mats, (1.28, -0.38, 5.4), 1.45, wave=True)
-    # A low jet so the fountain reads as water, not a dry disk.
+    # Waving fountain figure: tilted hat, turned body, open gloves, coat, and a pie.
+    turn = math.radians(-16)
+    for x, y, yaw in ((-0.32, -0.28, 22), (0.38, -0.02, -18)):
+        parent(sphere("Shoe", (x, y, 1.98), 0.3, mats["Ink"], (1.25, 1.9, 0.52), 16), root)
+        parent(sphere("Sole", (x, y, 1.84), 0.26, mats["Cream"], (1.15, 1.75, 0.14), 10), root)
+    hose(root, "LegL", (-0.16, -0.08, 2.14), (-0.22, -0.04, 2.88), 0.11, mats["Ink"])
+    hose(root, "LegR", (0.18, 0.04, 2.14), (0.28, 0.1, 2.82), 0.11, mats["Ink"])
+    parent(box("Trouser", (0.02, 0.02, 3.06), (0.74, 0.44, 0.66), mats["Ink"], rot=(0, 0, turn)), root)
+    parent(box("Coat", (0.0, 0.06, 3.76), (1.12, 0.58, 1.22), mats["Ink"], rot=(0, 0, turn)), root)
+    parent(box("CoatTailL", (-0.32, 0.36, 3.12), (0.3, 0.12, 1.18), mats["Ink"], rot=(math.radians(10), 0, math.radians(14))), root)
+    parent(box("CoatTailR", (0.4, 0.32, 3.08), (0.3, 0.12, 1.08), mats["Ink"], rot=(math.radians(-8), 0, math.radians(-18))), root)
+    parent(box("Apron", (0.02, -0.3, 3.32), (0.58, 0.06, 1.12), mats["Cream"], rot=(0, 0, turn), do_bevel=False), root)
+    parent(box("Shirt", (0.0, -0.28, 4.02), (0.38, 0.08, 0.58), mats["Cream"], rot=(0, 0, turn), do_bevel=False), root)
+    parent(box("LapL", (-0.2, -0.3, 3.95), (0.16, 0.06, 0.68), mats["Ink"], rot=(0.0, 0.0, math.radians(8)), do_bevel=False), root)
+    parent(box("LapR", (0.24, -0.28, 3.95), (0.16, 0.06, 0.68), mats["Ink"], rot=(0.0, 0.0, math.radians(-20)), do_bevel=False), root)
+    parent(box("BowL", (-0.14, -0.36, 4.26), (0.22, 0.06, 0.12), mats["Accent"]), root)
+    parent(box("BowR", (0.16, -0.36, 4.26), (0.22, 0.06, 0.12), mats["Accent"]), root)
+    parent(sphere("BowKnot", (0.02, -0.4, 4.26), 0.07, mats["Accent"], segments=8), root)
+    parent(cyl("Neck", (0.04, -0.02, 4.42), 0.12, 0.16, mats["Ink"], verts=10), root)
+    parent(sphere("Head", (0.08, 0.02, 5.08), 0.74, mats["Ink"], (1.02, 0.9, 1.0), 26), root)
+    parent(sphere("FacePad", (0.1, -0.46, 5.0), 0.58, mats["Cream"], (1.0, 0.3, 0.95), 20), root)
+    parent(poster_plane("MascotFace", (0.1, -0.7, 4.98), (1.12, 1.02), mats["PosterMascot"]), root)
+    # Hat sits tipped, with a wide brim.
+    hat_rot = (math.radians(14), math.radians(-10), math.radians(18))
+    parent(cyl("HatBrim", (0.02, 0.0, 5.68), 0.86, 0.06, mats["Ink"], rot=hat_rot, verts=22), root)
+    parent(cyl("HatCrown", (0.1, 0.04, 6.08), 0.4, 0.7, mats["Ink"], rot=hat_rot, verts=18), root)
+    parent(cyl("HatBand", (0.06, 0.02, 5.8), 0.43, 0.1, mats["Accent"], rot=hat_rot, verts=18), root)
+    # Left arm out with an open glove and a pie. Right arm raised in a wave.
+    hose(root, "ArmL", (-0.42, -0.02, 4.02), (-1.05, -0.22, 3.72), 0.09, mats["Ink"])
+    hose(root, "ArmL2", (-1.05, -0.22, 3.72), (-1.28, -0.48, 3.55), 0.08, mats["Ink"])
+    parent(cyl("CuffL", (-1.28, -0.48, 3.55), 0.1, 0.07, mats["Cream"], rot=(0, math.radians(75), 0), verts=10), root)
+    glove(root, mats, (-1.42, -0.62, 3.48), 1.25, wave=False)
+    parent(cyl("Pie", (-1.15, -0.82, 3.28), 0.36, 0.1, mats["Cream"], rot=(math.radians(72), 0, math.radians(-12)), verts=18), root)
+    parent(cyl("PieFill", (-1.15, -0.88, 3.32), 0.24, 0.05, mats["Accent"], rot=(math.radians(72), 0, math.radians(-12)), verts=16), root)
+    parent(cyl("PieCrust", (-1.15, -0.86, 3.3), 0.38, 0.04, mats["Wood"], rot=(math.radians(72), 0, math.radians(-12)), verts=18), root)
+    hose(root, "ArmR", (0.42, 0.0, 4.08), (1.02, -0.1, 4.72), 0.09, mats["Ink"])
+    hose(root, "ArmR2", (1.02, -0.1, 4.72), (1.18, -0.26, 5.28), 0.08, mats["Ink"])
+    parent(cyl("CuffR", (1.18, -0.26, 5.28), 0.11, 0.07, mats["Cream"], rot=(math.radians(62), 0, 0), verts=10), root)
+    glove(root, mats, (1.3, -0.42, 5.52), 1.5, wave=True)
     parent(cyl("Jet", (0.0, 0.0, 1.15), 0.06, 0.7, mats["Water"], verts=8), root)
+    for x, y in ((1.7, 1.2), (-1.6, 1.3), (1.5, -1.4), (-1.4, -1.5)):
+        parent(cyl("SideJet", (x, y, 0.95), 0.035, 0.7, mats["Water"], rot=(math.radians(16), 0, 0), verts=8), root)
     export("fountain.glb", root)
 
 
@@ -870,66 +943,75 @@ def night_side_window(root, mats, x, y, z, side):
 
 
 def build_night_facade(variant=0):
-    """Crooked night townhouse: offset masses, bays, arched windows, steep roof."""
+    """Uneven Victorian front: shop, bays, arched windows, turret or gable, visible lean."""
     reset()
     mats = palette()
     root = empty("Facade")
-    width = 5.6 + variant * 0.35
-    depth = 4.2
-    height = 10.6 + variant * 1.3
+    width = 5.3 + variant * 0.28
+    depth = 4.5
+    height = 9.4 + variant * 0.85
     y = -depth * 0.5
-    parent(box("Plinth", (0, 0, 0.32), (width + 0.4, depth + 0.3, 0.64), mats["Stone"]), root)
-    parent(box("Shop", (0, 0.05, 1.85), (width, depth - 0.15, 3.1), mats["NightWall"]), root)
-    # Upper mass sits back and a little off center so the front is not one slab.
-    shift = -0.28 if variant != 1 else 0.32
-    parent(box("Upper", (shift, 0.15, 3.4 + (height - 3.4) * 0.5), (width - 0.35, depth - 0.35, height - 3.4), mats["NightWall"]), root)
-    parent(box("Cornice", (shift, y - 0.12, height + 0.08), (width + 0.15, 0.34, 0.22), mats["Cream"]), root)
-    parent(box("Belt", (0, y - 0.08, 3.45), (width + 0.2, 0.16, 0.14), mats["Cream"], do_bevel=False), root)
-    for x in (-width * 0.5 + 0.16, width * 0.5 - 0.16):
-        parent(box("Quoin", (x, y - 0.04, height * 0.52), (0.22, 0.16, height - 0.4), mats["Stone"]), root)
-    # Shop floor.
-    parent(box("ShopGlass", (-0.85, y - 0.08, 1.75), (2.4, 0.05, 2.15), mats["Glass"], do_bevel=False), root)
-    parent(box("ShopFrame", (-0.85, y - 0.02, 1.75), (2.65, 0.1, 2.35), mats["Cream"]), root)
-    parent(box("Door", (1.55, y - 0.06, 1.4), (1.0, 0.08, 2.35), mats["Accent"]), root)
-    parent(box("DoorLite", (1.55, y - 0.12, 1.9), (0.52, 0.03, 0.72), mats["Glass"], do_bevel=False), root)
-    parent(box("Awning", (0, y - 0.9, 3.05), (width - 0.35, 1.25, 0.08), mats["Cream"], rot=(math.radians(16), 0, 0)), root)
+    wall = mats["NightWall"]
+    parent(box("Plinth", (0, 0, 0.34), (width + 0.5, depth + 0.4, 0.68), mats["Stone"]), root)
+    parent(box("Shop", (0, 0.02, 1.9), (width, depth - 0.1, 3.15), wall), root)
+    shift = -0.42 if variant != 1 else 0.46
+    parent(box("Upper", (shift, 0.14, 3.5 + (height - 3.5) * 0.5), (width - 0.2, depth - 0.28, height - 3.5), wall), root)
+    # A lower side mass keeps the silhouette from reading as one rectangle.
+    wing_x = width * 0.46 if variant != 2 else -width * 0.46
+    parent(box("Wing", (wing_x, 0.6, 4.15), (1.85, depth - 0.7, 5.4), wall), root)
+    parent(box("Cornice", (shift, y - 0.16, height + 0.08), (width + 0.25, 0.36, 0.22), mats["Cream"]), root)
+    parent(box("Belt", (0, y - 0.12, 3.52), (width + 0.28, 0.16, 0.14), mats["Cream"], do_bevel=False), root)
+    for x in (-width * 0.5 + 0.14, width * 0.5 - 0.14):
+        parent(box("Quoin", (x, y - 0.06, height * 0.5), (0.22, 0.16, height - 0.45), mats["Stone"]), root)
+    # Broken shop front, not one blank pane.
+    parent(box("ShopGlass", (-1.35, y - 0.08, 1.72), (1.15, 0.05, 1.7), mats["Glass"], do_bevel=False), root)
+    parent(box("ShopFrame", (-1.35, y - 0.02, 1.72), (1.38, 0.1, 1.95), mats["Cream"]), root)
+    parent(box("ShopGlassR", (0.15, y - 0.08, 1.72), (0.95, 0.05, 1.7), mats["Glass"], do_bevel=False), root)
+    parent(box("ShopFrameR", (0.15, y - 0.02, 1.72), (1.15, 0.1, 1.95), mats["Cream"]), root)
+    parent(box("Door", (1.85, y - 0.06, 1.42), (0.9, 0.08, 2.3), mats["Accent"]), root)
+    parent(box("DoorLite", (1.85, y - 0.12, 1.9), (0.46, 0.03, 0.68), mats["Glass"], do_bevel=False), root)
+    parent(box("Awning", (0, y - 0.98, 3.1), (width - 0.25, 1.35, 0.08), mats["Cream"], rot=(math.radians(16), 0, 0)), root)
     for i in range(8):
-        parent(box("Stripe", (-width * 0.4 + i * 0.62, y - 0.96, 2.98), (0.24, 1.12, 0.03), mats["Accent"], rot=(math.radians(16), 0, 0), do_bevel=False), root)
+        parent(box("Stripe", (-width * 0.38 + i * 0.58, y - 1.04, 3.02), (0.22, 1.2, 0.03), mats["Accent"], rot=(math.radians(16), 0, 0), do_bevel=False), root)
     for i in range(9):
-        parent(box("Valance", (-width * 0.42 + i * 0.58, y - 1.42, 2.68), (0.4, 0.05, 0.26), mats["Cream" if i % 2 == 0 else "Accent"], do_bevel=False), root)
-    parent(box("SignArm", (width * 0.38, y - 0.45, 3.7), (0.07, 0.85, 0.07), mats["Trim"], do_bevel=False), root)
-    parent(box("HangSign", (width * 0.38, y - 0.95, 3.35), (0.72, 0.06, 0.7), mats["Accent"], do_bevel=False), root)
-    night_bay(root, mats, shift + (-1.15 if variant == 0 else 1.05), y, 5.35)
-    for z in (5.15, 7.35, 9.35):
-        if z > height - 0.55:
+        parent(box("Valance", (-width * 0.4 + i * 0.56, y - 1.52, 2.7), (0.38, 0.05, 0.26), mats["Cream" if i % 2 == 0 else "Accent"], do_bevel=False), root)
+    parent(box("SignArm", (width * 0.36, y - 0.48, 3.75), (0.07, 0.85, 0.07), mats["Trim"], do_bevel=False), root)
+    parent(box("HangSign", (width * 0.36, y - 0.98, 3.4), (0.7, 0.06, 0.68), mats["Accent"], do_bevel=False), root)
+    night_bay(root, mats, shift + (-1.05 if variant != 1 else 1.0), y, 5.6)
+    for z in (5.15, 7.15, 8.95):
+        if z > height - 0.4:
             continue
-        for x in (-1.7, 1.7):
-            if abs(x - (shift + (-1.15 if variant == 0 else 1.05))) < 1.3 and abs(z - 5.35) < 1.2:
+        for x in (-1.65, 1.65):
+            if abs(x - (shift + (-1.05 if variant != 1 else 1.0))) < 1.25 and abs(z - 5.6) < 1.15:
                 continue
-            night_arch_window(root, mats, x + shift * 0.3, y - 0.12, z, 0.78, 1.35)
+            night_arch_window(root, mats, x + shift * 0.2, y - 0.14, z, 0.74, 1.32)
     for side, x in ((-1.0, -width * 0.5 - 0.02), (1.0, width * 0.5 + 0.02)):
-        for z in (1.9, 5.2, 7.4):
-            if z < height - 0.4:
-                night_side_window(root, mats, x, -0.2, z, side)
-                night_side_window(root, mats, x, 1.1, z, side)
-    # Uneven roof: one slope longer, chimney off the ridge.
-    rise = 2.8 + variant * 0.25
-    gable_roof(root, mats, width - 0.2, depth - 0.2, height + 0.2, rise, "RoofSlate", "NightWall")
-    dormer_x = -1.2 if variant != 2 else 1.15
-    parent(box("Dormer", (dormer_x, y - 0.05, height + 1.15), (1.35, 1.15, 1.45), mats["NightWall"]), root)
-    parent(box("DormerRoof", (dormer_x, y - 0.28, height + 2.0), (1.7, 1.4, 0.12), mats["RoofSlate"], rot=(math.radians(18), 0, 0)), root)
-    night_arch_window(root, mats, dormer_x, y - 0.7, height + 1.15, 0.62, 0.9)
-    parent(box("Chimney", (width * 0.22, 0.55, height + 2.4), (0.62, 0.62, 2.2), mats["NightWall"]), root)
-    parent(box("ChimCap", (width * 0.22, 0.55, height + 3.55), (0.82, 0.82, 0.14), mats["Stone"]), root)
-    parent(cyl("Pot", (width * 0.22, 0.55, height + 3.85), 0.16, 0.4, mats["Accent"], verts=10), root)
-    if variant == 1:
-        parent(cyl("Turret", (-width * 0.42, y + 0.35, height + 1.3), 0.95, 3.6, mats["NightWall"], verts=14), root)
-        parent(cone("TurretCap", (-width * 0.42, y + 0.35, height + 3.45), 1.2, 1.45, mats["RoofSlate"], verts=14), root)
-        night_arch_window(root, mats, -width * 0.42, y - 0.7, height + 1.55, 0.58, 0.95)
-    if variant == 2:
-        parent(box("GablePeak", (0.4, y - 0.05, height + 1.7), (1.6, 0.2, 1.8), mats["NightWall"]), root)
-        night_arch_window(root, mats, 0.4, y - 0.2, height + 1.55, 0.55, 0.8)
-    lean = 0.07 if variant == 0 else (-0.055 if variant == 1 else 0.045)
+        for z in (2.0, 5.2, 7.4):
+            if z < height - 0.3:
+                night_side_window(root, mats, x, -0.15, z, side)
+    rise = 3.2 + variant * 0.22
+    gable_roof(root, mats, width - 0.1, depth - 0.1, height + 0.18, rise, "RoofSlate", "NightWall")
+    dormer_x = -1.2 if variant != 2 else 1.25
+    parent(box("Dormer", (dormer_x, y - 0.04, height + 1.3), (1.45, 1.25, 1.55), wall), root)
+    parent(box("DormerRoof", (dormer_x, y - 0.3, height + 2.22), (1.8, 1.5, 0.12), mats["RoofSlate"], rot=(math.radians(20), 0, 0)), root)
+    night_arch_window(root, mats, dormer_x, y - 0.75, height + 1.28, 0.6, 0.9)
+    parent(box("Chimney", (width * 0.16, 0.65, height + 2.7), (0.6, 0.6, 2.5), wall), root)
+    parent(box("ChimCap", (width * 0.16, 0.65, height + 4.0), (0.8, 0.8, 0.12), mats["Stone"]), root)
+    parent(cyl("Pot", (width * 0.16, 0.65, height + 4.28), 0.16, 0.38, mats["Accent"], verts=10), root)
+    if variant != 2:
+        # Turret sits on the street front so the player camera can see the cone.
+        turret_x = -width * 0.28 if variant == 0 else width * 0.26
+        parent(cyl("Turret", (turret_x, y + 0.15, height - 0.15), 1.15, 4.4, wall, verts=16), root)
+        parent(cone("TurretCap", (turret_x, y + 0.15, height + 2.45), 1.55, 2.15, mats["RoofSlate"], verts=16), root)
+        parent(cone("TurretCapBand", (turret_x, y + 0.15, height + 1.55), 1.62, 0.28, mats["Cream"], verts=16), root)
+        parent(cyl("TurretBand", (turret_x, y + 0.15, height + 0.85), 1.2, 0.12, mats["Cream"], verts=16), root)
+        night_arch_window(root, mats, turret_x, y - 0.95, height - 0.35, 0.58, 1.05)
+        night_arch_window(root, mats, turret_x, y - 0.95, height + 1.15, 0.52, 0.9)
+    else:
+        parent(box("GablePeak", (0.15, y - 0.04, height + 1.95), (1.9, 0.2, 2.15), wall), root)
+        night_arch_window(root, mats, 0.15, y - 0.2, height + 1.8, 0.55, 0.88)
+        parent(box("GableTrim", (0.15, y - 0.12, height + 3.1), (2.15, 0.1, 0.12), mats["Cream"], do_bevel=False), root)
+    lean = 0.115 if variant == 0 else (-0.095 if variant == 1 else 0.08)
     lean_meshes(lean)
     export("night_facade_%d.glb" % variant, root)
 
