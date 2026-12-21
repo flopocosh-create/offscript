@@ -602,11 +602,8 @@ func _place_factory() -> void:
 	_collider(Vector3(23.2, 0.35, -30), Vector3(2.2, 0.7, 3.2))
 	_landmark("res://assets/models/water_tower_tripo.glb", Vector3(40, 0, 8), 20.0, 13.12)
 	_collider(Vector3(40, 4.2, 8), Vector3(3.4, 8.4, 3.4))
-	# Skyline tower behind the square. The imported timber tank reads as raw wood on the square camera.
-	# water_tower.glb already has a cream tank and timber legs. Its feet sit below the origin.
-	var tower_scale := 1.25
-	var tower := _kit_mesh("res://assets/models/water_tower.glb", Vector3(9.2, 0.967544 * tower_scale, -24.5), 20.0, tower_scale)
-	_shade_kit_unshaded(tower)
+	# Skyline tower behind the square so the hero street cameras can see it.
+	_landmark("res://assets/models/water_tower_tripo.glb", Vector3(9.2, 0, -24.5), 190.0, 16.4)
 	_collider(Vector3(9.2, 5.0, -24.5), Vector3(4.0, 10.0, 4.0))
 	# Theatre camera sees this scaffold on the right, in front of the blue house.
 	_landmark("res://assets/models/scaffold_tripo.glb", Vector3(10.6, 0, -24.8), 18.0, 8.4)
@@ -704,7 +701,7 @@ func _vegetation() -> void:
 		[Vector3(18, 0, 16), 55.0, 5.9],
 		[Vector3(-32, 0, -10), 8.0, 6.4],
 		[Vector3(30, 0, 4), 22.0, 6.7],
-		[Vector3(-8, 0, -30), 70.0, 6.4],
+		[Vector3(-8, 0, -30), 0.0, 6.4],
 		[Vector3(8, 0, 34), 14.0, 6.2],
 		[Vector3(-34, 0, 22), 30.0, 5.9],
 		[Vector3(36, 0, -8), 48.0, 6.4],
@@ -713,14 +710,8 @@ func _vegetation() -> void:
 	for item in trees:
 		var p: Vector3 = item[0]
 		var tree_scale: float = item[2]
-		if p.x == -8.0 and p.z == -30.0:
-			# Theatre camera reads tree_tripo as stacked canopy blobs. tree.glb keeps a trunk and leaf cards.
-			# Town look paints the whole mesh from the bark surface, so keep the imported leaf materials.
-			var leaf_scale := 0.95
-			_kit_mesh("res://assets/models/tree.glb", p + Vector3(0, 0.242772 * leaf_scale, 0), item[1], leaf_scale)
-		else:
-			# Mesh origin is centered, so lift by half the height onto the ground.
-			_landmark("res://assets/models/tree_tripo.glb", p + Vector3(0, tree_scale * 0.5, 0), item[1], tree_scale)
+		# Mesh origin is centered, so lift by half the height onto the ground.
+		_landmark("res://assets/models/tree_tripo.glb", p + Vector3(0, tree_scale * 0.5, 0), item[1], tree_scale)
 		_collider(p + Vector3(0, 1.8, 0), Vector3(0.7, 3.6, 0.7))
 	# Blob bushes stay hidden. Spawns, pickups, and the 7.6 m square stay clear.
 	_nature("res://assets/models/rock.glb", Vector3(11, 0, -26), 20.0, 0.7)
@@ -787,33 +778,6 @@ func _spawns() -> void:
 		Vector3(16, 0.2, 10),
 		Vector3(-14, 0.2, -12),
 	]
-
-
-func _kit_mesh(path: String, at: Vector3, yaw: float, scale: float) -> Node3D:
-	var packed: PackedScene = load(path)
-	var node: Node3D = packed.instantiate()
-	node.position = at
-	node.rotation_degrees.y = yaw
-	node.scale = Vector3.ONE * scale
-	add_child(node)
-	return node
-
-
-func _shade_kit_unshaded(node: Node) -> void:
-	# Night lighting drops the cream tank into the sky. Keep each surface color and read it unshaded.
-	if node is MeshInstance3D:
-		var mesh_node := node as MeshInstance3D
-		if mesh_node.mesh != null:
-			for i in mesh_node.mesh.get_surface_count():
-				var src := mesh_node.get_active_material(i)
-				if src is BaseMaterial3D:
-					var mat := (src as BaseMaterial3D).duplicate() as BaseMaterial3D
-					mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-					mat.emission_enabled = false
-					mesh_node.set_surface_override_material(i, mat)
-		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for child in node.get_children():
-		_shade_kit_unshaded(child)
 
 
 func _model(path: String, at: Vector3, yaw: float) -> Node3D:
