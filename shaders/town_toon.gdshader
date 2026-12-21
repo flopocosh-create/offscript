@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back, diffuse_toon, specular_disabled;
+render_mode cull_disabled, diffuse_toon, specular_schlick_ggx;
 
 uniform vec4 albedo : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform sampler2D albedo_tex : source_color, hint_default_white;
@@ -7,9 +7,12 @@ uniform float use_texture = 0.0;
 uniform float uv_scale = 1.0;
 uniform float use_triplanar = 0.0;
 uniform float use_world_uv = 0.0;
-uniform float shade_floor = 0.34;
-uniform float rim_strength = 0.12;
+uniform float shade_floor = 0.22;
+uniform float rim_strength = 0.18;
 uniform float glow = 0.0;
+uniform float use_alpha = 0.0;
+uniform float sheen = 0.0;
+uniform vec4 shadow_tint : source_color = vec4(0.42, 0.36, 0.48, 1.0);
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -38,28 +41,41 @@ void fragment() {
 			// Ground planes keep one texel size in metres, so long roads do not stretch.
 			base *= texture(albedo_tex, world_pos.xz * uv_scale).rgb;
 		} else {
-			base *= texture(albedo_tex, UV * uv_scale).rgb;
+			vec4 painted = texture(albedo_tex, UV * uv_scale);
+			if (use_alpha > 0.5 && painted.a < 0.4) {
+				discard;
+			}
+			base *= painted.rgb;
 		}
 	}
 	ALBEDO = base;
-	ROUGHNESS = 1.0;
-	METALLIC = 0.0;
-	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4);
-	EMISSION = base * glow + vec3(rim * rim_strength * 0.04);
+	ROUGHNESS = mix(0.92, 0.38, sheen);
+	METALLIC = sheen * 0.35;
+	SPECULAR = 0.18 + sheen * 0.45;
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
+	vec3 ivory_rim = vec3(0.96, 0.9, 0.78) * rim * rim_strength;
+	EMISSION = base * glow + ivory_rim;
 }
 
 void light() {
 	float ndotl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
-	float lit = smoothstep(0.0, 0.92, ndotl);
+	float lit = smoothstep(0.0, 0.95, ndotl);
 	float band = shade_floor;
-	if (lit > 0.78) {
+	if (lit > 0.8) {
 		band = 1.0;
-	} else if (lit > 0.5) {
-		band = mix(0.72, 1.0, (lit - 0.5) / 0.28);
-	} else if (lit > 0.24) {
-		band = mix(0.5, 0.72, (lit - 0.24) / 0.26);
+	} else if (lit > 0.52) {
+		band = mix(0.68, 1.0, (lit - 0.52) / 0.28);
+	} else if (lit > 0.22) {
+		band = mix(0.38, 0.68, (lit - 0.22) / 0.3);
 	} else {
-		band = mix(shade_floor, 0.5, lit / 0.24);
+		band = mix(shade_floor, 0.38, lit / 0.22);
 	}
-	DIFFUSE_LIGHT += band * ATTENUATION * LIGHT_COLOR * ALBEDO;
+	// Cool ink in the shade, warm lamp light on the lit face.
+	vec3 shade = mix(shadow_tint.rgb, vec3(1.0), band);
+	DIFFUSE_LIGHT += shade * ATTENUATION * LIGHT_COLOR * ALBEDO;
+	if (sheen > 0.01) {
+		vec3 half_v = normalize(LIGHT + VIEW);
+		float spec = pow(clamp(dot(NORMAL, half_v), 0.0, 1.0), mix(18.0, 48.0, sheen));
+		SPECULAR_LIGHT += spec * sheen * ATTENUATION * LIGHT_COLOR * 0.35;
+	}
 }

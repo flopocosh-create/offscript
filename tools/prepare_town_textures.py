@@ -237,7 +237,7 @@ def main():
     os.makedirs(ROOT, exist_ok=True)
     # Palette from the Pleasantville sheet: cream, dusty rose, muted blue, mustard, olive, charcoal.
     clapboard(os.path.join(ROOT, "clapboard_cream.png"), (232, 214, 186))
-    clapboard(os.path.join(ROOT, "clapboard_rose.png"), (196, 142, 138))
+    clapboard(os.path.join(ROOT, "clapboard_rose.png"), (186, 150, 138))
     clapboard(os.path.join(ROOT, "clapboard_blue.png"), (132, 156, 172))
     clapboard(os.path.join(ROOT, "clapboard_mustard.png"), (196, 164, 96))
     convert("bricks/1024/bricks_red_running_01_1024.png", "brick.png", (0.62, 0.38, 0.32), 0.35)

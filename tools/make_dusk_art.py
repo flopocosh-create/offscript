@@ -73,16 +73,20 @@ def dusk_sky(width=2048, height=1024):
         v = y / (height - 1)
         for x in range(width):
             u = x / width
-            # Deep indigo overhead, violet mid-sky, rose and peach at the horizon.
-            if v < 0.38:
-                t = v / 0.38
-                r, g, b = mix(28, 72, t), mix(24, 48, t), mix(62, 98, t)
-            elif v < 0.52:
-                t = (v - 0.38) / 0.14
-                r, g, b = mix(72, 168, t), mix(48, 92, t), mix(98, 118, t)
+            # Street cameras see the panorama equator, so the violet dusk has to sit there.
+            # Peach stays on the horizon line under it.
+            if v < 0.34:
+                t = v / 0.34
+                r, g, b = mix(48, 78, t), mix(42, 62, t), mix(92, 118, t)
+            elif v < 0.50:
+                t = (v - 0.34) / 0.16
+                r, g, b = mix(78, 118, t), mix(62, 78, t), mix(118, 132, t)
+            elif v < 0.60:
+                t = (v - 0.50) / 0.10
+                r, g, b = mix(118, 196, t), mix(78, 128, t), mix(132, 118, t)
             else:
-                t = min(1.0, (v - 0.52) / 0.28)
-                r, g, b = mix(168, 92, t), mix(92, 62, t), mix(118, 78, t)
+                t = min(1.0, (v - 0.60) / 0.22)
+                r, g, b = mix(196, 92, t), mix(128, 64, t), mix(118, 78, t)
             # Low sun glow on one horizon, cooler shadow opposite.
             sun = math.exp(-((u - 0.22) ** 2) / 0.035) * math.exp(-((v - 0.50) ** 2) / 0.012)
             r += sun * 70
@@ -114,12 +118,12 @@ def dusk_sky(width=2048, height=1024):
                 if v > cy:
                     under = max(under, puff * 0.85)
             crown = min(1.0, bank * 1.35)
-            r = mix(r, 228, crown)
-            g = mix(g, 176, crown)
-            b = mix(b, 168, crown * 0.85)
-            r = mix(r, 196, under * 0.55)
-            g = mix(g, 118, under * 0.55)
-            b = mix(b, 132, under * 0.4)
+            r = mix(r, 214, crown)
+            g = mix(g, 168, crown)
+            b = mix(b, 176, crown)
+            r = mix(r, 168, under * 0.4)
+            g = mix(g, 112, under * 0.4)
+            b = mix(b, 128, under * 0.35)
             i = (y * width + x) * 4
             rgba[i] = clamp_byte(r)
             rgba[i + 1] = clamp_byte(g)
@@ -211,11 +215,259 @@ def leaf_card(width=256, height=256):
     return rgba
 
 
+def mascot_face(size=512):
+    """Painted sheet face: cream oval, pie eyes, small nose, wide grin."""
+    rgba = bytearray(size * size * 4)
+    cx = cy = (size - 1) * 0.5
+    for y in range(size):
+        for x in range(size):
+            dx = (x - cx) / (size * 0.46)
+            dy = (y - cy) / (size * 0.44)
+            dist = math.sqrt(dx * dx + dy * dy)
+            i = (y * size + x) * 4
+            if dist > 1.02:
+                continue
+            edge = max(0.0, min(1.0, (1.02 - dist) / 0.035))
+            shade = 0.94 + 0.06 * (1.0 - dist)
+            r, g, b = 232 * shade, 214 * shade, 186 * shade
+            # Soft cheek warmth.
+            cheek = math.exp(-((dx + 0.42) ** 2) / 0.03) + math.exp(-((dx - 0.42) ** 2) / 0.03)
+            cheek *= math.exp(-((dy - 0.08) ** 2) / 0.025)
+            r = mix(r, 214, cheek * 0.35)
+            g = mix(g, 168, cheek * 0.28)
+
+            def eye_white(ex):
+                return (dx - ex) ** 2 / 0.055 + (dy + 0.16) ** 2 / 0.07
+
+            def pie(ex):
+                ang = math.atan2(-(dy + 0.16), dx - ex)
+                rad = math.sqrt((dx - ex) ** 2 / 0.055 + (dy + 0.16) ** 2 / 0.07)
+                return rad < 1.0 and 0.15 < ang < 1.45
+
+            ink = False
+            cream_eye = eye_white(-0.28) < 1.0 or eye_white(0.28) < 1.0
+            if cream_eye:
+                r, g, b = 246, 238, 220
+            pupil = (dx + 0.28) ** 2 / 0.012 + (dy + 0.14) ** 2 / 0.016 < 1.0
+            pupil = pupil or (dx - 0.28) ** 2 / 0.012 + (dy + 0.14) ** 2 / 0.016 < 1.0
+            if pie(-0.28) or pie(0.28) or pupil:
+                ink = True
+            if dx * dx / 0.012 + (dy - 0.02) ** 2 / 0.01 < 1.0:
+                ink = True
+            grin = abs(dy - (0.30 - dx * dx * 0.62))
+            if grin < 0.07 and abs(dx) < 0.50 and dy > 0.06:
+                ink = True
+            # Teeth sit inside the grin.
+            tooth = abs(dy - 0.24) < 0.045 and abs(dx) < 0.26 and grin < 0.11
+            if tooth:
+                r, g, b = 244, 232, 210
+                ink = False
+            if ink:
+                r, g, b = 26, 16, 14
+            rgba[i] = clamp_byte(r)
+            rgba[i + 1] = clamp_byte(g)
+            rgba[i + 2] = clamp_byte(b)
+            rgba[i + 3] = clamp_byte(edge * 255)
+    return rgba
+
+
+def clapboard(color, boards=16, size=512):
+    """Painted siding: warm boards, ink seams, slight board-to-board drift."""
+    rgb = bytearray(size * size * 4)
+    board_h = size / boards
+    for y in range(size):
+        board = int(y / board_h)
+        local = y - board * board_h
+        seam = local < 2.2 or local > board_h - 2.4
+        drift = 0.92 + 0.08 * ((board * 17) % 5) / 5.0
+        for x in range(size):
+            grain = 0.97 + 0.03 * fbm(x * 0.04, y * 0.08, 4.0, 3)
+            shade = drift * grain
+            if seam:
+                shade *= 0.42
+            # Soft board crown so siding catches light instead of reading as flat stripes.
+            crown = 1.0 - abs((local / board_h) - 0.45) * 0.18
+            shade *= crown
+            i = (y * size + x) * 4
+            rgb[i] = clamp_byte(color[0] * shade)
+            rgb[i + 1] = clamp_byte(color[1] * shade)
+            rgb[i + 2] = clamp_byte(color[2] * shade)
+            rgb[i + 3] = 255
+    return rgb
+
+
+def painted_street(size=1024):
+    """Irregular dusk cobbles: dusty stone, ink joints, no brick courses."""
+    rgba = bytearray(size * size * 4)
+    cells = 14
+    for y in range(size):
+        for x in range(size):
+            gx = x / size * cells
+            gy = y / size * cells
+            warp_x = (fbm(x * 0.018, y * 0.018, 2.4, 4) - 0.5) * 0.55
+            warp_y = (fbm(x * 0.018, y * 0.018, 6.1, 4) - 0.5) * 0.55
+            cx = math.floor(gx + warp_x)
+            cy = math.floor(gy + warp_y)
+            fx = gx + warp_x - cx
+            fy = gy + warp_y - cy
+            # Distance to the nearest jittered cell edge.
+            edge = min(fx, 1.0 - fx, fy, 1.0 - fy)
+            edge += (fbm(x * 0.08, y * 0.08, 9.0, 2) - 0.5) * 0.04
+            tone = hash2(cx, cy, 3.0)
+            grain = fbm(x * 0.06, y * 0.06, 8.0, 3)
+            r = 118 + tone * 36 + grain * 14
+            g = 96 + tone * 28 + grain * 10
+            b = 88 + tone * 22 + grain * 8
+            if edge < 0.035:
+                r, g, b = 28, 22, 24
+            elif edge < 0.07:
+                r *= 0.62
+                g *= 0.6
+                b *= 0.62
+            i = (y * size + x) * 4
+            rgba[i] = clamp_byte(r)
+            rgba[i + 1] = clamp_byte(g)
+            rgba[i + 2] = clamp_byte(b)
+            rgba[i + 3] = 255
+    return rgba
+
+
+def fountain_stone(size=512):
+    """Weathered ivory-grey stone for the fountain and curbs."""
+    rgba = bytearray(size * size * 4)
+    for y in range(size):
+        for x in range(size):
+            grain = fbm(x * 0.04, y * 0.04, 5.0, 4)
+            pit = fbm(x * 0.12, y * 0.12, 11.0, 3)
+            shade = 0.82 + grain * 0.16 - max(0.0, pit - 0.62) * 0.25
+            i = (y * size + x) * 4
+            rgba[i] = clamp_byte(176 * shade)
+            rgba[i + 1] = clamp_byte(162 * shade)
+            rgba[i + 2] = clamp_byte(146 * shade)
+            rgba[i + 3] = 255
+    return rgba
+
+
+def night_sky(width=2048, height=1024):
+    """Night panorama: ink zenith, fogged horizon, sparse stars."""
+    rgba = bytearray(width * height * 4)
+    for y in range(height):
+        v = y / (height - 1)
+        for x in range(width):
+            u = x / width
+            if v < 0.42:
+                t = v / 0.42
+                r, g, b = mix(8, 16, t), mix(10, 16, t), mix(22, 32, t)
+            elif v < 0.58:
+                t = (v - 0.42) / 0.16
+                r, g, b = mix(16, 38, t), mix(16, 28, t), mix(32, 40, t)
+            else:
+                t = min(1.0, (v - 0.58) / 0.3)
+                r, g, b = mix(38, 18, t), mix(28, 14, t), mix(40, 20, t)
+            # Fog bank along the street horizon.
+            fog = math.exp(-((v - 0.56) ** 2) / 0.012)
+            r = mix(r, 52, fog * 0.45)
+            g = mix(g, 42, fog * 0.4)
+            b = mix(b, 48, fog * 0.35)
+            star = hash2(math.floor(u * 420.0), math.floor(v * 220.0), 4.0)
+            if v < 0.46 and star > 0.992:
+                spark = (star - 0.992) / 0.008
+                r += 180 * spark
+                g += 170 * spark
+                b += 150 * spark
+            i = (y * width + x) * 4
+            rgba[i] = clamp_byte(r)
+            rgba[i + 1] = clamp_byte(g)
+            rgba[i + 2] = clamp_byte(b)
+            rgba[i + 3] = 255
+    return rgba
+
+
+def wet_cobble(size=1024):
+    """Irregular wet cobbles. Joints stay dark so lamp highlights can sit on the stones."""
+    rgba = bytearray(size * size * 4)
+    rows = 18
+    row_h = size / rows
+    for y in range(size):
+        row = int(y / row_h)
+        local_y = (y / row_h) - row
+        shift = 0.5 if row % 2 else 0.0
+        stones = 12 + (row % 2)
+        stone_w = size / stones
+        for x in range(size):
+            sx = x / stone_w + shift
+            col = math.floor(sx)
+            local_x = sx - col
+            # Round the stone corners and jitter the joint so the street is not a tile grid.
+            jx = (hash2(col, row, 1.7) - 0.5) * 0.08
+            jy = (hash2(col, row, 4.2) - 0.5) * 0.08
+            dx = abs(local_x - 0.5 - jx) * 2.0
+            dy = abs(local_y - 0.5 - jy) * 2.0
+            edge = max(dx, dy)
+            tone = hash2(col, row, 3.0)
+            grain = fbm(x * 0.08, y * 0.08, 8.0, 3)
+            wet = 0.55 + 0.45 * fbm(x * 0.012, y * 0.012, 1.4, 3)
+            lift = 1.0 - edge * 0.18
+            r = (72 + tone * 32 + grain * 12) * lift * (0.74 + 0.26 * wet)
+            g = (66 + tone * 28 + grain * 10) * lift * (0.74 + 0.26 * wet)
+            b = (64 + tone * 24 + grain * 9) * lift * (0.74 + 0.26 * wet)
+            # Tight joints. Wide black gaps made the street read as dots.
+            joint = max(dx, dy * 0.92)
+            if joint > 0.9:
+                r, g, b = 16, 14, 15
+            elif joint > 0.78:
+                r *= 0.55
+                g *= 0.52
+                b *= 0.54
+            i = (y * size + x) * 4
+            rgba[i] = clamp_byte(r)
+            rgba[i + 1] = clamp_byte(g)
+            rgba[i + 2] = clamp_byte(b)
+            rgba[i + 3] = 255
+    return rgba
+
+
+def night_wall(size=512):
+    """Charcoal masonry with ivory mortar, for the night street facades."""
+    rgba = bytearray(size * size * 4)
+    brick_h = 28
+    brick_w = 64
+    for y in range(size):
+        row = y // brick_h
+        local_y = y % brick_h
+        shift = (brick_w // 2) if row % 2 else 0
+        for x in range(size):
+            local_x = (x + shift) % brick_w
+            mortar = local_y < 2 or local_x < 2
+            tone = 0.78 + 0.22 * hash2(x // brick_w, row, 2.0)
+            grain = fbm(x * 0.08, y * 0.08, 3.0, 3)
+            if mortar:
+                r, g, b = 132, 120, 108
+            else:
+                shade = tone * (0.86 + grain * 0.14)
+                r, g, b = 92 * shade, 78 * shade, 74 * shade
+            i = (y * size + x) * 4
+            rgba[i] = clamp_byte(r)
+            rgba[i + 1] = clamp_byte(g)
+            rgba[i + 2] = clamp_byte(b)
+            rgba[i + 3] = 255
+    return rgba
+
+
 def main():
     os.makedirs(ROOT, exist_ok=True)
     write_png(os.path.join(ROOT, "dusk_sky.png"), 2048, 1024, dusk_sky())
     write_png(os.path.join(ROOT, "moon_face.png"), 512, 512, moon_face())
     write_png(os.path.join(ROOT, "leaf_card.png"), 256, 256, leaf_card())
+    write_png(os.path.join(ROOT, "mascot_face.png"), 512, 512, mascot_face())
+    write_png(os.path.join(ROOT, "clapboard_cream.png"), 512, 512, clapboard((232, 214, 184)))
+    write_png(os.path.join(ROOT, "clapboard_rose.png"), 512, 512, clapboard((214, 164, 142)))
+    write_png(os.path.join(ROOT, "clapboard_blue.png"), 512, 512, clapboard((138, 162, 176)))
+    write_png(os.path.join(ROOT, "painted_street.png"), 1024, 1024, painted_street())
+    write_png(os.path.join(ROOT, "fountain_stone.png"), 512, 512, fountain_stone())
+    write_png(os.path.join(ROOT, "night_sky.png"), 2048, 1024, night_sky())
+    write_png(os.path.join(ROOT, "wet_cobble.png"), 1024, 1024, wet_cobble())
+    write_png(os.path.join(ROOT, "night_wall.png"), 512, 512, night_wall())
 
 
 if __name__ == "__main__":

@@ -18,5 +18,6 @@ void fragment() {
 void light() {
 	float ndotl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 	float band = mix(shade_floor, 1.0, smoothstep(0.05, 0.85, ndotl));
-	DIFFUSE_LIGHT += band * ATTENUATION * LIGHT_COLOR * ALBEDO;
+	vec3 shade = mix(vec3(0.4, 0.36, 0.42), vec3(1.0), band);
+	DIFFUSE_LIGHT += shade * ATTENUATION * LIGHT_COLOR * ALBEDO;
 }

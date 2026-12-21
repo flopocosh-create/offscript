@@ -20,6 +20,9 @@ func _initialize() -> void:
 	await _shot(cam, Vector3(48.5, 1.8, 18.5), Vector3(40, 7.4, 8), "/tmp/pleasantville_water_tower.png")
 	await _shot(cam, Vector3(1.6, 1.85, 21.4), Vector3(-0.3, 2.5, -3.4), "/tmp/pleasantville_overview.png")
 	await _shot(cam, Vector3(-18, 16, 28), Vector3(2, 2.0, -4), "/tmp/pleasantville_aerial.png")
+	await _shot(cam, Vector3(0.2, 1.62, 21.2), Vector3(0.0, 3.6, 3.2), "/tmp/pleasantville_night_street.png")
+	await _shot(cam, Vector3(-18.8, 1.7, 17.6), Vector3(-30, 3.0, 14), "/tmp/pleasantville_night_diner.png")
+	await _shot(cam, Vector3(0.2, 1.7, -16.8), Vector3(0.1, 4.6, -32.4), "/tmp/pleasantville_night_theatre.png")
 	print("PLEASANTVILLE_CAPTURE_OK")
 	quit(0)
 
