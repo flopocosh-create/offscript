@@ -235,6 +235,13 @@ func _initialize() -> void:
 func _capture_impact(player: Node, stand: Vector3, aim_at: Vector3, shot_name: String) -> void:
 	player.global_position = stand
 	player.velocity = Vector3.ZERO
+	# Settle onto the floor before aiming. A shot fired from the spawn height
+	# lands above the crosshair once the camera drops.
+	for i in 12:
+		await physics_frame
+		if player.is_on_floor() and abs(player.global_position.y) < 0.05:
+			break
+	await physics_frame
 	var from: Vector3 = player.eye_position()
 	var delta: Vector3 = aim_at - from
 	player.yaw = atan2(-delta.x, -delta.z)
