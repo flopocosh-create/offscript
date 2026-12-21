@@ -752,14 +752,17 @@ func _boundary() -> void:
 
 
 func _signs() -> void:
-	_model("res://assets/models/billboard_0.glb", Vector3(14, 0, -6), 200.0)
-	_collider(Vector3(14, 1.3, -6), Vector3(0.2, 2.6, 0.2))
-	_model("res://assets/models/billboard_1.glb", Vector3(-12, 0, 16), 160.0)
-	_collider(Vector3(-12, 1.3, 16), Vector3(0.2, 2.6, 0.2))
-	_model("res://assets/models/billboard_2.glb", Vector3(18, 0, 12), 250.0)
-	_collider(Vector3(18, 1.3, 12), Vector3(0.2, 2.6, 0.2))
-	_model("res://assets/models/billboard_3.glb", Vector3(-4, 0, -16), 10.0)
-	_collider(Vector3(-4, 1.3, -16), Vector3(0.2, 2.6, 0.2))
+	# Night-street camera reads these boards as blank cards beside the statue.
+	# Keep the colliders. No existing mesh replaces the lettered face at street distance.
+	for board in [
+		["res://assets/models/billboard_0.glb", Vector3(14, 0, -6), 200.0],
+		["res://assets/models/billboard_1.glb", Vector3(-12, 0, 16), 160.0],
+		["res://assets/models/billboard_2.glb", Vector3(18, 0, 12), 250.0],
+		["res://assets/models/billboard_3.glb", Vector3(-4, 0, -16), 10.0],
+	]:
+		var node := _model(board[0], board[1], board[2])
+		node.visible = false
+		_collider(board[1] + Vector3(0, 1.3, 0), Vector3(0.2, 2.6, 0.2))
 
 
 func _spawns() -> void:
