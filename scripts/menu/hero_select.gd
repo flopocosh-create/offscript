@@ -82,10 +82,11 @@ static func present(menu: Control) -> void:
 
 	var root := MarginContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("margin_left", 28)
-	root.add_theme_constant_override("margin_right", 36)
-	root.add_theme_constant_override("margin_top", 28)
-	root.add_theme_constant_override("margin_bottom", 22)
+	root.clip_contents = true
+	root.add_theme_constant_override("margin_left", 24)
+	root.add_theme_constant_override("margin_right", 28)
+	root.add_theme_constant_override("margin_top", 26)
+	root.add_theme_constant_override("margin_bottom", 34)
 	menu.add_child(root)
 
 	var column := VBoxContainer.new()
@@ -108,7 +109,7 @@ static func present(menu: Control) -> void:
 static func _header(menu: Control) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	row.custom_minimum_size = Vector2(0, 72)
+	row.custom_minimum_size = Vector2(0, 64)
 
 	var mark := Label.new()
 	mark.text = "OFFSCRIPT"
@@ -177,7 +178,7 @@ static func _roster_strip(menu: Control) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.custom_minimum_size = Vector2(0, 148)
+	row.custom_minimum_size = Vector2(0, 142)
 	row.size_flags_vertical = Control.SIZE_SHRINK_END
 	for hero_name in ROSTER:
 		row.add_child(_strip_card(menu, str(hero_name)))
@@ -191,7 +192,7 @@ static func _roster_strip(menu: Control) -> Control:
 static func _strip_card(menu: Control, hero_name: String) -> Button:
 	var selected := Game.hero == hero_name
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(112, 140)
+	button.custom_minimum_size = Vector2(104, 136)
 	button.clip_contents = true
 	button.focus_mode = Control.FOCUS_NONE
 	button.flat = true
@@ -213,7 +214,7 @@ static func _strip_card(menu: Control, hero_name: String) -> Button:
 	portrait.offset_left = 10
 	portrait.offset_top = 10
 	portrait.offset_right = -10
-	portrait.offset_bottom = -38
+	portrait.offset_bottom = -36
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -223,9 +224,10 @@ static func _strip_card(menu: Control, hero_name: String) -> Button:
 	name.text = hero_name.to_upper()
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	name.offset_top = -34
-	name.offset_bottom = -6
+	name.offset_top = -32
+	name.offset_bottom = -4
 	UiKit.style_label(name, 22, false, false)
+	name.add_theme_constant_override("outline_size", 4)
 	if UiKit.font_number:
 		name.add_theme_font_override("font", UiKit.font_number)
 	name.add_theme_color_override("font_color", UiKit.BRASS if selected else UiKit.CREAM)
@@ -405,10 +407,14 @@ static func _preview(hero_name: String) -> Control:
 	badge.text = _preview_badge(hero_name)
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	badge.offset_top = -42
-	badge.offset_bottom = -10
-	UiKit.style_label(badge, 15, false, false)
-	badge.add_theme_color_override("font_color", UiKit.BRASS)
+	badge.offset_top = -52
+	badge.offset_bottom = -12
+	UiKit.style_label(badge, 28, false, false)
+	if UiKit.font_number:
+		badge.add_theme_font_override("font", UiKit.font_number)
+	badge.add_theme_color_override("font_color", Color(0.98, 0.86, 0.52))
+	badge.add_theme_constant_override("outline_size", 6)
+	badge.add_theme_color_override("font_outline_color", Color(0.02, 0.015, 0.01))
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(badge)
 	return stage
@@ -571,7 +577,7 @@ static func _reel_over_patch_cross(pivot: Node3D) -> void:
 static func _dossier(hero_name: String, category: String) -> Control:
 	var kit: Dictionary = Heroes.kit(hero_name)
 	var plate := PanelContainer.new()
-	plate.custom_minimum_size = Vector2(460, 0)
+	plate.custom_minimum_size = Vector2(560, 0)
 	plate.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	plate.add_theme_stylebox_override("panel", UiKit.chrome_panel_ivory())
 
@@ -581,7 +587,7 @@ static func _dossier(hero_name: String, category: String) -> Control:
 
 	var name := Label.new()
 	name.text = hero_name.to_upper()
-	UiKit.style_label(name, 52, true, true)
+	UiKit.style_label(name, 44, true, true)
 	col.add_child(name)
 
 	var role := Label.new()
@@ -599,7 +605,8 @@ static func _dossier(hero_name: String, category: String) -> Control:
 	col.add_child(blurb)
 
 	var stats := Label.new()
-	stats.text = "HEALTH  %d      SPEED  %.1f\nMAG  %d      %s" % [int(kit.health), float(kit.speed), int(kit.mag), str(kit.gun).to_upper()]
+	stats.text = "HEALTH %d    SPEED %.1f    MAG %d    %s" % [int(kit.health), float(kit.speed), int(kit.mag), str(kit.gun).to_upper()]
+	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiKit.style_label(stats, 32, false, true)
 	if UiKit.font_number:
 		stats.add_theme_font_override("font", UiKit.font_number)
@@ -619,7 +626,7 @@ static func _dossier(hero_name: String, category: String) -> Control:
 static func _ability_row(key: String, ability_name: String) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	row.custom_minimum_size = Vector2(0, 98)
+	row.custom_minimum_size = Vector2(0, 74)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 
 	var slot := Control.new()
