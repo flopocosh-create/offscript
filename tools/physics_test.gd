@@ -236,15 +236,19 @@ func _test_bay_roof(match_node: Node) -> void:
 	await physics_frame
 	Input.action_release("jump")
 	var peak: float = player.global_position.y
+	var cam_peak: float = player.camera.global_position.y
 	for i in 24:
 		await physics_frame
 		peak = max(peak, player.global_position.y)
+		cam_peak = max(cam_peak, player.camera.global_position.y)
 	var top: float = peak + 1.38
-	print("BAY_ROOF under=", player.global_position, " ray=", not hit.is_empty(), " peak=", peak, " top=", top)
+	print("BAY_ROOF under=", player.global_position, " ray=", not hit.is_empty(), " peak=", peak, " top=", top, " cam=", cam_peak)
 	if hit.is_empty():
 		_fail("bay roof has no collision")
 	elif top > 2.81:
 		_fail("jump passed through the bay roof, top=%.2f" % top)
+	elif cam_peak >= 2.81:
+		_fail("camera passed through the bay roof, cam=%.2f" % cam_peak)
 	else:
 		print("BAY_ROOF_OK")
 

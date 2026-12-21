@@ -265,6 +265,7 @@ func _physics_process(delta: float) -> void:
 
 	_try_abilities()
 	_move(delta)
+	_keep_camera_under_ceiling()
 	if not is_local_player:
 		_apply_look(delta)
 	_combat()
@@ -730,8 +731,34 @@ func _step_has_footing(forward: Vector3) -> bool:
 	return true
 
 
+func _keep_camera_under_ceiling() -> void:
+	# The capsule is 1.38 m tall and the camera sits at 1.62 m, so a blocked
+	# jump can put the view through a ceiling the body cannot enter.
+	if not is_local_player or head_pivot == null or camera == null:
+		return
+	head_pivot.position.y = 1.62
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return
+	var from := global_position + Vector3(0.0, 0.4, 0.0)
+	var to := global_position + Vector3(0.0, 1.62 + camera.near + 0.04, 0.0)
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.collision_mask = 1
+	query.exclude = [get_rid()]
+	var hit: Dictionary = space.intersect_ray(query)
+	if hit.is_empty():
+		return
+	var ceiling: float = hit.position.y
+	var limit: float = ceiling - camera.near - 0.01
+	var allowed: float = limit - global_position.y
+	if allowed < 1.62:
+		head_pivot.position.y = maxf(allowed, 0.72)
+
+
 func _apply_look(delta: float) -> void:
 	rotation.y = yaw
+	if is_local_player:
+		_keep_camera_under_ceiling()
 	if head_pivot != null:
 		head_pivot.rotation.x = pitch
 	if view_gun != null:
