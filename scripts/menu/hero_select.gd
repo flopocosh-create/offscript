@@ -288,14 +288,14 @@ static func _preview(hero_name: String) -> Control:
 	environment.background_color = Color(0.07, 0.06, 0.05)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.78, 0.7, 0.56)
-	environment.ambient_light_energy = 0.85
+	environment.ambient_light_energy = 1.05
 	var world_env := WorldEnvironment.new()
 	world_env.environment = environment
 	world.add_child(world_env)
 
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees = Vector3(-38, 32, 0)
-	key.light_energy = 1.35
+	key.light_energy = 1.7
 	key.light_color = Color(1.0, 0.94, 0.82)
 	world.add_child(key)
 
@@ -308,9 +308,10 @@ static func _preview(hero_name: String) -> Control:
 	var pivot := Node3D.new()
 	pivot.name = "PreviewPivot"
 	world.add_child(pivot)
-	FigureBuilder.add_hero(pivot, hero_name)
-	if hero_name == "Patch":
-		_reel_over_patch_cross(pivot)
+	if not _add_tripo_preview(pivot, hero_name):
+		FigureBuilder.add_hero(pivot, hero_name)
+		if hero_name == "Patch":
+			_reel_over_patch_cross(pivot)
 	pivot.rotation_degrees.y = 0.0
 
 	var camera := Camera3D.new()
@@ -321,6 +322,7 @@ static func _preview(hero_name: String) -> Control:
 		camera.look_at(Vector3(0.0, 1.05, 0.0))
 	)
 
+	# Keep the label until the preview mesh matches the hero sheet.
 	var badge := Label.new()
 	badge.text = "PLACEHOLDER MODEL"
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -332,6 +334,22 @@ static func _preview(hero_name: String) -> Control:
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(badge)
 	return stage
+
+
+static func _add_tripo_preview(pivot: Node3D, hero_name: String) -> bool:
+	var path := "res://assets/ui/preview/%s.glb" % hero_name.to_lower()
+	if not ResourceLoader.exists(path):
+		return false
+	var packed: PackedScene = load(path)
+	if packed == null:
+		return false
+	var figure: Node3D = packed.instantiate()
+	figure.name = "Figure"
+	# Studio export is unit height. Scale it into the existing preview camera.
+	figure.scale = Vector3(2.2, 2.2, 2.2)
+	figure.rotation_degrees.y = -90.0
+	pivot.add_child(figure)
+	return true
 
 
 static func _reel_over_patch_cross(pivot: Node3D) -> void:
