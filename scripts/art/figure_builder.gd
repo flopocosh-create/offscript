@@ -110,6 +110,23 @@ static func apply_look(node: Node, outlined := true) -> void:
 		apply_look(child, outlined)
 
 
+static func _matte_hero(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mesh_node := node as MeshInstance3D
+		var src: Material = null
+		if mesh_node.material_override != null:
+			src = mesh_node.material_override
+		elif mesh_node.mesh != null and mesh_node.mesh.get_surface_count() > 0:
+			src = mesh_node.mesh.surface_get_material(0)
+		if src is BaseMaterial3D and (src as BaseMaterial3D).albedo_texture != null:
+			var matte := ShaderMaterial.new()
+			matte.shader = load("res://shaders/hero_matte.gdshader")
+			matte.set_shader_parameter("albedo_tex", (src as BaseMaterial3D).albedo_texture)
+			mesh_node.material_override = matte
+	for child in node.get_children():
+		_matte_hero(child)
+
+
 static func instance_model(path: String) -> Node3D:
 	var packed: PackedScene = load(path)
 	var node: Node3D = packed.instantiate()
@@ -124,9 +141,10 @@ static func add_hero(parent: Node3D, hero_name: String) -> void:
 	var figure := instance_model(path)
 	figure.name = "Figure"
 	parent.add_child(figure)
+	_matte_hero(figure)
 	# These bodies are closer to the sheets than the old primitives, and the
 	# faces still miss. Keep the label until a later pass matches the sheets.
-	if hero_name in ["Patch", "Boiler", "Brute", "Smudge", "Hush", "Jinx", "Hex", "Static"]:
+	if hero_name in ["Racket", "Patch", "Boiler", "Brute", "Smudge", "Hush", "Jinx", "Hex", "Static"]:
 		var plate := Label3D.new()
 		plate.name = "UnfinishedLabel"
 		plate.text = "UNFINISHED"
@@ -160,7 +178,9 @@ static func add_viewmodel(camera: Camera3D, gun_name: String) -> Node3D:
 		# pushes gold, black, and ivory back up so they still read there.
 		if path.ends_with("view_tommy.glb"):
 			_grade_racketeer(model)
-		# Blender viewmodels face -Y; after glTF Y-up that is Godot -Z, the camera forward.
+		elif path.ends_with("view_patch.glb") or path.ends_with("view_static.glb"):
+			_matte_hero(model)
+		# Installed viewmodels face Godot -Z, the camera forward.
 		gun.add_child(model)
 		var motion: Node3D = load("res://scripts/art/viewmodel_motion.gd").new()
 		motion.name = "Motion"
