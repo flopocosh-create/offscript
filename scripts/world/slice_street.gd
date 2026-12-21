@@ -126,18 +126,11 @@ func _sidewalk(at: Vector3, size: Vector2) -> void:
 	var plane := PlaneMesh.new()
 	plane.size = size
 	walk.mesh = plane
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = load("res://assets/textures/sidewalk.png")
-	mat.albedo_color = Color(0.62, 0.58, 0.52)
-	mat.roughness = 0.92
-	mat.metallic = 0.0
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	# Plane UVs stretch one tile across the whole walk. World tiling keeps the
-	# concrete grain readable when the camera stands on the sidewalk.
-	mat.uv1_triplanar = true
-	mat.uv1_world_triplanar = true
-	mat.uv1_scale = Vector3(0.55, 0.55, 0.55)
-	mat.texture_repeat = true
+	# Compatibility flattens the old triplanar sidewalk into a tan wash.
+	# World-space grain keeps the concrete readable from the street.
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/sidewalk.gdshader")
+	mat.set_shader_parameter("albedo_tex", load("res://assets/textures/sidewalk.png"))
 	walk.material_override = mat
 	walk.position = at
 	add_child(walk)
@@ -183,7 +176,8 @@ func _place_block() -> void:
 	# Stand-ins sit in the open lane. A low fill keeps the imported bodies off black.
 	_wash(Vector3(0.1, 2.6, 7.0), 2.1, 8.5, Color(0.92, 0.84, 0.72))
 
-	_prop("res://assets/models/tree_tripo.glb", Vector3(-8.5, 0, 13.4), 5.4, 15.0)
+	# Sidestep ends near the left curb. Keep this trunk off that play view.
+	_prop("res://assets/models/tree_tripo.glb", Vector3(-11.15, 0, 11.6), 5.4, 15.0)
 	_prop("res://assets/models/tree_tripo.glb", Vector3(8.6, 0, 13.8), 5.2, -20.0)
 	_prop("res://assets/models/tree_tripo.glb", Vector3(-8.4, 0, -12.8), 5.4, 25.0)
 	_prop("res://assets/models/tree_tripo.glb", Vector3(8.6, 0, -15.4), 5.2, -30.0)
