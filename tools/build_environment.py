@@ -48,6 +48,7 @@ def palette():
         "Metal": mat("Metal", (0.32, 0.31, 0.3)),
         "Glow": mat("Glow", (0.96, 0.86, 0.55)),
         "Accent": mat("Accent", (0.72, 0.28, 0.26)),
+        "Truck": mat("Truck", (0.46, 0.16, 0.14)),
         "Stone": mat("Stone", (0.58, 0.54, 0.46)),
         "Leaf": mat("Leaf", (0.34, 0.42, 0.24)),
         "Cream": mat("Cream", (0.93, 0.88, 0.76)),
@@ -122,6 +123,18 @@ def sphere(name, loc, radius, material, scale=(1, 1, 1), segments=18):
     link(obj, material)
     unwrap(obj)
     bpy.ops.object.shade_smooth()
+    return obj
+
+
+def puff(name, loc, radius, material, scale=(1, 1, 1), rot=(0, 0, 0)):
+    """Faceted leaf mass. Uneven scale and tilt keep a crown from reading as one ball."""
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=radius, location=loc, rotation=rot)
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.scale = scale
+    bpy.ops.object.transform_apply(scale=True, rotation=True)
+    link(obj, material)
+    unwrap(obj)
     return obj
 
 
@@ -298,35 +311,35 @@ def grin(root, mats, origin, width=0.42):
 
 
 def smile(root, mats, origin, width=0.62):
-    """Thick grin with a tooth row, readable on the square statue."""
+    """Wide dark grin, readable on the square statue."""
     ox, oy, oz = origin
-    for i in range(11):
-        t = (i / 10.0) * 2.0 - 1.0
+    for i in range(13):
+        t = (i / 12.0) * 2.0 - 1.0
         x = ox + t * width * 0.5
-        z = oz + (t * t) * 0.16
-        parent(sphere("Mouth", (x, oy, z), 0.055, mats["Ink"], (1.35, 0.42, 0.72), 8), root)
-    for i in range(6):
-        t = (i / 5.0) * 2.0 - 1.0
-        x = ox + t * width * 0.32
-        z = oz + 0.035 + (t * t) * 0.05
-        parent(box("Tooth", (x, oy - 0.012, z), (0.07, 0.03, 0.08), mats["Cream"], do_bevel=False), root)
+        z = oz + (t * t) * 0.18
+        parent(sphere("Mouth", (x, oy, z), 0.05, mats["Ink"], (1.55, 0.4, 0.62), 8), root)
+    for i in range(5):
+        t = (i / 4.0) * 2.0 - 1.0
+        x = ox + t * width * 0.28
+        z = oz + 0.04 + (t * t) * 0.04
+        parent(box("Tooth", (x, oy - 0.008, z), (0.05, 0.02, 0.055), mats["Cream"], do_bevel=False), root)
 
 
 def pie_eye(root, mats, loc, scale=1.0):
-    """Cream pie-cut eye with a dark wedge and pupil, facing the street (-Y)."""
+    """Round cream eye with a small upper pie cut, facing the street (-Y)."""
     x, y, z = loc
-    parent(sphere("Eye", (x, y, z), 0.2 * scale, mats["Cream"], (0.82, 0.2, 1.18), 16), root)
-    verts = [(x, y - 0.048 * scale, z)]
-    for i in range(8):
-        ang = math.radians(-62.0 + i * 16.0)
+    parent(sphere("Eye", (x, y, z), 0.2 * scale, mats["Cream"], (1.0, 0.24, 1.15), 16), root)
+    verts = [(x + 0.04 * scale, y - 0.052 * scale, z + 0.06 * scale)]
+    for i in range(5):
+        ang = math.radians(40.0 + i * 16.0)
         verts.append((
-            x + math.cos(ang) * 0.15 * scale,
-            y - 0.052 * scale,
-            z + math.sin(ang) * 0.2 * scale,
+            x + math.cos(ang) * 0.09 * scale,
+            y - 0.056 * scale,
+            z + math.sin(ang) * 0.1 * scale,
         ))
-    faces = [(0, i, i + 1) for i in range(1, 8)]
+    faces = [(0, i, i + 1) for i in range(1, 5)]
     parent(mesh_from("Pie", verts, faces, mats["Ink"]), root)
-    parent(sphere("Pupil", (x - 0.015 * scale, y - 0.062 * scale, z - 0.01 * scale), 0.048 * scale, mats["Ink"], (0.75, 0.35, 1.15), 10), root)
+    parent(sphere("Pupil", (x, y - 0.068 * scale, z - 0.02 * scale), 0.075 * scale, mats["Ink"], (0.95, 0.28, 1.1), 10), root)
 
 
 def glove(root, mats, loc, scale=1.0, wave=False):
@@ -690,38 +703,44 @@ def build_statue():
     parent(cyl("PlinthCap", (0, 0, 1.84), 0.98, 0.12, mats["Stone"], verts=20), root)
     parent(box("Plaque", (0, -0.8, 1.35), (0.78, 0.05, 0.34), mats["WallMustard"], do_bevel=False), root)
     lettering(root, "TOWN", (0, -0.9, 1.36), 0.22, mats["Letter"], max_width=0.68)
-    # Rubber-hose townsfolk from the sheet: big shoes, black hose limbs, pie eyes, bow, shorts, wave.
-    parent(sphere("ShoeL", (-0.38, -0.22, 2.08), 0.34, mats["Trim"], (1.05, 1.85, 0.62), 16), root)
-    parent(sphere("ShoeR", (0.4, -0.16, 2.08), 0.34, mats["Trim"], (1.05, 1.85, 0.62), 16), root)
-    parent(sphere("SoleL", (-0.38, -0.22, 1.92), 0.3, mats["Cream"], (1.15, 1.9, 0.2), 12), root)
-    parent(sphere("SoleR", (0.4, -0.16, 1.92), 0.3, mats["Cream"], (1.15, 1.9, 0.2), 12), root)
-    hose(root, "LegL", (-0.24, -0.02, 2.28), (-0.22, 0.0, 2.95), 0.16, mats["Trim"])
-    hose(root, "LegR", (0.26, -0.02, 2.28), (0.24, 0.0, 2.95), 0.16, mats["Trim"])
-    parent(sphere("Shorts", (0.0, 0.0, 3.08), 0.58, mats["Cream"], (1.15, 0.86, 0.7), 16), root)
-    parent(box("ShortCuffL", (-0.24, -0.04, 2.78), (0.34, 0.3, 0.12), mats["Cream"], do_bevel=False), root)
-    parent(box("ShortCuffR", (0.24, -0.04, 2.78), (0.34, 0.3, 0.12), mats["Cream"], do_bevel=False), root)
-    parent(sphere("Body", (0.0, 0.02, 3.62), 0.62, mats["Trim"], (0.92, 0.76, 1.22), 20), root)
-    parent(sphere("Belly", (0.0, -0.28, 3.42), 0.34, mats["Cream"], (1.2, 0.7, 0.95), 12), root)
-    parent(box("BowL", (-0.28, -0.55, 4.12), (0.4, 0.1, 0.22), mats["Accent"]), root)
-    parent(box("BowR", (0.28, -0.55, 4.12), (0.4, 0.1, 0.22), mats["Accent"]), root)
-    parent(sphere("BowKnot", (0.0, -0.6, 4.12), 0.11, mats["Accent"]), root)
-    parent(cyl("Neck", (0.0, -0.02, 4.22), 0.18, 0.24, mats["Trim"], verts=12), root)
-    parent(sphere("Head", (0.0, 0.12, 5.02), 0.92, mats["Trim"], (1.02, 0.88, 1.0), 24), root)
-    parent(sphere("Face", (0.0, -0.62, 4.98), 0.84, mats["Cream"], (1.08, 0.55, 1.02), 20), root)
-    parent(sphere("EarL", (-0.92, 0.12, 5.12), 0.3, mats["Trim"], (0.7, 1.05, 1.25), 14), root)
-    parent(sphere("EarR", (0.92, 0.12, 5.12), 0.3, mats["Trim"], (0.7, 1.05, 1.25), 14), root)
-    pie_eye(root, mats, (-0.28, -1.02, 5.16), 1.55)
-    pie_eye(root, mats, (0.28, -1.02, 5.16), 1.55)
-    parent(sphere("Nose", (0.0, -1.08, 4.8), 0.11, mats["Ink"], (1.2, 0.85, 0.9), 12), root)
-    smile(root, mats, (0.0, -1.02, 4.5), 0.8)
-    parent(sphere("CheekL", (-0.46, -0.92, 4.7), 0.1, mats["WallRose"], (1.3, 0.32, 0.78), 10), root)
-    parent(sphere("CheekR", (0.46, -0.92, 4.7), 0.1, mats["WallRose"], (1.3, 0.32, 0.78), 10), root)
-    hose(root, "ArmL", (-0.5, -0.04, 3.78), (-1.05, -0.32, 3.28), 0.14, mats["Trim"])
-    hose(root, "ArmL2", (-1.05, -0.32, 3.28), (-0.78, -0.48, 3.05), 0.13, mats["Trim"])
-    glove(root, mats, (-0.68, -0.55, 2.98), 1.45, wave=False)
-    hose(root, "ArmR", (0.48, -0.04, 3.85), (1.15, -0.18, 4.55), 0.14, mats["Trim"])
-    hose(root, "ArmR2", (1.15, -0.18, 4.55), (1.28, -0.38, 5.25), 0.13, mats["Trim"])
-    glove(root, mats, (1.38, -0.48, 5.55), 1.7, wave=True)
+    # Sheet mascot silhouette: big shoes, hose limbs, horns, pie eyes, wide grin, waving glove.
+    parent(sphere("ShoeL", (-0.4, -0.34, 2.08), 0.4, mats["Trim"], (1.2, 2.2, 0.55), 16), root)
+    parent(sphere("ShoeR", (0.42, -0.26, 2.08), 0.4, mats["Trim"], (1.2, 2.2, 0.55), 16), root)
+    parent(sphere("SoleL", (-0.4, -0.34, 1.88), 0.34, mats["Cream"], (1.3, 2.3, 0.16), 12), root)
+    parent(sphere("SoleR", (0.42, -0.26, 1.88), 0.34, mats["Cream"], (1.3, 2.3, 0.16), 12), root)
+    parent(sphere("ToeL", (-0.4, -0.72, 2.06), 0.24, mats["Trim"], (1.1, 1.2, 0.68), 12), root)
+    parent(sphere("ToeR", (0.42, -0.64, 2.06), 0.24, mats["Trim"], (1.1, 1.2, 0.68), 12), root)
+    hose(root, "LegL", (-0.22, -0.06, 2.28), (-0.2, -0.04, 3.02), 0.11, mats["Trim"])
+    hose(root, "LegR", (0.24, -0.04, 2.28), (0.22, -0.02, 3.02), 0.11, mats["Trim"])
+    parent(sphere("Shorts", (0.0, 0.0, 3.16), 0.58, mats["Cream"], (1.28, 0.92, 0.58), 16), root)
+    parent(box("ShortCuffL", (-0.26, -0.04, 2.84), (0.34, 0.3, 0.12), mats["Cream"], do_bevel=False), root)
+    parent(box("ShortCuffR", (0.26, -0.02, 2.84), (0.34, 0.3, 0.12), mats["Cream"], do_bevel=False), root)
+    parent(sphere("ButtonL", (-0.15, -0.4, 3.26), 0.05, mats["Ink"], segments=8), root)
+    parent(sphere("ButtonR", (0.15, -0.4, 3.26), 0.05, mats["Ink"], segments=8), root)
+    parent(sphere("Body", (0.0, 0.02, 3.82), 0.54, mats["Trim"], (0.82, 0.7, 1.38), 20), root)
+    parent(sphere("Belly", (0.0, -0.24, 3.5), 0.26, mats["Cream"], (1.1, 0.55, 0.82), 12), root)
+    parent(box("BowL", (-0.28, -0.5, 4.34), (0.4, 0.1, 0.22), mats["Accent"]), root)
+    parent(box("BowR", (0.28, -0.5, 4.34), (0.4, 0.1, 0.22), mats["Accent"]), root)
+    parent(sphere("BowKnot", (0.0, -0.56, 4.34), 0.11, mats["Accent"]), root)
+    parent(cyl("Neck", (0.0, -0.02, 4.46), 0.14, 0.26, mats["Trim"], verts=12), root)
+    parent(sphere("Head", (0.0, 0.08, 5.28), 1.05, mats["Trim"], (1.1, 0.95, 1.02), 24), root)
+    parent(sphere("Face", (0.0, -0.72, 5.18), 0.74, mats["Cream"], (1.12, 0.42, 1.02), 20), root)
+    parent(sphere("EarL", (-1.05, 0.06, 5.4), 0.28, mats["Trim"], (0.5, 0.95, 1.2), 14), root)
+    parent(sphere("EarR", (1.05, 0.06, 5.4), 0.28, mats["Trim"], (0.5, 0.95, 1.2), 14), root)
+    parent(sphere("HornL", (-0.36, 0.0, 6.28), 0.18, mats["Trim"], (0.5, 0.58, 1.6), 12), root)
+    parent(sphere("HornR", (0.36, 0.0, 6.28), 0.18, mats["Trim"], (0.5, 0.58, 1.6), 12), root)
+    pie_eye(root, mats, (-0.26, -1.08, 5.32), 1.7)
+    pie_eye(root, mats, (0.26, -1.08, 5.32), 1.7)
+    parent(sphere("Nose", (0.0, -1.12, 5.02), 0.11, mats["Ink"], (1.25, 0.75, 0.8), 12), root)
+    smile(root, mats, (0.0, -1.08, 4.72), 0.78)
+    parent(sphere("CheekL", (-0.42, -0.92, 4.9), 0.1, mats["WallRose"], (1.3, 0.28, 0.7), 10), root)
+    parent(sphere("CheekR", (0.42, -0.92, 4.9), 0.1, mats["WallRose"], (1.3, 0.28, 0.7), 10), root)
+    hose(root, "ArmL", (-0.46, -0.04, 4.02), (-1.05, -0.22, 3.48), 0.1, mats["Trim"])
+    hose(root, "ArmL2", (-1.05, -0.22, 3.48), (-0.78, -0.48, 3.08), 0.095, mats["Trim"])
+    glove(root, mats, (-0.68, -0.58, 2.96), 1.45, wave=False)
+    hose(root, "ArmR", (0.44, -0.02, 4.1), (1.18, -0.08, 4.85), 0.1, mats["Trim"])
+    hose(root, "ArmR2", (1.18, -0.08, 4.85), (1.42, -0.28, 5.62), 0.095, mats["Trim"])
+    glove(root, mats, (1.55, -0.4, 5.95), 1.7, wave=True)
     export("fountain.glb", root)
 
 
@@ -824,27 +843,34 @@ def build_car():
     reset()
     mats = palette()
     root = empty("Car")
-    parent(box("Body", (0.05, 0, 0.62), (3.15, 1.62, 0.58), mats["Accent"]), root)
-    parent(sphere("Hood", (-1.25, 0, 0.68), 0.52, mats["Accent"], (1.7, 1.4, 0.62), 16), root)
-    parent(sphere("Trunk", (1.42, 0, 0.66), 0.46, mats["Accent"], (1.25, 1.35, 0.58), 14), root)
-    parent(box("Cabin", (0.22, 0, 1.22), (1.55, 1.46, 0.7), mats["Accent"]), root)
-    parent(sphere("Roof", (0.22, 0, 1.58), 0.42, mats["Trim"], (1.85, 1.55, 0.42), 14), root)
-    parent(box("GlassF", (-0.48, 0, 1.28), (0.08, 1.28, 0.48), mats["Glass"], do_bevel=False), root)
-    parent(box("GlassB", (0.92, 0, 1.26), (0.08, 1.22, 0.42), mats["Glass"], do_bevel=False), root)
-    parent(box("GlassL", (0.22, 0.74, 1.26), (1.2, 0.05, 0.4), mats["Glass"], do_bevel=False), root)
-    parent(box("GlassR", (0.22, -0.74, 1.26), (1.2, 0.05, 0.4), mats["Glass"], do_bevel=False), root)
-    parent(box("BoardL", (0.05, 0.86, 0.36), (2.55, 0.18, 0.08), mats["Trim"]), root)
-    parent(box("BoardR", (0.05, -0.86, 0.36), (2.55, 0.18, 0.08), mats["Trim"]), root)
-    parent(box("Grille", (-1.78, 0, 0.62), (0.08, 0.7, 0.42), mats["Metal"], do_bevel=False), root)
-    for x, y in ((-1.12, 0.82), (1.18, 0.82), (-1.12, -0.82), (1.18, -0.82)):
-        parent(cyl("Wheel", (x, y, 0.34), 0.34, 0.22, mats["Trim"], rot=(math.radians(90), 0, 0), verts=16), root)
-        parent(cyl("Hub", (x, y, 0.34), 0.13, 0.24, mats["Cream"], rot=(math.radians(90), 0, 0), verts=10), root)
-        parent(sphere("Fender", (x, y * 0.9, 0.64), 0.32, mats["Accent"], (1.25, 0.72, 0.58), 12), root)
-    parent(sphere("LampL", (-1.82, 0.4, 0.66), 0.12, mats["Glow"]), root)
-    parent(sphere("LampR", (-1.82, -0.4, 0.66), 0.12, mats["Glow"]), root)
-    parent(box("Bumper", (-1.9, 0, 0.36), (0.12, 1.55, 0.1), mats["Metal"]), root)
-    parent(box("BumperR", (1.88, 0, 0.36), (0.1, 1.45, 0.1), mats["Metal"]), root)
-    parent(cyl("Spare", (1.78, 0, 0.78), 0.3, 0.16, mats["Trim"], rot=(0, math.radians(90), 0), verts=12), root)
+    paint = mats["Truck"]
+    # 1930s panel truck: long hood, rounded cab and roof, inset glass, fenders, whitewalls.
+    parent(box("Chassis", (0.1, 0, 0.36), (4.3, 1.38, 0.14), mats["Trim"], do_bevel=False), root)
+    parent(sphere("Hood", (-1.35, 0, 0.78), 0.5, paint, (2.15, 1.22, 0.72), 18), root)
+    parent(sphere("Cowl", (-0.28, 0, 1.02), 0.46, paint, (0.85, 1.18, 0.9), 16), root)
+    parent(sphere("Cab", (0.55, 0, 1.18), 0.72, paint, (1.12, 1.12, 1.05), 18), root)
+    parent(sphere("CabRoof", (0.52, 0, 1.62), 0.7, mats["Cream"], (1.15, 1.08, 0.55), 16), root)
+    parent(sphere("Panel", (1.95, 0, 1.12), 0.78, paint, (1.35, 1.02, 0.95), 16), root)
+    parent(sphere("PanelRoof", (1.95, 0, 1.58), 0.62, mats["Cream"], (1.45, 1.05, 0.42), 14), root)
+    parent(box("GlassF", (-0.18, 0, 1.36), (0.04, 0.78, 0.32), mats["Glass"], do_bevel=False), root)
+    parent(box("GlassL", (0.52, 0.62, 1.36), (0.42, 0.03, 0.28), mats["Glass"], do_bevel=False), root)
+    parent(box("GlassR", (0.52, -0.62, 1.36), (0.42, 0.03, 0.28), mats["Glass"], do_bevel=False), root)
+    parent(box("BoardL", (0.15, 0.86, 0.4), (2.55, 0.14, 0.05), mats["Trim"], do_bevel=False), root)
+    parent(box("BoardR", (0.15, -0.86, 0.4), (2.55, 0.14, 0.05), mats["Trim"], do_bevel=False), root)
+    parent(sphere("Grille", (-2.38, 0, 0.7), 0.28, mats["Metal"], (0.35, 1.15, 0.95), 12), root)
+    for z in (0.56, 0.7, 0.84):
+        parent(box("GrilleBar", (-2.48, 0, z), (0.03, 0.5, 0.025), mats["Cream"], do_bevel=False), root)
+    for x, y in ((-1.4, 0.9), (1.65, 0.9), (-1.4, -0.9), (1.65, -0.9)):
+        parent(cyl("Wheel", (x, y, 0.38), 0.38, 0.16, mats["Trim"], rot=(math.radians(90), 0, 0), verts=18), root)
+        parent(cyl("Whitewall", (x, y, 0.38), 0.28, 0.18, mats["Cream"], rot=(math.radians(90), 0, 0), verts=16), root)
+        parent(cyl("Hub", (x, y, 0.38), 0.1, 0.2, mats["Metal"], rot=(math.radians(90), 0, 0), verts=12), root)
+        parent(sphere("Fender", (x, y * 0.88, 0.72), 0.4, paint, (1.5, 0.48, 0.58), 14), root)
+    parent(sphere("LampL", (-2.42, 0.4, 0.82), 0.13, mats["Glow"], segments=12), root)
+    parent(sphere("LampR", (-2.42, -0.4, 0.82), 0.13, mats["Glow"], segments=12), root)
+    parent(box("Bumper", (-2.55, 0, 0.34), (0.1, 1.55, 0.1), mats["Metal"]), root)
+    parent(box("BumperR", (3.05, 0, 0.36), (0.1, 1.4, 0.1), mats["Metal"]), root)
+    parent(cyl("Spare", (3.12, 0, 0.88), 0.32, 0.12, mats["Trim"], rot=(0, math.radians(90), 0), verts=14), root)
+    parent(cyl("SpareHub", (3.2, 0, 0.88), 0.11, 0.06, mats["Cream"], rot=(0, math.radians(90), 0), verts=10), root)
     export("car.glb", root)
 
 
@@ -923,9 +949,12 @@ def build_planter():
     root = empty("Planter")
     parent(box("Box", (0, 0, 0.28), (1.3, 0.55, 0.5), mats["Stone"]), root)
     parent(box("Dirt", (0, 0, 0.5), (1.1, 0.4, 0.08), mats["Wood"], do_bevel=False), root)
-    parent(sphere("Bush", (-0.28, 0, 0.72), 0.28, mats["Leaf"], (1.15, 0.7, 0.85)), root)
-    parent(sphere("BushB", (0.26, 0.02, 0.7), 0.26, mats["Leaf"], (1.05, 0.68, 0.8)), root)
-    parent(sphere("Bloom", (0.02, -0.12, 0.92), 0.08, mats["Accent"], segments=8), root)
+    parent(sphere("Bush", (-0.28, 0.02, 0.7), 0.22, mats["Leaf"], (1.05, 0.85, 0.9), 12), root)
+    parent(sphere("BushB", (0.26, -0.02, 0.68), 0.2, mats["Leaf"], (1.0, 0.8, 0.85), 12), root)
+    parent(sphere("BushC", (0.0, 0.04, 0.82), 0.16, mats["Leaf"], (0.9, 0.75, 0.8), 10), root)
+    parent(box("Tuft", (-0.42, 0.0, 0.78), (0.06, 0.22, 0.05), mats["Leaf"], rot=(0.3, 0.2, 0.6), do_bevel=False), root)
+    parent(box("TuftB", (0.4, -0.04, 0.74), (0.06, 0.2, 0.05), mats["Leaf"], rot=(-0.2, 0.3, -0.4), do_bevel=False), root)
+    parent(sphere("Bloom", (0.02, -0.12, 0.96), 0.07, mats["Accent"], segments=8), root)
     export("planter.glb", root)
 
 
@@ -966,28 +995,81 @@ def build_cartoon_tree(name, bare=False):
     reset()
     mats = palette()
     root = empty("Tree")
-    hose(root, "Trunk", (0.0, 0.0, 0.15), (0.18, 0.1, 2.2), 0.42, mats["Wood"], 10)
-    hose(root, "TrunkB", (0.18, 0.1, 2.2), (-0.16, -0.06, 3.7), 0.24, mats["Wood"], 10)
-    hose(root, "BranchL", (-0.05, 0.0, 3.1), (-1.35, 0.15, 4.0), 0.08, mats["Wood"], 8)
-    hose(root, "BranchR", (0.05, 0.02, 3.4), (1.25, -0.2, 4.35), 0.08, mats["Wood"], 8)
+    hose(root, "Trunk", (0.0, 0.0, 0.1), (0.28, 0.1, 1.55), 0.26, mats["Wood"], 8)
+    hose(root, "TrunkB", (0.28, 0.1, 1.55), (-0.22, -0.12, 3.05), 0.18, mats["Wood"], 8)
+    hose(root, "TrunkC", (-0.22, -0.12, 3.05), (0.16, 0.18, 4.55), 0.12, mats["Wood"], 8)
+    hose(root, "BranchL", (-0.08, 0.0, 2.55), (-1.85, 0.35, 3.45), 0.065, mats["Wood"], 7)
+    hose(root, "BranchR", (0.1, 0.04, 2.95), (1.75, -0.4, 4.15), 0.065, mats["Wood"], 7)
+    hose(root, "BranchF", (0.02, -0.06, 3.35), (0.2, -1.55, 4.25), 0.055, mats["Wood"], 7)
+    hose(root, "BranchB", (0.0, 0.08, 3.7), (-0.25, 1.45, 4.7), 0.05, mats["Wood"], 7)
     if bare:
-        hose(root, "TwigA", (-1.35, 0.15, 4.0), (-1.9, 0.35, 4.8), 0.04, mats["Wood"], 6)
-        hose(root, "TwigB", (1.25, -0.2, 4.35), (1.85, -0.4, 5.1), 0.04, mats["Wood"], 6)
-        hose(root, "TwigC", (-0.12, -0.05, 4.3), (0.2, 0.3, 5.3), 0.045, mats["Wood"], 6)
+        hose(root, "TwigA", (-1.85, 0.35, 3.45), (-2.45, 0.7, 4.55), 0.03, mats["Wood"], 6)
+        hose(root, "TwigB", (1.75, -0.4, 4.15), (2.4, -0.8, 5.25), 0.03, mats["Wood"], 6)
+        hose(root, "TwigC", (0.16, 0.18, 4.55), (0.4, 0.5, 5.7), 0.028, mats["Wood"], 6)
+        hose(root, "TwigD", (0.2, -1.55, 4.25), (-0.3, -2.15, 5.05), 0.028, mats["Wood"], 6)
+        hose(root, "TwigE", (-0.25, 1.45, 4.7), (-0.7, 2.05, 5.45), 0.026, mats["Wood"], 6)
     else:
+        # Uneven leaf masses sit on the branch tips so the crown is broken, not one ball.
         clumps = [
-            ((0.05, 0.0, 4.85), 1.7, (1.35, 1.1, 0.72)),
-            ((-1.55, 0.3, 4.25), 1.25, (1.25, 0.9, 0.68)),
-            ((1.6, -0.25, 4.4), 1.15, (1.2, 0.95, 0.66)),
-            ((-0.45, -1.2, 4.55), 1.05, (1.1, 0.85, 0.64)),
-            ((0.6, 1.2, 5.05), 1.0, (1.05, 0.9, 0.62)),
-            ((-1.0, 0.6, 5.35), 0.85, (1.15, 0.85, 0.58)),
-            ((1.15, -0.8, 5.0), 0.8, (1.0, 0.85, 0.58)),
-            ((0.2, 0.15, 5.7), 0.7, (1.2, 0.8, 0.5)),
+            ((0.1, 0.08, 4.55), 0.62, (1.05, 0.9, 1.15)),
+            ((-1.35, 0.22, 3.85), 0.55, (1.15, 0.85, 0.95)),
+            ((1.25, -0.28, 4.35), 0.52, (1.05, 0.82, 1.0)),
+            ((0.08, -1.05, 4.55), 0.48, (0.95, 0.8, 0.9)),
+            ((-0.12, 0.95, 4.95), 0.46, (0.9, 0.78, 0.95)),
+            ((-0.4, 0.28, 5.45), 0.42, (0.95, 0.75, 1.05)),
+            ((0.55, -0.35, 5.35), 0.4, (0.9, 0.72, 1.0)),
+            ((0.12, 0.02, 5.95), 0.36, (0.85, 0.7, 1.1)),
+            ((-1.7, -0.15, 4.25), 0.32, (0.9, 0.7, 0.85)),
+            ((1.55, 0.18, 4.85), 0.3, (0.85, 0.68, 0.9)),
+            ((-0.7, -0.55, 5.15), 0.28, (0.8, 0.65, 0.85)),
         ]
         for i, (loc, radius, scale) in enumerate(clumps):
             parent(sphere("Leaf%d" % i, loc, radius, mats["Leaf"], scale, 12), root)
+        tufts = [
+            ((-2.05, 0.15, 3.85), (0.18, 0.55, 0.12), (0.4, 0.2, 0.8)),
+            ((1.95, -0.15, 4.45), (0.16, 0.5, 0.12), (-0.3, 0.4, -0.6)),
+            ((0.05, -1.7, 4.55), (0.14, 0.48, 0.1), (0.8, 0.1, 0.2)),
+            ((0.35, 0.2, 6.05), (0.12, 0.42, 0.1), (0.2, 0.3, 0.1)),
+            ((-0.9, 0.7, 5.55), (0.12, 0.4, 0.1), (-0.4, 0.2, 0.5)),
+        ]
+        for i, (loc, size, rot) in enumerate(tufts):
+            parent(box("Tuft%d" % i, loc, size, mats["Leaf"], rot=rot, do_bevel=False), root)
     export(name, root)
+
+
+def build_cartoon_bush():
+    reset()
+    mats = palette()
+    root = empty("Bush")
+    stems = [
+        ((0.0, 0.0, 0.08), (-0.15, 0.05, 0.55), 0.035),
+        ((0.05, -0.04, 0.08), (0.35, -0.2, 0.48), 0.03),
+        ((-0.04, 0.02, 0.08), (-0.4, 0.22, 0.42), 0.03),
+        ((0.02, 0.0, 0.08), (0.1, 0.32, 0.5), 0.028),
+    ]
+    for i, (a, b, radius) in enumerate(stems):
+        hose(root, "Stem%d" % i, a, b, radius, mats["Wood"], 6)
+    clumps = [
+        ((0.0, 0.0, 0.5), 0.26, (0.85, 0.75, 1.15)),
+        ((-0.34, 0.1, 0.32), 0.2, (0.9, 0.7, 0.7)),
+        ((0.36, -0.06, 0.3), 0.18, (0.85, 0.68, 0.68)),
+        ((-0.04, -0.28, 0.34), 0.17, (0.8, 0.66, 0.66)),
+        ((0.08, 0.26, 0.55), 0.15, (0.75, 0.62, 0.85)),
+        ((-0.18, -0.08, 0.68), 0.13, (0.7, 0.58, 0.9)),
+        ((0.2, 0.1, 0.66), 0.12, (0.68, 0.55, 0.85)),
+    ]
+    for i, (loc, radius, scale) in enumerate(clumps):
+        parent(sphere("Bush%d" % i, loc, radius, mats["Leaf"], scale, 12), root)
+    tufts = [
+        ((-0.62, 0.05, 0.42), (0.08, 0.28, 0.06), (0.3, 0.2, 0.7)),
+        ((0.64, -0.04, 0.38), (0.08, 0.26, 0.06), (-0.2, 0.3, -0.5)),
+        ((0.05, -0.55, 0.4), (0.07, 0.24, 0.05), (0.6, 0.1, 0.2)),
+        ((-0.1, 0.52, 0.5), (0.07, 0.22, 0.05), (-0.4, 0.2, 0.4)),
+        ((0.18, 0.02, 0.72), (0.06, 0.2, 0.05), (0.2, 0.4, 0.1)),
+    ]
+    for i, (loc, size, rot) in enumerate(tufts):
+        parent(box("Tuft%d" % i, loc, size, mats["Leaf"], rot=rot, do_bevel=False), root)
+    export("cartoon_bush.glb", root)
 
 
 def build_billboard(index, lines):
@@ -1020,6 +1102,8 @@ def main():
             "house2": lambda: build_house(2),
             "tree": lambda: build_cartoon_tree("cartoon_tree.glb", False),
             "tree_bare": lambda: build_cartoon_tree("cartoon_tree_bare.glb", True),
+            "bush": build_cartoon_bush,
+            "car": build_car,
         }
         for name in only:
             builders[name]()
@@ -1038,6 +1122,7 @@ def main():
     build_mailbox()
     build_hydrant()
     build_car()
+    build_cartoon_bush()
     build_arch()
     build_sky_house()
     build_crate()

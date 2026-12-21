@@ -7,7 +7,7 @@ uniform float use_texture = 0.0;
 uniform float uv_scale = 1.0;
 uniform float use_triplanar = 0.0;
 uniform float use_world_uv = 0.0;
-uniform float shade_floor = 0.16;
+uniform float shade_floor = 0.34;
 uniform float rim_strength = 0.12;
 uniform float glow = 0.0;
 
@@ -50,15 +50,16 @@ void fragment() {
 
 void light() {
 	float ndotl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	float lit = smoothstep(0.0, 0.92, ndotl);
 	float band = shade_floor;
-	if (ndotl > 0.78) {
+	if (lit > 0.78) {
 		band = 1.0;
-	} else if (ndotl > 0.48) {
-		band = 0.62;
-	} else if (ndotl > 0.22) {
-		band = 0.36;
-	} else if (ndotl > 0.06) {
-		band = 0.22;
+	} else if (lit > 0.5) {
+		band = mix(0.72, 1.0, (lit - 0.5) / 0.28);
+	} else if (lit > 0.24) {
+		band = mix(0.5, 0.72, (lit - 0.24) / 0.26);
+	} else {
+		band = mix(shade_floor, 0.5, lit / 0.24);
 	}
 	DIFFUSE_LIGHT += band * ATTENUATION * LIGHT_COLOR * ALBEDO;
 }

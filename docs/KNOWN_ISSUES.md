@@ -1,6 +1,6 @@
 # Known remaining issues
 
-- Pleasantville now reads as a dusk cartoon town, but it is still short of the concept sheet. Houses have pitched roofs and glowing windows, and the statue is a waving mascot, but both are still simplified geometry. Trees have trunks and clustered canopies, not the sheet's fully twisted silhouettes. Lighting is warmer and more directional than the earlier dusk pass, and still flatter than the concept.
+- Pleasantville is still short of the concept sheet. The overview stays flatter and more toy-like than the painted street. The truck is a rounded panel truck, not the sheet's finished vehicle. Bushes are lumpy shrubs and trees are clustered crowns, still rounder than the sheet foliage. The statue is a waving mascot, but cruder than the sheet character. Lighting is dusk with readable road and long shadows, and still less moody than the concept.
 - The theatre blade sign reads THEATRE from the front approach. The factory loading door is still a plain wood panel.
 - Distant skyline houses repeat one simplified model. The moon, clouds, airship, lamps, and factory smoke move slightly.
 - Some street foregrounds stay very dark at dusk, and the tunnel interior is still brighter than the sheet.
