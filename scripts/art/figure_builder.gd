@@ -126,13 +126,14 @@ static func add_hero(parent: Node3D, hero_name: String) -> void:
 	parent.add_child(figure)
 	# These bodies are closer to the sheets than the old primitives, and the
 	# faces still miss. Keep the label until a later pass matches the sheets.
-	if hero_name in ["Patch", "Boiler", "Brute", "Smudge", "Hush", "Jinx"]:
+	if hero_name in ["Patch", "Boiler", "Brute", "Smudge", "Hush", "Jinx", "Hex"]:
 		var plate := Label3D.new()
 		plate.name = "UnfinishedLabel"
 		plate.text = "UNFINISHED"
 		plate.font_size = 42
 		plate.pixel_size = 0.006
-		plate.position = Vector3(0, 2.22, 0)
+		# Hex stands taller than the other unfinished bodies, so the plate sits above the hat.
+		plate.position = Vector3(0, 2.48 if hero_name == "Hex" else 2.22, 0)
 		plate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		plate.no_depth_test = true
 		plate.modulate = Color(0.96, 0.9, 0.72)
