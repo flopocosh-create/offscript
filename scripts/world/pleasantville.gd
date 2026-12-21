@@ -629,11 +629,13 @@ func _hide_named(node: Node, mesh_name: String) -> void:
 
 
 func _props() -> void:
+	# End lamps sit off the spawn centerline. A pole two meters ahead of spawn
+	# fills the death view once the view gun is hidden.
 	var lamps := [
 		Vector3(6.6, 0, 18), Vector3(-6.6, 0, 18), Vector3(6.6, 0, 12.5), Vector3(-6.6, 0, 12.5),
 		Vector3(6.6, 0, 6.2), Vector3(-6.6, 0, 6.2), Vector3(6.6, 0, -6.2), Vector3(-6.6, 0, -6.2),
 		Vector3(8, 0, 8), Vector3(-8, 0, -8), Vector3(8, 0, -8), Vector3(-8, 0, 8),
-		Vector3(16, 0, 0), Vector3(-16, 0, -6), Vector3(0, 0, -16),
+		Vector3(16, 0, 0), Vector3(-16, 0, -6), Vector3(-8, 0, -16),
 		Vector3(20, 0, 10), Vector3(-18, 0, 12), Vector3(10, 0, -22), Vector3(-10, 0, 22),
 	]
 	for p in lamps:
