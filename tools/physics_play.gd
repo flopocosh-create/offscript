@@ -120,6 +120,34 @@ func _initialize() -> void:
 	player._apply_look(0.0)
 	print("PLAY_KICK pitch_deg=", rad_to_deg(player.pitch), " gun_rot=", player.view_gun.rotation_degrees)
 	await _save("07-recoil-kick.png")
+	player.set_physics_process(true)
+	player.pitch = 0.0
+	player.yaw = 0.0
+	player.recoil_pitch = 0.0
+	player.recoil_yaw = 0.0
+	player.shot_index = 0
+	player.ammo = player.MAG_SIZE
+	player.want_fire = false
+	player.fire_cd = 0.0
+	player._apply_look(0.0)
+	for i in 6:
+		player.fire_cd = 0.0
+		player._fire()
+	player._apply_look(0.0)
+	print("PLAY_BURST climb_deg=", rad_to_deg(player.pitch), " yaw_deg=", rad_to_deg(player.yaw))
+	await _save("18-recoil-burst.png")
+	for i in 48:
+		await physics_frame
+	player.want_fire = false
+	player._apply_look(0.0)
+	print("PLAY_RECOVER pitch_deg=", rad_to_deg(player.pitch), " yaw_deg=", rad_to_deg(player.yaw))
+	await _save("19-recoil-recover.png")
+	player.pitch = 0.0
+	player.yaw = 0.0
+	player.recoil_pitch = 0.0
+	player.recoil_yaw = 0.0
+	player.set_physics_process(false)
+	player._apply_look(0.0)
 	player.ammo = 3
 	player.muzzle_left = 0.0
 	player._begin_reload()

@@ -304,8 +304,11 @@ func _tick_timers(delta: float) -> void:
 	hose = hose.lerp(hose_target, clamp(delta * 11.0, 0.0, 1.0))
 	hose_target = hose_target.lerp(Vector3.ONE, clamp(delta * 8.0, 0.0, 1.0))
 	# Recover the camera kick after the burst so the spray stays readable.
+	# A short tap still settles gently. A climbed burst comes back faster,
+	# otherwise the crosshair stays above the target after the pattern resets.
 	if not want_fire:
-		var recover := deg_to_rad(RECOVER_DEG) * delta
+		var leftover: float = abs(rad_to_deg(recoil_pitch)) + abs(rad_to_deg(recoil_yaw))
+		var recover := deg_to_rad(RECOVER_DEG + leftover * 1.45) * delta
 		var pitch_back: float = min(abs(recoil_pitch), recover)
 		pitch -= sign(recoil_pitch) * pitch_back
 		recoil_pitch -= sign(recoil_pitch) * pitch_back

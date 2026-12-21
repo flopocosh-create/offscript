@@ -320,6 +320,30 @@ func _test_recoil(match_node: Node) -> void:
 	print("RECOIL mid_deg=", mid_deg, " recovered_deg=", recovered_deg)
 	if recovered_deg > kicked_deg * 0.45:
 		_fail("recoil did not recover, pitch=%.2f deg" % recovered_deg)
+		return
+	player.pitch = 0.0
+	player.yaw = 0.0
+	player.recoil_pitch = 0.0
+	player.recoil_yaw = 0.0
+	player.shot_index = 0
+	player.fire_cd = 0.0
+	player.ammo = player.MAG_SIZE
+	player.want_fire = false
+	for i in 6:
+		player.fire_cd = 0.0
+		player._fire()
+	var climbed := rad_to_deg(player.pitch)
+	var burst_ticks := -1
+	for i in 48:
+		await physics_frame
+		if abs(player.pitch) < deg_to_rad(0.35) and abs(player.yaw) < deg_to_rad(0.25):
+			burst_ticks = i + 1
+			break
+	print("RECOIL burst_climb_deg=", climbed, " burst_recover_ticks=", burst_ticks, " end_pitch=", rad_to_deg(player.pitch))
+	if climbed < 8.0:
+		_fail("burst recoil did not climb, pitch=%.2f deg" % climbed)
+	elif burst_ticks < 0:
+		_fail("burst recoil stayed off the aim, pitch=%.2f deg" % rad_to_deg(player.pitch))
 	else:
 		print("RECOIL_OK")
 
