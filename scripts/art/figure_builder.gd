@@ -124,6 +124,24 @@ static func add_hero(parent: Node3D, hero_name: String) -> void:
 	var figure := instance_model(path)
 	figure.name = "Figure"
 	parent.add_child(figure)
+	# These bodies are closer to the sheets than the old primitives, and the
+	# faces still miss. Keep the label until a later pass matches the sheets.
+	if hero_name in ["Patch", "Boiler"]:
+		var plate := Label3D.new()
+		plate.name = "UnfinishedLabel"
+		plate.text = "UNFINISHED"
+		plate.font_size = 42
+		plate.pixel_size = 0.006
+		plate.position = Vector3(0, 2.22, 0)
+		plate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		plate.no_depth_test = true
+		plate.modulate = Color(0.96, 0.9, 0.72)
+		plate.outline_modulate = Color(0.05, 0.04, 0.03)
+		plate.outline_size = 8
+		var font: Font = load("res://assets/fonts/SpecialElite-Regular.ttf")
+		if font:
+			plate.font = font
+		figure.add_child(plate)
 
 
 static func add_viewmodel(camera: Camera3D, gun_name: String) -> Node3D:
