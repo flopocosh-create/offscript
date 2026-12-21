@@ -421,7 +421,7 @@ func resume_from_pause() -> void:
 
 func leave_to_menu() -> void:
 	get_tree().paused = false
-	AudioDirector.stop_ambience()
+	AudioDirector.shutdown()
 	Game.return_to_menu()
 
 

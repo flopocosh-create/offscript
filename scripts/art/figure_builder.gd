@@ -117,16 +117,30 @@ static func add_viewmodel(camera: Camera3D, gun_name: String) -> Node3D:
 	_glove(gun, "HandR", Vector3(0.015, -0.09, 0.12), Vector3(0.07, 0.055, 0.09))
 	_glove(gun, "HandL", Vector3(-0.02, -0.055, -0.12), Vector3(0.065, 0.05, 0.08))
 	_sleeve(gun, Vector3(0.04, -0.16, 0.22))
-	var flash := Sprite3D.new()
+	# Mesh flash only. A textured sprite of muzzle.jpg is an opaque black card.
+	var flash := Node3D.new()
 	flash.name = "Muzzle"
-	flash.texture = load("res://assets/fx/muzzle.jpg")
-	flash.pixel_size = 0.00022
 	flash.position = Vector3(0, 0.02, -0.5)
-	flash.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	flash.modulate = Color(1, 0.96, 0.86, 0)
-	flash.no_depth_test = true
+	flash.visible = false
 	gun.add_child(flash)
+	_flash_spike(flash, Vector3(0.0, 0.0, 0.0), Vector3(0.012, 0.012, 0.055))
+	_flash_spike(flash, Vector3(0.0, 0.0, 0.0), Vector3(0.055, 0.012, 0.012))
+	_flash_spike(flash, Vector3(0.0, 0.0, 0.0), Vector3(0.012, 0.055, 0.012))
 	return gun
+
+
+static func _flash_spike(parent: Node3D, at: Vector3, size: Vector3) -> void:
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.93, 0.72)
+	mesh.material_override = mat
+	mesh.position = at
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mesh)
 
 
 static func _gun_part(parent: Node3D, part_name: String, at: Vector3, size: Vector3, kind: String) -> void:

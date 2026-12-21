@@ -68,10 +68,13 @@ func _ready() -> void:
 	add_child(label)
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if moving and alive:
 		move_time += delta
 		global_position.x = move_origin.x + sin(move_time * 1.3) * 3.2
+
+
+func _process(_delta: float) -> void:
 	var tag := get_node_or_null("Tag")
 	if tag:
 		tag.text = "%s\n%d" % [display_name, int(health)]
@@ -92,6 +95,12 @@ func apply_damage(amount: float, attacker: Node, headshot: bool) -> bool:
 	if health <= 0.0:
 		alive = false
 		deaths += 1
+		var figure := get_node_or_null("Figure") as Node3D
+		var kick := Vector3(0, 2.4, 0)
+		if attacker != null:
+			kick += (global_position - attacker.global_position).normalized() * 3.2
+		if figure != null and match_ref != null:
+			preload("res://scripts/combat/part_ragdoll.gd").spawn(match_ref, figure, kick)
 		visible = false
 		_set_hittable(false)
 		if attacker != null:
