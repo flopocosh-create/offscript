@@ -115,8 +115,10 @@ func _street() -> void:
 	cobble.position = Vector3(0, 0.02, 0)
 	add_child(cobble)
 
-	_sidewalk(Vector3(-9.2, 0.04, 0), Vector2(4.4, 40.0))
-	_sidewalk(Vector3(9.2, 0.04, 0), Vector2(4.4, 40.0))
+	# Carry the walk from the curb to the building fronts. The old strip stopped
+	# short of the walls and left a bare band in a close street view.
+	_sidewalk(Vector3(-10.15, 0.045, 0), Vector2(6.5, 40.0))
+	_sidewalk(Vector3(10.15, 0.045, 0), Vector2(6.5, 40.0))
 
 
 func _sidewalk(at: Vector3, size: Vector2) -> void:
@@ -126,13 +128,20 @@ func _sidewalk(at: Vector3, size: Vector2) -> void:
 	walk.mesh = plane
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = load("res://assets/textures/sidewalk.png")
-	mat.albedo_color = Color(0.78, 0.74, 0.68)
+	mat.albedo_color = Color(0.62, 0.58, 0.52)
 	mat.roughness = 0.92
 	mat.metallic = 0.0
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	# Plane UVs stretch one tile across the whole walk. World tiling keeps the
+	# concrete grain readable when the camera stands on the sidewalk.
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = true
+	mat.uv1_scale = Vector3(0.55, 0.55, 0.55)
+	mat.texture_repeat = true
 	walk.material_override = mat
 	walk.position = at
 	add_child(walk)
+
 
 
 func _place_block() -> void:
@@ -182,7 +191,8 @@ func _place_block() -> void:
 	_prop("res://assets/models/bench_tripo.glb", Vector3(-7.4, 0, 4.0), 1.05, 90.0)
 	_prop("res://assets/models/cart_tripo.glb", Vector3(7.5, 0, 12.4), 1.7, -12.0)
 	_prop("res://assets/models/cart_tripo.glb", Vector3(7.6, 0, 3.4), 1.6, -20.0)
-	_prop("res://assets/models/cart_tripo.glb", Vector3(-7.5, 0, -1.2), 1.55, 16.0)
+	# Keep the cart off the shop front so a sidewalk facade view stays open.
+	_prop("res://assets/models/cart_tripo.glb", Vector3(-8.6, 0, -11.6), 1.55, 16.0)
 	_prop("res://assets/models/crate_tripo.glb", Vector3(7.2, 0, -5.0), 0.9, 12.0)
 	_prop("res://assets/models/crate_tripo.glb", Vector3(7.0, 0, 7.4), 0.85, -8.0)
 	_prop("res://assets/models/barrel_tripo.glb", Vector3(-7.3, 0, -4.6), 1.05, 0.0)

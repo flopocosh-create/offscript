@@ -38,11 +38,11 @@ func _process(_delta: float) -> bool:
 		print("VIEWMODEL ", gun.scene_file_path if gun else "missing")
 		stage = 1
 	elif stage == 1 and frames > 56:
-		# Closer facade pass. Stand back far enough that the timber front fills the frame.
-		player.global_position = Vector3(-4.6, 0.12, 1.2)
-		# Positive yaw looks left, toward the night facade.
-		player.yaw = deg_to_rad(90.0)
-		player.pitch = deg_to_rad(8.0)
+		# Sidewalk facade pass. Look along the left walk so the blue door,
+		# timber front, and shop windows share the frame with the tiled walk.
+		player.global_position = Vector3(-7.15, 0.12, 7.4)
+		player.yaw = deg_to_rad(58.0)
+		player.pitch = deg_to_rad(3.0)
 		stage = 2
 	elif stage == 2 and frames > 64:
 		_shot("06-facade.png")
