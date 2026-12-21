@@ -7,6 +7,8 @@ const HOLD_RADIUS := 5.6
 const FOUNTAIN_HALF := 2.5
 const FOUNTAIN_CLEAR := 1.7
 const BLOCK_PAD := 0.4
+const BODY_PAD := 0.72
+const HOLD_CLEAR := 4.15
 
 var fighter: CharacterBody3D
 var think_timer := 0.0
@@ -62,12 +64,14 @@ func think(delta: float) -> void:
 			fighter.want_fire = false
 			if fighter.cd_shift <= 0.0:
 				fighter.want_ability_shift = true
+			_keep_clear()
 			return
 
 	if contesting and (not on_square or need_contest) and not _should_peel(on_square, square_state):
 		_push_square(delta, square_state)
 		_try_shoot(delta, difficulty, false)
 		fighter.want_reload = fighter.ammo <= max(2, int(fighter.MAG_SIZE * 0.22))
+		_keep_clear()
 		_try_abilities(difficulty, on_square)
 		return
 
@@ -77,9 +81,11 @@ func think(delta: float) -> void:
 		else:
 			fighter.wish = Vector2.ZERO
 			fighter.want_fire = false
+		_keep_clear()
 		return
 
 	_fight_target(delta, difficulty, on_square, contesting)
+	_keep_clear()
 	_try_abilities(difficulty, on_square)
 
 
@@ -194,9 +200,9 @@ func _try_shoot(_delta: float, difficulty: int, fighting: bool) -> void:
 
 
 func _try_abilities(difficulty: int, on_square: bool) -> void:
-	if fighter.health < 90.0 and fighter.cd_shift <= 0.0 and difficulty > 0:
+	if fighter.health < 90.0 and fighter.cd_shift <= 0.0 and difficulty > 0 and (fighter.hero_name != "Jinx" or _dash_path_clear(false)):
 		fighter.want_ability_shift = true
-	elif target != null and _has_los(target) and fighter.global_position.distance_to(target.global_position) < 8.5 and fighter.cd_q <= 0.0 and randf() < 0.012 + 0.01 * difficulty:
+	elif target != null and _has_los(target) and fighter.global_position.distance_to(target.global_position) < 8.5 and fighter.cd_q <= 0.0 and randf() < 0.012 + 0.01 * difficulty and _flat_len(fighter.global_position) > 4.3 and _dash_path_clear(fighter.hero_name == "Brute"):
 		fighter.want_ability_q = true
 	if target != null and _has_los(target) and fighter.cd_e <= 0.0 and fighter.ammo > 4 and randf() < 0.007 + 0.005 * difficulty:
 		fighter.want_ability_e = true
@@ -227,6 +233,137 @@ func _should_peel(on_square: bool, square_state: Array) -> bool:
 	return dist < 5.0 and target.is_local_player == false
 
 
+func _dash_path_clear(prefer_forward: bool) -> bool:
+	# Dashes ignore steering, so a bot should not start one into the fountain or a house.
+	var aim := Vector3(-sin(fighter.yaw), 0.0, -cos(fighter.yaw))
+	aim.y = 0.0
+	if aim.length() < 0.01:
+		aim = Vector3(0, 0, -1)
+	aim = aim.normalized()
+	var right := Vector3.UP.cross(aim).normalized()
+	var move := Vector3.ZERO
+	if fighter.wish.length() > 0.1:
+		move = (right * fighter.wish.x + aim * -fighter.wish.y).normalized()
+	elif prefer_forward or fighter.hero_name == "Brute":
+		move = aim
+	else:
+		move = right
+	var here := Vector2(fighter.global_position.x, fighter.global_position.z)
+	var step := Vector2(move.x, move.z)
+	if step.length() < 0.05:
+		return false
+	step = step.normalized()
+	for dist in [0.7, 1.4, 2.1, 2.8]:
+		if _blocked(here + step * dist, BODY_PAD):
+			return false
+	return true
+
+
+func _keep_clear() -> void:
+	# Strafing and hold points used to walk bots into the fountain and house faces.
+	var here := Vector2(fighter.global_position.x, fighter.global_position.z)
+	# The fountain jam test counts a slow bot inside 3.5 m. Keep bots outside that ring.
+	if here.length() < 3.95 and here.length() > 0.05:
+		fighter.wish = _world_to_wish(here.normalized())
+		fighter.want_jump = false
+		return
+	var escape := _escape_dir(here)
+	if escape != Vector2.ZERO:
+		fighter.wish = _world_to_wish(escape)
+		fighter.want_jump = false
+		return
+	if fighter.wish.length() < 0.05:
+		return
+	var ahead: Vector2 = here + _wish_to_world(fighter.wish) * 0.95
+	if not _blocked(ahead, BODY_PAD):
+		return
+	var flipped := Vector2(-fighter.wish.x, fighter.wish.y)
+	var flipped_ahead: Vector2 = here + _wish_to_world(flipped) * 0.95
+	if flipped.length() > 0.05 and not _blocked(flipped_ahead, BODY_PAD):
+		fighter.wish = flipped
+		strafe_sign = -strafe_sign
+		return
+	var slide := _slide_dir(here, _wish_to_world(fighter.wish))
+	if slide != Vector2.ZERO:
+		fighter.wish = _world_to_wish(slide)
+
+
+func _escape_dir(here: Vector2) -> Vector2:
+	var push := Vector2.ZERO
+	for obstacle in _obstacles():
+		var center: Vector2 = obstacle.c
+		var half: Vector2 = obstacle.h + Vector2(BODY_PAD, BODY_PAD)
+		var delta := here - center
+		if absf(delta.x) > half.x or absf(delta.y) > half.y:
+			continue
+		var out_x := half.x - absf(delta.x)
+		var out_z := half.y - absf(delta.y)
+		if out_x < out_z:
+			push.x += 1.0 if delta.x >= 0.0 else -1.0
+		else:
+			push.y += 1.0 if delta.y >= 0.0 else -1.0
+	if push.length() < 0.05:
+		return Vector2.ZERO
+	return push.normalized()
+
+
+func _slide_dir(here: Vector2, desired: Vector2) -> Vector2:
+	if desired.length() < 0.05:
+		return Vector2.ZERO
+	desired = desired.normalized()
+	var best := Vector2.ZERO
+	var best_dot := -2.0
+	for candidate in [Vector2(desired.y, -desired.x), Vector2(-desired.y, desired.x), -desired]:
+		var ahead: Vector2 = here + candidate * 0.95
+		if _blocked(ahead, BODY_PAD):
+			continue
+		var score: float = candidate.dot(desired)
+		if score > best_dot:
+			best_dot = score
+			best = candidate
+	return best
+
+
+func _blocked(point: Vector2, pad: float) -> bool:
+	for obstacle in _obstacles():
+		var center: Vector2 = obstacle.c
+		var half: Vector2 = obstacle.h + Vector2(pad, pad)
+		if absf(point.x - center.x) <= half.x and absf(point.y - center.y) <= half.y:
+			return true
+	return false
+
+
+func _push_point_clear(point: Vector3, pad: float) -> Vector3:
+	var flat := Vector2(point.x, point.z)
+	for _i in 3:
+		for obstacle in _obstacles():
+			var center: Vector2 = obstacle.c
+			var half: Vector2 = obstacle.h + Vector2(pad, pad)
+			var delta := flat - center
+			if absf(delta.x) > half.x or absf(delta.y) > half.y:
+				continue
+			var out_x := half.x - absf(delta.x)
+			var out_z := half.y - absf(delta.y)
+			if out_x < out_z:
+				flat.x = center.x + (half.x + 0.05) * (1.0 if delta.x >= 0.0 else -1.0)
+			else:
+				flat.y = center.y + (half.y + 0.05) * (1.0 if delta.y >= 0.0 else -1.0)
+	return Vector3(flat.x, point.y, flat.y)
+
+
+func _wish_to_world(wish: Vector2) -> Vector2:
+	var world := Basis(Vector3.UP, fighter.yaw) * Vector3(wish.x, 0.0, wish.y)
+	return Vector2(world.x, world.z)
+
+
+func _world_to_wish(world: Vector2) -> Vector2:
+	var local := Basis(Vector3.UP, -fighter.yaw) * Vector3(world.x, 0.0, world.y)
+	var wish := Vector2(local.x, local.z)
+	if wish.length() > 1.0:
+		wish = wish.normalized()
+	return wish
+
+
 func _seek(point: Vector3, delta: float) -> void:
 	point = _route_around_obstacles(point)
 	var to := point - fighter.global_position
@@ -240,7 +377,15 @@ func _hold_point() -> Vector3:
 	var angle := float(slot) * 0.9
 	var radius := 3.1 + float(slot % 3) * 0.55
 	var z_bias := 1.4 if fighter.team == 0 else -1.4
-	return Vector3(cos(angle) * radius, 0.0, sin(angle) * radius + z_bias)
+	var point := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius + z_bias)
+	point = _push_point_clear(point, 1.15)
+	var flat := Vector2(point.x, point.z)
+	if flat.length() < HOLD_CLEAR:
+		if flat.length() < 0.05:
+			flat = Vector2(cos(angle), sin(angle))
+		flat = flat.normalized() * HOLD_CLEAR
+		point = Vector3(flat.x, 0.0, flat.y)
+	return point
 
 
 func _route_around_obstacles(dest: Vector3) -> Vector3:

@@ -207,7 +207,7 @@ func _test_fountain_route() -> void:
 		reached = max(reached, on_square)
 	if reached < 6:
 		_fail("bots did not route onto the square, reached=%d jammed=%d" % [reached, jammed])
-	elif jammed > 3:
+	elif jammed > 0:
 		_fail("bots jammed on the fountain, jammed_samples=%d" % jammed)
 	else:
 		print("FOUNTAIN_OK reached=", reached, " jammed=", jammed)
@@ -486,23 +486,32 @@ func _test_house_pathing() -> void:
 	await physics_frame
 	var start_d: float = rival.global_position.distance_to(player.global_position)
 	var jammed := 0
+	var pressed := 0
 	var closest := start_d
+	var rounded := false
 	var t := 0.0
 	while t < 5.0:
 		await create_timer(0.25).timeout
 		t += 0.25
 		var p: Vector3 = rival.global_position
 		closest = min(closest, p.distance_to(player.global_position))
+		if closest < 8.0:
+			rounded = true
 		var speed := Vector2(rival.velocity.x, rival.velocity.z).length()
 		var against_house := absf(p.x - 22.0) <= 5.0 and absf(p.z + 18.0) <= 4.4 and speed < 0.45
 		if against_house:
 			jammed += 1
+		var touching := absf(p.x - 22.0) <= 4.85 and absf(p.z + 18.0) <= 4.05
+		if rounded and touching:
+			pressed += 1
 	if jammed > 4:
 		_fail("bot jammed on a house, jammed_samples=%d closest=%.1f" % [jammed, closest])
 	elif closest > start_d - 4.0:
 		_fail("bot did not path around the house, start=%.1f closest=%.1f" % [start_d, closest])
+	elif pressed > 1:
+		_fail("bot pressed into the house after rounding, pressed=%d closest=%.1f" % [pressed, closest])
 	else:
-		print("HOUSE_OK start=", start_d, " closest=", closest, " jammed=", jammed)
+		print("HOUSE_OK start=", start_d, " closest=", closest, " jammed=", jammed, " pressed=", pressed)
 
 
 func _open_match(mode: int, hero: String) -> Node:
