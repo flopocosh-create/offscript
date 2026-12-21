@@ -60,6 +60,8 @@ func _build() -> void:
 	_check(body, "Fullscreen", Settings.fullscreen, func(v): Settings.fullscreen = v)
 	_check(body, "Film grain", Settings.film_grain, func(v): Settings.film_grain = v)
 	_check(body, "Show frame rate", Settings.show_fps, func(v): Settings.show_fps = v)
+	_check(body, "Camera shake", Settings.camera_shake, func(v): Settings.camera_shake = v)
+	_check(body, "FOV motion", Settings.fov_motion, func(v): Settings.fov_motion = v)
 
 	var close := UiKit.paper_button("APPLY AND CLOSE", func():
 		Settings.apply()

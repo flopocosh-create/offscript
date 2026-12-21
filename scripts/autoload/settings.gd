@@ -12,6 +12,8 @@ var fullscreen := false
 var invert_y := false
 var film_grain := true
 var show_fps := false
+var camera_shake := true
+var fov_motion := true
 var difficulty := 1
 var graphics_quality := 0
 
@@ -79,6 +81,8 @@ func load_settings() -> void:
 	invert_y = bool(cfg.get_value("controls", "invert_y", invert_y))
 	film_grain = bool(cfg.get_value("video", "film_grain", film_grain))
 	show_fps = bool(cfg.get_value("video", "show_fps", show_fps))
+	camera_shake = bool(cfg.get_value("video", "camera_shake", camera_shake))
+	fov_motion = bool(cfg.get_value("video", "fov_motion", fov_motion))
 	graphics_quality = int(cfg.get_value("video", "graphics_quality", graphics_quality))
 	difficulty = int(cfg.get_value("game", "difficulty", difficulty))
 	master_volume = float(cfg.get_value("audio", "master", master_volume))
@@ -95,6 +99,8 @@ func save_settings() -> void:
 	cfg.set_value("video", "fullscreen", fullscreen)
 	cfg.set_value("video", "film_grain", film_grain)
 	cfg.set_value("video", "show_fps", show_fps)
+	cfg.set_value("video", "camera_shake", camera_shake)
+	cfg.set_value("video", "fov_motion", fov_motion)
 	cfg.set_value("video", "graphics_quality", graphics_quality)
 	cfg.set_value("game", "difficulty", difficulty)
 	cfg.set_value("audio", "master", master_volume)

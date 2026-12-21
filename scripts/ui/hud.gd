@@ -39,6 +39,7 @@ var vignette: TextureRect
 var last_feed := ""
 var pip_count := 0
 var hurt_chevron: Polygon2D
+var crosshair_gap := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -89,7 +90,7 @@ func _build() -> void:
 	crosshair.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	crosshair.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	crosshair.pivot_offset = Vector2.ZERO
+	crosshair.pivot_offset = Vector2(28, 28)
 	root.add_child(UiKit.broadcast_overlay())
 	root.add_child(crosshair)
 
@@ -527,6 +528,7 @@ func _process(_delta: float) -> void:
 	var head_confirm: bool = match_ref.hit_marker > 0.0 and match_ref.hit_was_head
 	hit_label.text = "HEADLINE" if head_confirm else ("HIT" if match_ref.hit_marker > 0.0 else "")
 	hit_label.add_theme_color_override("font_color", Color(0.92, 0.22, 0.16) if head_confirm else Color(0.97, 0.94, 0.86))
+	hit_label.visible = match_ref.hit_marker > 0.0
 	if head_confirm:
 		crosshair.modulate = Color(0.92, 0.18, 0.14)
 	elif match_ref.hit_marker > 0.0:
@@ -593,8 +595,18 @@ func _process(_delta: float) -> void:
 	var kick := 0.0
 	if player.get("gun_kick") != null:
 		kick = float(player.gun_kick)
-	crosshair.scale = Vector2.ONE * (1.0 + kick * 0.55)
-	crosshair.rotation = kick * 0.08
+	var planar := Vector2(player.velocity.x, player.velocity.z).length()
+	var pace: float = max(float(player.WALK_SPEED), 0.1)
+	var gap := clampf(planar / pace, 0.0, 1.0) * 12.0
+	if not player.is_on_floor():
+		gap += 5.0
+	gap += kick * 5.0
+	crosshair_gap = gap
+	# The drawn reticle stays the menu art. Opening it with movement and kick
+	# keeps the center readable while the gap still tracks speed.
+	crosshair.pivot_offset = crosshair.size * 0.5
+	crosshair.scale = Vector2.ONE * (1.0 + gap / 28.0)
+	crosshair.rotation = 0.0
 
 
 func _refresh_feed() -> void:
