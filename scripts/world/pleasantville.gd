@@ -79,7 +79,12 @@ func _environment() -> void:
 
 func _sky_dressing() -> void:
 	# Face looks toward +X at yaw 0. Yaw -70 turns it toward the south street cameras.
-	_landmark("res://assets/models/moon_tripo.glb", Vector3(-10, 17.9, -28), -70.0, 16.5)
+	# The mesh is a sphere. Keep its texture, but shade it so the existing directional lights show the rim.
+	var moon := _landmark("res://assets/models/moon_tripo.glb", Vector3(-10, 17.9, -28), -70.0, 16.5)
+	_shade_sky_mesh(moon)
+	# Ghost mesh is centered on its origin. Face direction is set after the street capture.
+	var ghost := _landmark("res://assets/models/ghost_tripo.glb", Vector3(11.8, 24.0, -16.5), 270.0, 9.0)
+	_shade_sky_mesh(ghost)
 	_skyline()
 	_airship()
 	_factory_smoke()
@@ -261,6 +266,8 @@ func _airship() -> void:
 	var face_back := face.duplicate()
 	face_back.position = Vector3(-1.4, 0.2, -2.55)
 	face_back.rotation_degrees.y = 180.0
+	face.visible = false
+	face_back.visible = false
 	_ship.add_child(face_back)
 	_ship.add_child(face)
 	var stripe := MeshInstance3D.new()
@@ -522,7 +529,11 @@ func _place_houses() -> void:
 		var at: Vector3 = lot[0]
 		var yaw: float = lot[1]
 		var variant: int = lot[2]
-		_model("res://assets/models/house_%d.glb" % variant, at, yaw)
+		if at.x == 12.0 and at.z == -28.0:
+			# Mesh origin is centered. Yaw 180 turns the door and window toward the theatre camera.
+			_landmark("res://assets/models/blue_house_tripo.glb", at + Vector3(0, 2.71, 0), 180.0, 6.4)
+		else:
+			_model("res://assets/models/house_%d.glb" % variant, at, yaw)
 		_oriented_collider(at, yaw, Vector3(0, 2.7, 0.2), Vector3(8.2, 5.4, 7.0))
 		_oriented_collider(at, yaw, Vector3(0, 1.2, 4.4), Vector3(4.6, 2.4, 2.4))
 		var mailbox_at := at + _yaw_offset(yaw, Vector3(3.2, 0, 5.2))
@@ -601,10 +612,20 @@ func _place_factory() -> void:
 
 
 func _place_tunnel() -> void:
-	_model("res://assets/models/tunnel.glb", Vector3(-24, 0, 0), 0.0)
+	var tunnel := _model("res://assets/models/tunnel.glb", Vector3(-24, 0, 0), 0.0)
+	_hide_named(tunnel, "Letter")
+	# Mesh is centered. Sit the board on the north mouth, where the flat letter strip was.
+	_landmark("res://assets/models/tunnel_sign_tripo.glb", Vector3(-24.6, 5.55, 8.7), 0.0, 2.9)
 	_collider(Vector3(-27.1, 1.7, 0), Vector3(0.8, 3.4, 16.2))
 	_collider(Vector3(-20.9, 1.7, 0), Vector3(0.8, 3.4, 16.2))
 	_collider(Vector3(-24, 5.4, 0), Vector3(6.2, 1.2, 16.2))
+
+
+func _hide_named(node: Node, mesh_name: String) -> void:
+	if node is MeshInstance3D and String(node.name) == mesh_name:
+		(node as MeshInstance3D).visible = false
+	for child in node.get_children():
+		_hide_named(child, mesh_name)
 
 
 func _props() -> void:
@@ -674,23 +695,24 @@ func _props() -> void:
 
 func _vegetation() -> void:
 	var trees := [
-		[Vector3(16, 0, -10), "res://assets/models/cartoon_tree.glb", 12.0, 1.05],
-		[Vector3(-16, 0, 16), "res://assets/models/cartoon_tree.glb", 40.0, 1.15],
-		[Vector3(9, 0, 24), "res://assets/models/cartoon_tree.glb", 80.0, 1.0],
-		[Vector3(-12, 0, -20), "res://assets/models/cartoon_tree.glb", 18.0, 1.1],
-		[Vector3(18, 0, 16), "res://assets/models/cartoon_tree.glb", 55.0, 0.95],
-		[Vector3(-32, 0, -10), "res://assets/models/cartoon_tree.glb", 8.0, 1.05],
-		[Vector3(30, 0, 4), "res://assets/models/cartoon_tree.glb", 22.0, 1.1],
-		[Vector3(-8, 0, -30), "res://assets/models/cartoon_tree.glb", 70.0, 1.05],
-		[Vector3(8, 0, 34), "res://assets/models/cartoon_tree.glb", 14.0, 1.0],
-		[Vector3(-34, 0, 22), "res://assets/models/cartoon_tree.glb", 30.0, 0.95],
-		[Vector3(36, 0, -8), "res://assets/models/cartoon_tree.glb", 48.0, 1.05],
-		[Vector3(-18, 0, 34), "res://assets/models/cartoon_tree.glb", 6.0, 1.0],
+		[Vector3(16, 0, -10), 12.0, 6.4],
+		[Vector3(-16, 0, 16), 40.0, 7.0],
+		[Vector3(9, 0, 24), 80.0, 6.2],
+		[Vector3(-12, 0, -20), 18.0, 6.7],
+		[Vector3(18, 0, 16), 55.0, 5.9],
+		[Vector3(-32, 0, -10), 8.0, 6.4],
+		[Vector3(30, 0, 4), 22.0, 6.7],
+		[Vector3(-8, 0, -30), 70.0, 6.4],
+		[Vector3(8, 0, 34), 14.0, 6.2],
+		[Vector3(-34, 0, 22), 30.0, 5.9],
+		[Vector3(36, 0, -8), 48.0, 6.4],
+		[Vector3(-18, 0, 34), 6.0, 6.2],
 	]
 	for item in trees:
 		var p: Vector3 = item[0]
-		var tree := _model(item[1], p, item[2])
-		tree.scale = Vector3.ONE * float(item[3]) * 1.28
+		var tree_scale: float = item[2]
+		# Mesh origin is centered, so lift by half the height onto the ground.
+		_landmark("res://assets/models/tree_tripo.glb", p + Vector3(0, tree_scale * 0.5, 0), item[1], tree_scale)
 		_collider(p + Vector3(0, 1.8, 0), Vector3(0.7, 3.6, 0.7))
 	var tufts := [
 		Vector3(9.5, 0, 9.5), Vector3(-9.5, 0, 9.2), Vector3(9.8, 0, -9.4), Vector3(-9.2, 0, -9.6),
@@ -828,6 +850,24 @@ func _keep_landmark_look(node: Node) -> void:
 		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for child in node.get_children():
 		_keep_landmark_look(child)
+
+
+func _shade_sky_mesh(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mesh_node := node as MeshInstance3D
+		var src := mesh_node.material_override
+		if src is BaseMaterial3D:
+			var mat := (src as BaseMaterial3D).duplicate() as BaseMaterial3D
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+			mat.emission_enabled = true
+			mat.albedo_color = Color(1, 1, 1)
+			mat.emission_enabled = true
+			mat.emission = Color(0.55, 0.52, 0.46)
+			mat.emission_energy_multiplier = 0.28
+			mat.emission_texture = mat.albedo_texture
+			mesh_node.material_override = mat
+	for child in node.get_children():
+		_shade_sky_mesh(child)
 
 
 func _nature(path: String, at: Vector3, yaw: float, scale: float) -> Node3D:
