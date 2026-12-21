@@ -169,8 +169,8 @@ func _home_screen() -> void:
 
 	var kit: Dictionary = Heroes.kit(Game.hero)
 	var cast_row := HBoxContainer.new()
-	cast_row.position = Vector2(72, 700)
-	cast_row.size = Vector2(360, 90)
+	cast_row.position = Vector2(64, 688)
+	cast_row.size = Vector2(380, 112)
 	cast_row.add_theme_constant_override("separation", 10)
 	add_child(cast_row)
 	var ring_wrap := Control.new()
@@ -188,7 +188,7 @@ func _home_screen() -> void:
 	ring_wrap.add_child(ring)
 	var cast := Label.new()
 	cast.text = "NOW CASTING\n%s  ·  %s" % [Game.hero.to_upper(), str(kit.role).to_upper()]
-	UiKit.style_label(cast, 24, false, false)
+	UiKit.style_label(cast, 34, false, false)
 	if UiKit.font_number:
 		cast.add_theme_font_override("font", UiKit.font_number)
 	cast.add_theme_color_override("font_color", UiKit.CREAM)
