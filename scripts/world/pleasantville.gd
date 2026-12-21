@@ -80,8 +80,8 @@ func _environment() -> void:
 
 func _sky_dressing() -> void:
 	# Face looks toward +X at yaw 0. Yaw -70 turns it toward the south street cameras.
-	# The mesh is a sphere. Keep its texture, but shade it so the existing directional lights show the rim.
-	var moon := _landmark("res://assets/models/moon_tripo.glb", Vector3(-10, 17.9, -28), -70.0, 16.5)
+	# Origin is centered, so the height is the moon center. Keep the texture and shade the rim.
+	var moon := _landmark("res://assets/models/moon_v2_tripo.glb", Vector3(-10, 26.0, -28), -70.0, 16.5)
 	_shade_sky_mesh(moon)
 	# Ghost mesh is centered on its origin. Face direction is set after the street capture.
 	var ghost := _landmark("res://assets/models/ghost_tripo.glb", Vector3(11.8, 24.0, -16.5), 270.0, 9.0)
@@ -603,7 +603,8 @@ func _place_factory() -> void:
 	_landmark("res://assets/models/water_tower_tripo.glb", Vector3(40, 0, 8), 20.0, 13.12)
 	_collider(Vector3(40, 4.2, 8), Vector3(3.4, 8.4, 3.4))
 	# Skyline tower behind the square so the hero street cameras can see it.
-	_landmark("res://assets/models/water_tower_tripo.glb", Vector3(9.2, 0, -24.5), 190.0, 16.4)
+	# Origin is centered, so lift by half the height. The far tower stays on the earlier mesh.
+	_landmark("res://assets/models/water_tower_v2_tripo.glb", Vector3(9.2, 8.2, -24.5), 190.0, 16.4)
 	_collider(Vector3(9.2, 5.0, -24.5), Vector3(4.0, 10.0, 4.0))
 	# Theatre camera sees this scaffold on the right, in front of the blue house.
 	_landmark("res://assets/models/scaffold_tripo.glb", Vector3(10.6, 0, -24.8), 18.0, 8.4)
