@@ -290,8 +290,8 @@ func _mode_card(title: String, blurb: String, callback: Callable) -> Button:
 	button.custom_minimum_size = Vector2(340, 118)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.text = "%s\n%s" % [title, blurb]
-	if font_title:
-		button.add_theme_font_override("font", font_title)
+	if UiKit.font_menu:
+		button.add_theme_font_override("font", UiKit.font_menu)
 	button.add_theme_font_size_override("font_size", 18)
 	button.add_theme_color_override("font_color", UiKit.CREAM)
 	button.add_theme_color_override("font_hover_color", UiKit.CREAM)

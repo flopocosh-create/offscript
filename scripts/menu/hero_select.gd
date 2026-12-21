@@ -135,8 +135,8 @@ static func _tab(menu: Control, label: String, active: bool) -> Button:
 	button.text = label
 	button.custom_minimum_size = Vector2(168, 46)
 	button.focus_mode = Control.FOCUS_NONE
-	if menu.font_title:
-		button.add_theme_font_override("font", menu.font_title)
+	if UiKit.font_menu:
+		button.add_theme_font_override("font", UiKit.font_menu)
 	button.add_theme_font_size_override("font_size", 18)
 	button.add_theme_color_override("font_color", UiKit.CREAM if active else UiKit.INK)
 	button.add_theme_color_override("font_hover_color", UiKit.CREAM)

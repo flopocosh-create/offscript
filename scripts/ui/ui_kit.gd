@@ -9,13 +9,24 @@ const REEL := Color(0.24, 0.31, 0.36)
 
 static var font_body: Font
 static var font_title: Font
+static var font_menu: Font
+static var font_number: Font
 
 
 static func fonts() -> void:
+	# Bodoni Moda for cinematic titles, Limelight for menu headings,
+	# Barlow Condensed for interface text and HUD numbers.
 	if font_body == null:
-		font_body = load("res://assets/fonts/SpecialElite-Regular.ttf")
+		font_body = load("res://assets/fonts/BarlowCondensed-Regular.ttf")
+	if font_number == null:
+		font_number = load("res://assets/fonts/BarlowCondensed-SemiBold.ttf")
+	if font_menu == null:
+		font_menu = load("res://assets/fonts/Limelight-Regular.ttf")
 	if font_title == null:
-		font_title = load("res://assets/fonts/Rye-Regular.ttf")
+		var display := FontVariation.new()
+		display.base_font = load("res://assets/fonts/BodoniModa.ttf")
+		display.variation_opentype = {"wght": 700, "opsz": 36}
+		font_title = display
 
 
 static func tex(path: String) -> Texture2D:
@@ -93,6 +104,21 @@ static func style_label(label: Label, size: int, title: bool, ink_on_paper: bool
 		label.add_theme_font_override("font", font_title)
 	elif font_body:
 		label.add_theme_font_override("font", font_body)
+	if ink_on_paper:
+		label.add_theme_color_override("font_color", INK)
+		label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0))
+		label.add_theme_constant_override("outline_size", 0)
+	else:
+		label.add_theme_color_override("font_color", CREAM)
+		label.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02))
+		label.add_theme_constant_override("outline_size", 8)
+
+
+static func style_number(label: Label, size: int, ink_on_paper: bool = false) -> void:
+	fonts()
+	label.add_theme_font_size_override("font_size", size)
+	if font_number:
+		label.add_theme_font_override("font", font_number)
 	if ink_on_paper:
 		label.add_theme_color_override("font_color", INK)
 		label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0))
@@ -249,8 +275,8 @@ static func chrome_theme() -> Theme:
 	theme.set_color("font_hover_color", "Button", INK)
 	theme.set_color("font_pressed_color", "Button", INK)
 	theme.set_color("font_focus_color", "Button", INK)
-	if font_title:
-		theme.set_font("font", "Button", font_title)
+	if font_menu:
+		theme.set_font("font", "Button", font_menu)
 	theme.set_font_size("font_size", "Button", 18)
 
 	theme.set_stylebox("panel", "PanelContainer", chrome_panel_film())
@@ -337,8 +363,8 @@ static func chrome_menu_button(text: String, callback: Callable, emphasis: bool 
 	button.custom_minimum_size = Vector2(300, 52 if emphasis else 46)
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.focus_mode = Control.FOCUS_NONE
-	if font_title:
-		button.add_theme_font_override("font", font_title)
+	if font_menu:
+		button.add_theme_font_override("font", font_menu)
 	button.add_theme_font_size_override("font_size", 28 if emphasis else 22)
 	button.add_theme_color_override("font_color", CREAM if emphasis else INK)
 	button.add_theme_color_override("font_hover_color", CREAM)
@@ -371,8 +397,8 @@ static func make_theme() -> Theme:
 	theme.set_color("font_color", "Button", INK)
 	theme.set_color("font_hover_color", "Button", CREAM)
 	theme.set_color("font_pressed_color", "Button", CREAM)
-	if font_title:
-		theme.set_font("font", "Button", font_title)
+	if font_menu:
+		theme.set_font("font", "Button", font_menu)
 	theme.set_font_size("font_size", "Button", 18)
 
 	theme.set_color("font_color", "Label", INK)

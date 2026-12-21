@@ -212,7 +212,7 @@ func _build_health() -> void:
 	hero_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(hero_name_label)
 	health_label = Label.new()
-	UiKit.style_label(health_label, 32, true, false)
+	UiKit.style_number(health_label, 34)
 	health_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	health_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(health_label)
@@ -329,7 +329,7 @@ func _ability_slot(key: String) -> Control:
 	cd.anchor_top = 0.88
 	cd.anchor_bottom = 1.0
 	cd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.style_label(cd, 12, true, false)
+	UiKit.style_number(cd, 13)
 	cd.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.add_child(cd)
 	var chip := _key_chip(key)
@@ -396,12 +396,12 @@ func _build_ammo() -> void:
 	col.add_child(cap)
 	ammo_label = Label.new()
 	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.style_label(ammo_label, 40, true, true)
+	UiKit.style_number(ammo_label, 42, true)
 	ammo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(ammo_label)
 	mag_label = Label.new()
 	mag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.style_label(mag_label, 14, false, true)
+	UiKit.style_number(mag_label, 16, true)
 	mag_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(mag_label)
 	ammo_bar = TextureProgressBar.new()

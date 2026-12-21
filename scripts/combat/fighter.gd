@@ -176,7 +176,7 @@ func _add_nameplate() -> void:
 	plate.modulate = Color(0.93, 0.9, 0.82) if team == 0 else Color(0.78, 0.28, 0.22)
 	plate.outline_modulate = Color(0.05, 0.05, 0.05)
 	plate.outline_size = 8
-	var font: Font = load("res://assets/fonts/SpecialElite-Regular.ttf")
+	var font: Font = load("res://assets/fonts/BarlowCondensed-SemiBold.ttf")
 	if font:
 		plate.font = font
 	add_child(plate)

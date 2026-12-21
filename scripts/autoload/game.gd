@@ -10,27 +10,27 @@ var hero := "Racket"
 
 func start_range() -> void:
 	mode = Mode.RANGE
-	get_tree().change_scene_to_file("res://scenes/match.tscn")
+	_open_match()
 
 
 func start_duel() -> void:
 	mode = Mode.DUEL
-	get_tree().change_scene_to_file("res://scenes/match.tscn")
+	_open_match()
 
 
 func start_brawl() -> void:
 	mode = Mode.BRAWL
-	get_tree().change_scene_to_file("res://scenes/match.tscn")
+	_open_match()
 
 
 func start_team() -> void:
 	mode = Mode.TEAM
-	get_tree().change_scene_to_file("res://scenes/match.tscn")
+	_open_match()
 
 
 func host_lan() -> void:
 	mode = Mode.HOST
-	get_tree().change_scene_to_file("res://scenes/match.tscn")
+	_open_match()
 
 
 func join_lan(address: String) -> void:
@@ -38,7 +38,11 @@ func join_lan(address: String) -> void:
 	join_address = address.strip_edges()
 	if join_address == "":
 		join_address = "127.0.0.1"
-	get_tree().change_scene_to_file("res://scenes/match.tscn")
+	_open_match()
+
+
+func _open_match() -> void:
+	get_tree().change_scene_to_file("res://scenes/loading.tscn")
 
 
 func return_to_menu() -> void:

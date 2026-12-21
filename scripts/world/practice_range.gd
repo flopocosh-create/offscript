@@ -158,7 +158,7 @@ func _label(at: Vector3, text: String, size: int) -> void:
 	label.outline_size = 8
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position = at
-	var font: Font = load("res://assets/fonts/SpecialElite-Regular.ttf")
+	var font: Font = load("res://assets/fonts/BarlowCondensed-Regular.ttf")
 	if font:
 		label.font = font
 	add_child(label)
