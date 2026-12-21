@@ -183,6 +183,11 @@ static func chrome_panel_ivory() -> StyleBoxTexture:
 	return chrome_nine("panel_ivory.png", 14, 14, 14, 14, Vector4(18, 14, 18, 14))
 
 
+static func chrome_panel_card() -> StyleBoxTexture:
+	# Large settings, pause, scoreboard, and result panels need the corner scrolls inside the patch.
+	return chrome_nine("panel_ivory.png", 30, 28, 30, 28, Vector4(32, 24, 32, 24))
+
+
 static func chrome_panel_bar() -> StyleBoxTexture:
 	return chrome_nine("panel_bar_ivory.png", 16, 14, 16, 14, Vector4(16, 8, 16, 8))
 
@@ -269,6 +274,48 @@ static func chrome_theme() -> Theme:
 	theme.set_color("caret_color", "LineEdit", RED)
 	if font_body:
 		theme.set_font("font", "LineEdit", font_body)
+
+	var slider_track := chrome_nine("bar_slider_track.png", 4, 3, 4, 3, Vector4(2, 2, 2, 2))
+	var slider_fill := chrome_nine("bar_slider_fill.png", 4, 3, 4, 3, Vector4(2, 2, 2, 2))
+	theme.set_stylebox("slider", "HSlider", slider_track)
+	theme.set_stylebox("grabber_area", "HSlider", slider_fill)
+	theme.set_stylebox("grabber_area_highlight", "HSlider", slider_fill)
+	theme.set_icon("grabber", "HSlider", load("res://assets/ui/slider_grab.png"))
+	theme.set_icon("grabber_highlight", "HSlider", load("res://assets/ui/slider_grab.png"))
+	theme.set_constant("center_grabber", "HSlider", 1)
+
+	theme.set_icon("unchecked", "CheckBox", load("res://assets/ui/check_off.png"))
+	theme.set_icon("checked", "CheckBox", load("res://assets/ui/check_on.png"))
+	theme.set_icon("unchecked_disabled", "CheckBox", load("res://assets/ui/check_off.png"))
+	theme.set_icon("checked_disabled", "CheckBox", load("res://assets/ui/check_on.png"))
+	theme.set_color("font_color", "CheckBox", INK)
+	theme.set_color("font_hover_color", "CheckBox", RED)
+	theme.set_color("font_pressed_color", "CheckBox", INK)
+	theme.set_color("font_focus_color", "CheckBox", INK)
+	if font_body:
+		theme.set_font("font", "CheckBox", font_body)
+	var empty := StyleBoxEmpty.new()
+	theme.set_stylebox("normal", "CheckBox", empty)
+	theme.set_stylebox("hover", "CheckBox", empty)
+	theme.set_stylebox("pressed", "CheckBox", empty)
+	theme.set_stylebox("focus", "CheckBox", empty)
+
+	theme.set_stylebox("normal", "OptionButton", chrome_menu_ivory())
+	theme.set_stylebox("hover", "OptionButton", chrome_menu_gold())
+	theme.set_stylebox("pressed", "OptionButton", chrome_menu_gold())
+	theme.set_stylebox("focus", "OptionButton", chrome_menu_ivory())
+	theme.set_color("font_color", "OptionButton", INK)
+	theme.set_color("font_hover_color", "OptionButton", CREAM)
+	theme.set_color("font_pressed_color", "OptionButton", CREAM)
+	theme.set_color("font_focus_color", "OptionButton", INK)
+	if font_body:
+		theme.set_font("font", "OptionButton", font_body)
+
+	theme.set_stylebox("panel", "PopupMenu", chrome_panel_card())
+	theme.set_color("font_color", "PopupMenu", INK)
+	theme.set_color("font_hover_color", "PopupMenu", CREAM)
+	theme.set_color("font_accelerator_color", "PopupMenu", INK)
+	theme.set_stylebox("hover", "PopupMenu", chrome_menu_gold())
 	return theme
 
 

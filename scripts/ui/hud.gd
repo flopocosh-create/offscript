@@ -118,9 +118,9 @@ func _build() -> void:
 	pause_title.text = "INTERMISSION"
 	UiKit.style_label(pause_title, 32, true, true)
 	pause_col.add_child(pause_title)
-	pause_col.add_child(UiKit.paper_button("RESUME", func(): match_ref.resume_from_pause()))
-	pause_col.add_child(UiKit.paper_button("SETTINGS", func(): _open_settings()))
-	pause_col.add_child(UiKit.paper_button("LEAVE THE FRAME", func(): match_ref.leave_to_menu()))
+	pause_col.add_child(UiKit.chrome_menu_button("RESUME", func(): match_ref.resume_from_pause(), true))
+	pause_col.add_child(UiKit.chrome_menu_button("SETTINGS", func(): _open_settings()))
+	pause_col.add_child(UiKit.chrome_menu_button("LEAVE THE FRAME", func(): match_ref.leave_to_menu()))
 
 	result_panel = _paper_panel()
 	result_panel.visible = false
@@ -441,7 +441,7 @@ func _build_scoreboard() -> void:
 	panel.offset_right = 520
 	panel.offset_top = -250
 	panel.offset_bottom = 250
-	panel.add_theme_stylebox_override("panel", UiKit.paper_panel())
+	panel.add_theme_stylebox_override("panel", UiKit.chrome_panel_card())
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scoreboard_root.add_child(panel)
 	scoreboard_body = VBoxContainer.new()
@@ -723,7 +723,7 @@ func show_result(winner: String) -> void:
 		stats.text = "%d ELIMINATIONS    %d TIMES CUT" % [match_ref.local_player.kills, match_ref.local_player.deaths]
 	UiKit.style_label(stats, 16, false, true)
 	col.add_child(stats)
-	col.add_child(UiKit.paper_button("RETURN TO MENU", func(): match_ref.leave_to_menu()))
+	col.add_child(UiKit.chrome_menu_button("RETURN TO MENU", func(): match_ref.leave_to_menu(), true))
 	_center(result_panel)
 
 
@@ -769,8 +769,8 @@ func _anchored_label(text: String, size: int, anchor: Vector2, center: bool) -> 
 
 func _paper_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(420, 240)
-	panel.add_theme_stylebox_override("panel", UiKit.paper_panel())
+	panel.custom_minimum_size = Vector2(460, 320)
+	panel.add_theme_stylebox_override("panel", UiKit.chrome_panel_card())
 	root.add_child(panel)
 	_center(panel)
 	return panel

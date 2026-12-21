@@ -6,8 +6,8 @@ signal closed
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(620, 780)
-	theme = UiKit.make_theme()
-	add_theme_stylebox_override("panel", UiKit.paper_panel())
+	theme = UiKit.chrome_theme()
+	add_theme_stylebox_override("panel", UiKit.chrome_panel_card())
 	_build()
 
 
@@ -34,7 +34,7 @@ func _build() -> void:
 	col.add_child(title)
 
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(560, 620)
+	scroll.custom_minimum_size = Vector2(540, 560)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
@@ -61,11 +61,11 @@ func _build() -> void:
 	_check(body, "Film grain", Settings.film_grain, func(v): Settings.film_grain = v)
 	_check(body, "Show frame rate", Settings.show_fps, func(v): Settings.show_fps = v)
 
-	var close := UiKit.paper_button("APPLY AND CLOSE", func():
+	var close := UiKit.chrome_menu_button("APPLY AND CLOSE", func():
 		Settings.apply()
 		closed.emit()
-	)
-	close.custom_minimum_size = Vector2(280, 44)
+	, true)
+	close.custom_minimum_size = Vector2(320, 48)
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	col.add_child(close)
@@ -99,7 +99,7 @@ func _slider(parent: Control, label: String, value: float, lo: float, hi: float,
 	slider.max_value = hi
 	slider.step = 1.0 if whole else (0.01 if hi <= 1.0 else 0.5)
 	slider.value = value
-	slider.custom_minimum_size = Vector2(0, 18)
+	slider.custom_minimum_size = Vector2(0, 22)
 	_write_readout(readout, value, hi, whole)
 	slider.value_changed.connect(func(v):
 		setter.call(v)
@@ -129,7 +129,8 @@ func _choice(parent: Control, label: String, options: Array, value: int, setter:
 	UiKit.style_label(caption, 15, false, true)
 	row.add_child(caption)
 	var box := OptionButton.new()
-	box.custom_minimum_size = Vector2(180, 36)
+	box.custom_minimum_size = Vector2(180, 40)
+	box.size_flags_horizontal = Control.SIZE_SHRINK_END
 	for option in options:
 		box.add_item(option)
 	box.selected = clamp(value, 0, options.size() - 1)
