@@ -252,6 +252,36 @@ func _initialize() -> void:
 	player._apply_look(0.016)
 	print("PLAY_AIR dx=", player.global_position.x - air_start.x, " y=", player.global_position.y, " floor=", player.is_on_floor(), " move_sway=", player.move_sway)
 	await _save("14-air-strafe.png")
+	Input.action_release("move_right")
+	for i in 30:
+		await physics_frame
+		if player.is_on_floor():
+			break
+	player.global_position = Vector3(0, 0.2, 6)
+	player.yaw = 0.0
+	player.pitch = deg_to_rad(-8.0)
+	player.velocity = Vector3.ZERO
+	player._apply_look(0.0)
+	for i in 10:
+		await physics_frame
+	player.global_position.y = 0.22
+	player.velocity = Vector3(0, 1.2, 0)
+	await physics_frame
+	Input.action_press("jump")
+	var coyote_vy := -999.0
+	for i in 4:
+		await physics_frame
+		coyote_vy = max(coyote_vy, player.velocity.y)
+		if coyote_vy > 4.0:
+			break
+	Input.action_release("jump")
+	player._apply_look(0.0)
+	print("PLAY_COYOTE vy=", coyote_vy, " y=", player.global_position.y, " floor=", player.is_on_floor())
+	await _save("20-coyote-jump.png")
+	for i in 40:
+		await physics_frame
+		if player.is_on_floor():
+			break
 	await _capture_impact(player, Vector3(2.0, 0.2, 2.3), Vector3(2.0, 0.0, 1.15), "15-impact-floor.png")
 	await _capture_impact(player, Vector3(-6.0, 0.2, -2.3), Vector3(-6.0, 1.35, -4.0), "16-impact-wood.png")
 	await _capture_impact(player, Vector3(-15.82, 0.2, 0.15), Vector3(-15.82, 1.68, -1.4), "17-impact-glass.png")

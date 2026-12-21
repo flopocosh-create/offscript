@@ -180,8 +180,37 @@ func _test_jump(match_node: Node) -> void:
 	print("JUMP start=", start_y, " peak=", peak)
 	if peak < start_y + 0.7:
 		_fail("jump height too small, peak=%.2f" % peak)
+		return
+	Input.action_release("jump")
+	for i in 40:
+		await physics_frame
+		if player.is_on_floor():
+			break
+	player.global_position = Vector3(0, 0.2, 8)
+	player.velocity = Vector3.ZERO
+	for i in 8:
+		await physics_frame
+	player.global_position.y = 0.22
+	player.velocity = Vector3(0, 1.2, 0)
+	await physics_frame
+	var left_floor: bool = not player.is_on_floor()
+	var coyote_before: float = player.coyote_left
+	Input.action_press("jump")
+	var coyote_vy := -999.0
+	for i in 4:
+		await physics_frame
+		coyote_vy = max(coyote_vy, player.velocity.y)
+		if coyote_vy > 4.0:
+			break
+	Input.action_release("jump")
+	print("COYOTE left_floor=", left_floor, " coyote=", coyote_before, " vy=", coyote_vy)
+	if not left_floor:
+		_fail("coyote test never left the floor")
+	elif coyote_vy < 4.0:
+		_fail("coyote jump did not fire, vy=%.2f" % coyote_vy)
 	else:
 		print("JUMP_OK")
+		print("COYOTE_OK")
 
 
 func _test_stairs(match_node: Node) -> void:

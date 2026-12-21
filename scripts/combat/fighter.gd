@@ -625,15 +625,17 @@ func _move(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, target.z, accel * delta)
 	else:
 		_air_move(delta, direction, speed)
-	if not grounded:
-		velocity.y -= GRAVITY * delta
-	elif want_jump and coyote_left > 0.0:
+	# Jump while coyote time remains, including the short window after leaving the floor.
+	# The old branch only ran while grounded, so a late ledge jump never fired.
+	if want_jump and coyote_left > 0.0:
 		velocity.y = _jump_velocity()
 		jump_buffer = 0.0
 		coyote_left = 0.0
 		_hose(Vector3(0.86, 1.22, 0.86))
 		if is_local_player:
 			AudioDirector.play("jump", randf_range(0.96, 1.05))
+	elif not grounded:
+		velocity.y -= GRAVITY * delta
 	want_jump = false
 	var before := global_position
 	var intended := Vector3(velocity.x, 0.0, velocity.z)
