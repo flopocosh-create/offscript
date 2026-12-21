@@ -126,7 +126,7 @@ static func add_hero(parent: Node3D, hero_name: String) -> void:
 	parent.add_child(figure)
 	# These bodies are closer to the sheets than the old primitives, and the
 	# faces still miss. Keep the label until a later pass matches the sheets.
-	if hero_name in ["Patch", "Boiler", "Brute", "Smudge", "Hush", "Jinx", "Hex"]:
+	if hero_name in ["Patch", "Boiler", "Brute", "Smudge", "Hush", "Jinx", "Hex", "Static"]:
 		var plate := Label3D.new()
 		plate.name = "UnfinishedLabel"
 		plate.text = "UNFINISHED"
