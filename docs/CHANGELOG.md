@@ -10,6 +10,15 @@
 - First-person weapon shows a receiver, barrel, drum or fittings, gloves, and a sleeve.
 - Other fighters show hero and team nameplates.
 - Main menu title sits clear of the key-art character.
+- Main menu, hero select, settings, HUD, pause, and scoreboard use original paper-and-ink chrome instead of unstyled engine widgets.
+- Hero portraits, ability icons, health, ammo, ultimate, and the crosshair now read as a corrupted vintage cartoon broadcast.
+- Menu and HUD presentation moved toward a premium film title card: velvet curtains, gold frames, circular portrait, and a magazine dial.
+- Hero select uses illustrated portraits cropped from the studio sheets, tank / damage / support categories, ability descriptions, and a labeled placeholder 3D preview of the selected hero. Patch and the Triage icon use an original reel insignia instead of a medical cross. The Patch cap keeps that reel, and the roster cards fill the panel. The Patch hero-select preview hides the chest cross and shows the same reel.
+- Racket's hero-select preview now uses the available Tripo gangster mesh instead of the primitive figure. The preview stays labeled PLACEHOLDER MODEL because the mesh face does not match the Racket sheet.
+- Hero select now shows the committed Tripo meshes for Patch, Boiler, Brute, Smudge, Hush, Jinx, Hex, and Static. Those previews stay labeled UNFINISHED because each face still misses its sheet.
+- Hero-select preview lighting lifts Hush, Hex, and Jinx so those meshes read against the panel. Pale faces, Brute's gloves, and Static's shirt stay shaded, and the preview materials stay matte. Patch's select card uses a bust crop from the quality sheet, with the reel insignia and no medical cross.
+- Hex's hero-select preview lifts the dark coat and hat so they read with the face. The lift stays on the select preview. Pale faces and Brute's gloves stay shaded.
+- The practice-range ammo dial uses a Tripo brass ring rendered to a HUD sprite. Racket's Sidestep, Cooked Books, Getaway, and Business Expense icons use Tripo badges rendered the same way. Brute's Shoulder, Barricade, Brace, and Final Notice icons use the same badge renders. Boiler's Overpressure, Stoke, Meltdown, and Vent icons use those badge renders. Smudge's Smear, Blot, Slip, and Blackout icons use the same badge renders. Hush's Fade icon is a Tripo badge. Mark, Vanish, and Dead Air stay the earlier drawings.
 - Ink hits no longer paste a blot onto the local camera.
 - Weapon, footstep, UI, and Pleasantville ambience audio were regenerated as original layered effects. Guns now have distinct tommy, scatter, needle, and sprayer reports.
 - Combat presentation adds readable muzzle flashes, ink body hits, world impacts, and elimination bursts.
