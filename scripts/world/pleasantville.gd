@@ -232,7 +232,9 @@ func _place_houses() -> void:
 
 
 func _props() -> void:
-	var lamps := [Vector3(8, 0, 8), Vector3(-8, 0, -8), Vector3(8, 0, -8), Vector3(-8, 0, 8), Vector3(16, 0, 0), Vector3(-16, 0, -6), Vector3(0, 0, 16), Vector3(0, 0, -16), Vector3(24, 0, 10), Vector3(-22, 0, -10)]
+	# End lamps sit off the spawn centerline. A pole two meters ahead of spawn
+	# fills the death view once the view gun is hidden.
+	var lamps := [Vector3(8, 0, 8), Vector3(-8, 0, -8), Vector3(8, 0, -8), Vector3(-8, 0, 8), Vector3(16, 0, 0), Vector3(-16, 0, -6), Vector3(8, 0, 16), Vector3(-8, 0, -16), Vector3(24, 0, 10), Vector3(-22, 0, -10)]
 	for p in lamps:
 		_model("res://assets/models/lamp.glb", p, 0.0)
 		_collider(p + Vector3(0, 2.2, 0), Vector3(0.32, 4.4, 0.32))
