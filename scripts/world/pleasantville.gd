@@ -539,8 +539,6 @@ func _place_houses() -> void:
 		var mailbox_at := at + _yaw_offset(yaw, Vector3(3.2, 0, 5.2))
 		_model("res://assets/models/mailbox.glb", mailbox_at, yaw)
 		_model("res://assets/models/fence.glb", at + _yaw_offset(yaw, Vector3(-4.6, 0, 4.4)), yaw)
-		var yard_bush := _model("res://assets/models/cartoon_bush.glb", at + _yaw_offset(yaw, Vector3(-3.4, 0, -3.2)), yaw + 20.0)
-		yard_bush.scale = Vector3.ONE * 1.15
 	pickup_points.append(Vector3(16, 0.4, 12))
 	pickup_points.append(Vector3(-14, 0.4, -12))
 	pickup_points.append(Vector3(18, 0.4, -8))
@@ -714,27 +712,7 @@ func _vegetation() -> void:
 		# Mesh origin is centered, so lift by half the height onto the ground.
 		_landmark("res://assets/models/tree_tripo.glb", p + Vector3(0, tree_scale * 0.5, 0), item[1], tree_scale)
 		_collider(p + Vector3(0, 1.8, 0), Vector3(0.7, 3.6, 0.7))
-	var tufts := [
-		Vector3(9.5, 0, 9.5), Vector3(-9.5, 0, 9.2), Vector3(9.8, 0, -9.4), Vector3(-9.2, 0, -9.6),
-		Vector3(13, 0, 4), Vector3(-13, 0, -3), Vector3(4, 0, 13), Vector3(-3, 0, -13),
-		Vector3(19, 0, -4), Vector3(-19, 0, 5), Vector3(5, 0, -20), Vector3(-11.5, 0, 17.5),
-	]
-	for i in tufts.size():
-		var tuft: Vector3 = tufts[i]
-		if tuft.z > 8.0 and abs(tuft.x) < 12.0:
-			continue
-		var bush := _model("res://assets/models/cartoon_bush.glb", tuft + Vector3(1.1, 0, -0.6), float(i) * 15.0)
-		bush.scale = Vector3(1.35, 1.15, 1.2)
-	# Dense curb bushes. Keep the south spawn camera and the spawn pads clear.
-	for i in 22:
-		var side := -1.0 if i % 2 == 0 else 1.0
-		var z := -32.0 + float(i) * 2.8
-		if abs(z) < 8.0 or z > 8.0:
-			continue
-		var hedge := _model("res://assets/models/cartoon_bush.glb", Vector3(side * 7.4, 0, z), float(i) * 18.0)
-		hedge.scale = Vector3(2.15, 1.9, 1.7)
-		var hedge_b := _model("res://assets/models/cartoon_bush.glb", Vector3(side * 8.3, 0, z + 1.1), float(i) * 27.0)
-		hedge_b.scale = Vector3(1.7, 1.55, 1.4)
+	# Blob bushes stay hidden. Spawns, pickups, and the 7.6 m square stay clear.
 	_nature("res://assets/models/rock.glb", Vector3(11, 0, -26), 20.0, 0.7)
 	_nature("res://assets/models/rock.glb", Vector3(-30, 0, 16), 50.0, 0.55)
 
@@ -771,7 +749,9 @@ func _boundary() -> void:
 		_model("res://assets/models/sky_house.glb", Vector3(x, 0, -46), 0.0)
 		_model("res://assets/models/sky_house.glb", Vector3(x, 0, 46), 180.0)
 		if i % 2 == 0:
-			_nature("res://assets/models/tree_pine.glb", Vector3(x + 4.2, 0, -42.5), float(i) * 20.0, 0.8)
+			# Boundary pines read as faceted green cards behind the square. Use the imported tree.
+			var pine_h := 5.6
+			_landmark("res://assets/models/tree_tripo.glb", Vector3(x + 4.2, pine_h * 0.5, -42.5), float(i) * 20.0, pine_h)
 
 
 func _signs() -> void:
