@@ -38,6 +38,7 @@ var crosshair: TextureRect
 var vignette: TextureRect
 var last_feed := ""
 var pip_count := 0
+var hurt_chevron: Polygon2D
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -91,6 +92,19 @@ func _build() -> void:
 	crosshair.pivot_offset = Vector2.ZERO
 	root.add_child(UiKit.broadcast_overlay())
 	root.add_child(crosshair)
+
+	hurt_chevron = Polygon2D.new()
+	hurt_chevron.polygon = PackedVector2Array([
+		Vector2(0, -22),
+		Vector2(18, 12),
+		Vector2(8, 12),
+		Vector2(0, -6),
+		Vector2(-8, 12),
+		Vector2(-18, 12),
+	])
+	hurt_chevron.color = Color(0.78, 0.12, 0.1, 0.0)
+	hurt_chevron.z_index = 2
+	root.add_child(hurt_chevron)
 
 	hit_label = _anchored_label("", 18, Vector2(0.5, 0.56), true)
 
@@ -509,16 +523,25 @@ func _process(_delta: float) -> void:
 	status_label.text = match_ref.status_text
 	_refresh_feed()
 	toast_label.text = match_ref.toast_text if match_ref.toast_left > 0.0 else ""
-	hurt.color.a = 0.28 if match_ref.hurt_marker > 0.0 else 0.0
-	hit_label.text = "HEADLINE" if match_ref.hit_marker > 0.0 and match_ref.hit_was_head else ("HIT" if match_ref.hit_marker > 0.0 else "")
-	crosshair.modulate = Color(1.2, 0.85, 0.55) if match_ref.hit_marker > 0.0 else Color.WHITE
+	hurt.color.a = 0.16 if match_ref.hurt_marker > 0.0 else 0.0
+	var head_confirm: bool = match_ref.hit_marker > 0.0 and match_ref.hit_was_head
+	hit_label.text = "HEADLINE" if head_confirm else ("HIT" if match_ref.hit_marker > 0.0 else "")
+	hit_label.add_theme_color_override("font_color", Color(0.92, 0.22, 0.16) if head_confirm else Color(0.97, 0.94, 0.86))
+	if head_confirm:
+		crosshair.modulate = Color(0.92, 0.18, 0.14)
+	elif match_ref.hit_marker > 0.0:
+		crosshair.modulate = Color(1.2, 0.85, 0.55)
+	else:
+		crosshair.modulate = Color.WHITE
 	var mins := int(match_ref.elapsed) / 60
 	var secs := int(match_ref.elapsed) % 60
 	timer_label.text = "%d:%02d" % [mins, secs]
 
 	var player = match_ref.local_player
 	if player == null:
+		hurt_chevron.color = Color(0.78, 0.12, 0.1, 0.0)
 		return
+	_place_hurt_chevron(player)
 	var hero := str(player.get("hero_name")) if player.get("hero_name") != null else Game.hero
 	hero_portrait.texture = UiKit.portrait(hero)
 	hero_name_label.text = "%s  ·  %s" % [hero.to_upper(), str(Heroes.kit(hero).role).to_upper()]
@@ -809,6 +832,25 @@ func _center_settings(panel: Control) -> void:
 	panel.offset_right = 310
 	panel.offset_top = -390
 	panel.offset_bottom = 390
+
+
+func _place_hurt_chevron(player: Node) -> void:
+	if match_ref.hurt_dir_left <= 0.0 or not match_ref.hurt_has_dir:
+		hurt_chevron.color = Color(0.78, 0.12, 0.1, 0.0)
+		return
+	var to: Vector3 = match_ref.hurt_from - player.global_position
+	var flat := Vector3(to.x, 0.0, to.z)
+	if flat.length() < 0.05:
+		hurt_chevron.color = Color(0.78, 0.12, 0.1, 0.0)
+		return
+	var local: Vector3 = Basis(Vector3.UP, -player.yaw) * flat.normalized()
+	var angle := atan2(local.x, -local.z)
+	var view := root.size
+	var radius := minf(view.x, view.y) * 0.28
+	hurt_chevron.position = view * 0.5 + Vector2(sin(angle), -cos(angle)) * radius
+	hurt_chevron.rotation = angle
+	var fade := clampf(match_ref.hurt_dir_left / 0.85, 0.25, 0.95)
+	hurt_chevron.color = Color(0.78, 0.12, 0.1, fade)
 
 
 func _center(panel: Control) -> void:

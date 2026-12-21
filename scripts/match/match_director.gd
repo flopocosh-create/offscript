@@ -20,6 +20,9 @@ var kill_feed: Array[String] = []
 var hit_marker := 0.0
 var hit_was_head := false
 var hurt_marker := 0.0
+var hurt_dir_left := 0.0
+var hurt_from := Vector3.ZERO
+var hurt_has_dir := false
 var toast_text := ""
 var toast_left := 0.0
 var status_text := ""
@@ -194,6 +197,7 @@ func _physics_process(delta: float) -> void:
 			_tick_control(delta)
 	hit_marker = max(0.0, hit_marker - delta)
 	hurt_marker = max(0.0, hurt_marker - delta)
+	hurt_dir_left = max(0.0, hurt_dir_left - delta)
 	toast_left = max(0.0, toast_left - delta)
 	for item in pickups:
 		if not item.ready:
@@ -258,6 +262,8 @@ func _broadcast_vitals() -> void:
 			"ult": fighter.ult_charge,
 			"wait": respawn_left(fighter),
 		})
+		if fighter.last_attacker != null and is_instance_valid(fighter.last_attacker):
+			packet[-1]["from"] = fighter.last_attacker.global_position
 	rpc("client_vitals", packet)
 
 
@@ -276,6 +282,11 @@ func client_vitals(packet: Array) -> void:
 			if matched:
 				if float(row.hp) < fighter.health:
 					fighter.combat_left = fighter.OUT_OF_COMBAT
+					if fighter.is_local_player:
+						if row.has("from"):
+							note_hurt(row.from)
+						else:
+							note_hurt()
 				fighter.health = row.hp
 				fighter.kills = row.kills
 				fighter.deaths = row.deaths
@@ -333,8 +344,14 @@ func note_hit(headshot: bool) -> void:
 	AudioDirector.play("headshot_mark" if headshot else "hitmark", 1.0 if headshot else 1.08, -1.5)
 
 
-func note_hurt() -> void:
+func note_hurt(from = null) -> void:
 	hurt_marker = 0.2
+	if from is Vector3:
+		hurt_from = from
+		hurt_has_dir = true
+		hurt_dir_left = 0.85
+	else:
+		hurt_has_dir = false
 
 
 func toast(text: String) -> void:

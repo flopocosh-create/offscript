@@ -1074,7 +1074,10 @@ func apply_damage(amount: float, attacker: Node, headshot: bool) -> bool:
 	if attacker != null and attacker.has_method("add_ult"):
 		attacker.add_ult(amount * 0.2)
 	if is_local_player:
-		match_ref.note_hurt()
+		if attacker != null:
+			match_ref.note_hurt(attacker.global_position)
+		else:
+			match_ref.note_hurt()
 	if health <= 0.0:
 		_die(attacker, headshot)
 	else:
