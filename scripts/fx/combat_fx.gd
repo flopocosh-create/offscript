@@ -84,14 +84,21 @@ static func ink_hit(host: Node, point: Vector3, normal: Vector3, headshot: bool,
 	if live >= MAX_LIVE:
 		return
 	var n := normal.normalized() if normal.length() > 0.1 else Vector3.UP
-	# Chest-sized cartoon splat. Thick cream edge keeps it readable on a dark suit.
+	# Chest-sized up close. Grow with distance so an 8 m hit still reads as ink.
 	var origin := point + n * 0.18
-	_ink_mark(host, origin, n, 0.5 if headshot else 0.42, 0.75, "res://assets/fx/ink_splat.png")
+	var dist := 3.4
+	if local_player != null and local_player.has_method("eye_position"):
+		dist = origin.distance_to(local_player.eye_position())
+	if not headshot:
+		origin.y -= 0.16 if dist > 5.5 else 0.08
+	var reach := clampf(dist / 3.6, 1.0, 2.25)
+	var size := (0.5 if headshot else 0.42) * reach
+	_ink_mark(host, origin, n, size, 0.9, "res://assets/fx/ink_splat.png")
 	_flash(host, origin, 0.14 if headshot else 0.11, Color(1.0, 0.93, 0.62, 0.8), 0.12)
 	var flecks := 8 if headshot else 6
 	for i in flecks:
 		var spray := (n + Vector3(randf_range(-1.0, 1.0), randf_range(-0.15, 1.0), randf_range(-1.0, 1.0))).normalized()
-		_fleck(host, origin, spray, 0.11 if headshot else 0.09, 0.38)
+		_fleck(host, origin, spray, (0.11 if headshot else 0.09) * reach, 0.42)
 	_burst(host, origin, n, texture("res://assets/fx/ink_drop.png"), 12 if headshot else 9, Color(0.05, 0.05, 0.06, 0.95), 2.4, 0.4)
 
 

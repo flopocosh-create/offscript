@@ -18,6 +18,7 @@
 - Guns, hits, reloads, and eliminations use original cartoon-layered reports. Menu and match music are original vintage jazz sketches, not quoted standards.
 - Body and wall hits now leave a small ink blot and droplets. The blot stays small so the dummy remains readable.
 - Ink impacts now read as cartoon splats with a cream edge and droplets. The body splat stays on the chest so the head and limbs remain visible.
+- Body ink grows with distance so a hit at about 8 m still reads as a splat without covering the face.
 - Needle, tommy, and sprayer reports were retuned so the measured gun spectra sit farther apart. The mix was not auditioned on this machine.
 
 This is still a vertical slice. It is not a finished commercial hero shooter.

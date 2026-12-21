@@ -40,7 +40,8 @@ func _initialize() -> void:
 	await RenderingServer.frame_post_draw
 	_save("/tmp/offscript_ink_body.png")
 	print("BODY_HP ", dummy.health)
-	# Mid-range body shot, closer to a normal practice engagement.
+	# Let the close splat fade so the mid-range frame is only the 8 m hit.
+	await create_timer(1.0).timeout
 	player.global_position = dummy.global_position + Vector3(0.0, 0.0, 8.0)
 	await process_frame
 	_aim_at(player, dummy.global_position + Vector3(0.0, 1.2, 0.0))
