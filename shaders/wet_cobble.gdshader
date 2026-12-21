@@ -34,7 +34,7 @@ void fragment() {
 	float stone_top = smoothstep(0.26, 0.6, grit);
 	float mortar = 1.0 - stone_top;
 	float glint = smoothstep(0.46, 0.78, grit);
-	ALBEDO = stone * mix(0.78, 0.42, wetness) * vec3(0.5, 0.54, 0.66);
+	ALBEDO = stone * mix(0.92, 0.64, wetness) * vec3(0.62, 0.64, 0.7);
 	ALBEDO *= mix(1.0, 0.42, mortar * wetness);
 	ROUGHNESS = mix(0.38, 0.025, wetness);
 	METALLIC = 0.14;

@@ -37,34 +37,50 @@ func _process(_delta: float) -> bool:
 		var gun: Node = player.get_node_or_null("HeadPivot/Camera3D/ViewGun/Weapon")
 		print("VIEWMODEL ", gun.scene_file_path if gun else "missing")
 		stage = 1
+	elif stage == 1 and frames > 56:
+		# Closer facade pass. Stand back far enough that the timber front fills the frame.
+		player.global_position = Vector3(-4.6, 0.12, 1.2)
+		# Positive yaw looks left, toward the night facade.
+		player.yaw = deg_to_rad(90.0)
+		player.pitch = deg_to_rad(8.0)
+		stage = 2
+	elif stage == 2 and frames > 64:
+		_shot("06-facade.png")
+		print("FACADE_POS ", player.global_position)
+		player.global_position = Vector3(0.0, 0.12, 15.5)
+		player.yaw = 0.0
+		player.pitch = 0.0
+		stage = 3
+	elif stage == 3 and frames > 72:
 		ammo_before = player.ammo
 		Input.action_press("fire")
-	elif stage == 1 and frames > 56:
+		stage = 4
+	elif stage == 4 and frames > 82:
 		Input.action_release("fire")
 		print("SHOT_AMMO before=", ammo_before, " after=", player.ammo)
 		_shot("02-fire-feedback.png")
-		stage = 2
+		stage = 5
 		Input.action_press("move_forward")
-	elif stage == 2 and frames > 90:
+	elif stage == 5 and frames > 116:
 		Input.action_release("move_forward")
 		player.yaw = deg_to_rad(28.0)
 		player.pitch = deg_to_rad(-4.0)
 		print("WALK_POS ", player.global_position)
 		_shot("03-walk-street.png")
-		stage = 3
-	elif stage == 3 and frames > 100:
+		stage = 6
+	elif stage == 6 and frames > 126:
 		player.yaw = deg_to_rad(-36.0)
 		player.pitch = deg_to_rad(6.0)
 		_shot("04-lamp-shadows.png")
-		stage = 4
-	elif stage == 4 and frames > 110:
+		stage = 7
+	elif stage == 7 and frames > 136:
 		player.yaw = 0.0
 		player.pitch = deg_to_rad(-8.0)
 		# Look toward a stand-in so the imported Racket body is in frame.
 		player.yaw = deg_to_rad(8.0)
 		_shot("05-racket-targets.png")
-		stage = 5
-	elif stage == 5 and frames > 120:
+		stage = 8
+	elif stage == 8 and frames > 146:
 		print("SLICE_CAPTURE_OK fps=", Engine.get_frames_per_second())
 		quit()
 		return true
