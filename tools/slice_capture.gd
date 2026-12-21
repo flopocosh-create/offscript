@@ -38,11 +38,18 @@ func _process(_delta: float) -> bool:
 		print("VIEWMODEL ", gun.scene_file_path if gun else "missing")
 		stage = 1
 	elif stage == 1 and frames > 56:
-		# Sidewalk facade pass. Look along the left walk so the blue door,
-		# timber front, and shop windows share the frame with the tiled walk.
-		player.global_position = Vector3(-7.15, 0.12, 7.4)
-		player.yaw = deg_to_rad(58.0)
-		player.pitch = deg_to_rad(3.0)
+		# The left walk sits about two meters from the blue front, so the door
+		# fills the frame. Stand on the opposite sidewalk, look across, and keep
+		# the moon off the end of the block.
+		player.global_position = Vector3(9.1, 0.12, 4.7)
+		player.yaw = deg_to_rad(97.0)
+		player.pitch = deg_to_rad(-14.0)
+		# Capture-only framing. Spawn is already saved, and the play FOV returns after this shot.
+		var settings := root.get_node("Settings")
+		settings.fov_motion = false
+		settings.fov = 62.0
+		if player.camera != null:
+			player.camera.fov = 62.0
 		stage = 2
 	elif stage == 2 and frames > 64:
 		_shot("06-facade.png")
@@ -50,6 +57,11 @@ func _process(_delta: float) -> bool:
 		player.global_position = Vector3(0.0, 0.12, 15.5)
 		player.yaw = 0.0
 		player.pitch = 0.0
+		var settings := root.get_node("Settings")
+		settings.fov = 88.0
+		settings.fov_motion = true
+		if player.camera != null:
+			player.camera.fov = 88.0
 		stage = 3
 	elif stage == 3 and frames > 72:
 		ammo_before = player.ammo
