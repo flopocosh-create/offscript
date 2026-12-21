@@ -5,7 +5,7 @@ const UiKit := preload("res://scripts/ui/ui_kit.gd")
 signal closed
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(620, 780)
+	custom_minimum_size = Vector2(680, 860)
 	theme = UiKit.chrome_theme()
 	add_theme_stylebox_override("panel", UiKit.chrome_panel_card())
 	_build()
@@ -34,13 +34,15 @@ func _build() -> void:
 	col.add_child(title)
 
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(540, 560)
+	scroll.name = "SettingsScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	col.add_child(scroll)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 4)
+	body.add_theme_constant_override("separation", 3)
 	scroll.add_child(body)
 
 	_section(body, "CONTROLS")
@@ -57,9 +59,16 @@ func _build() -> void:
 
 	_section(body, "PICTURE")
 	_choice(body, "Graphics", ["Low", "High"], Settings.graphics_quality, func(v): Settings.graphics_quality = v)
-	_check(body, "Fullscreen", Settings.fullscreen, func(v): Settings.fullscreen = v)
-	_check(body, "Film grain", Settings.film_grain, func(v): Settings.film_grain = v)
-	_check(body, "Show frame rate", Settings.show_fps, func(v): Settings.show_fps = v)
+	var picture := GridContainer.new()
+	picture.columns = 2
+	picture.add_theme_constant_override("h_separation", 18)
+	picture.add_theme_constant_override("v_separation", 2)
+	body.add_child(picture)
+	_check(picture, "Fullscreen", Settings.fullscreen, func(v): Settings.fullscreen = v)
+	_check(picture, "Film grain", Settings.film_grain, func(v): Settings.film_grain = v)
+	_check(picture, "Show frame rate", Settings.show_fps, func(v): Settings.show_fps = v)
+	_check(picture, "Camera shake", Settings.camera_shake, func(v): Settings.camera_shake = v)
+	_check(picture, "FOV motion", Settings.fov_motion, func(v): Settings.fov_motion = v)
 
 	var close := UiKit.chrome_menu_button("APPLY AND CLOSE", func():
 		Settings.apply()
@@ -99,7 +108,7 @@ func _slider(parent: Control, label: String, value: float, lo: float, hi: float,
 	slider.max_value = hi
 	slider.step = 1.0 if whole else (0.01 if hi <= 1.0 else 0.5)
 	slider.value = value
-	slider.custom_minimum_size = Vector2(0, 22)
+	slider.custom_minimum_size = Vector2(0, 18)
 	_write_readout(readout, value, hi, whole)
 	slider.value_changed.connect(func(v):
 		setter.call(v)

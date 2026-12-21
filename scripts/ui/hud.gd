@@ -683,9 +683,12 @@ func _board_row(fighter: Node, _team_mode: bool) -> HBoxContainer:
 
 func show_intro(text: String) -> void:
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UiKit.paper_panel())
+	card.add_theme_stylebox_override("panel", UiKit.chrome_panel_card())
+	card.custom_minimum_size = Vector2(520, 120)
 	var label := Label.new()
 	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	UiKit.style_label(label, 22, true, true)
 	card.add_child(label)
 	root.add_child(card)
@@ -781,10 +784,10 @@ func _center_settings(panel: Control) -> void:
 	panel.anchor_right = 0.5
 	panel.anchor_top = 0.5
 	panel.anchor_bottom = 0.5
-	panel.offset_left = -310
-	panel.offset_right = 310
-	panel.offset_top = -390
-	panel.offset_bottom = 390
+	panel.offset_left = -340
+	panel.offset_right = 340
+	panel.offset_top = -430
+	panel.offset_bottom = 430
 
 
 func _center(panel: Control) -> void:

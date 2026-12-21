@@ -345,10 +345,10 @@ func _open_settings() -> void:
 			settings_dim = null
 	)
 	await get_tree().process_frame
-	settings_panel.offset_left = -310
-	settings_panel.offset_right = 310
-	settings_panel.offset_top = -390
-	settings_panel.offset_bottom = 390
+	settings_panel.offset_left = -340
+	settings_panel.offset_right = 340
+	settings_panel.offset_top = -430
+	settings_panel.offset_bottom = 430
 
 
 func _label(text: String, size: int, title: bool) -> Label:
