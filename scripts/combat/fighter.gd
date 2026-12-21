@@ -226,6 +226,12 @@ func _physics_process(delta: float) -> void:
 	if not alive:
 		velocity = Vector3.ZERO
 		return
+	# Remote LAN fighters are posed by snapshots. Their timers still have to run
+	# so spawn protection, combat lock, and out-of-combat regen stay in step.
+	if not is_local_player and not is_bot:
+		_apply_look(delta)
+		_animate_presentation(delta)
+		return
 	if match_ref.match_over or match_ref.paused_match:
 		if is_local_player:
 			_apply_look(delta)

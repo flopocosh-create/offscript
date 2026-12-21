@@ -249,6 +249,7 @@ func _broadcast_vitals() -> void:
 	var packet: Array = []
 	for fighter in fighters:
 		packet.append({
+			"peer": int(fighter.get_meta("peer_id")) if fighter.has_meta("peer_id") else 0,
 			"name": fighter.display_name,
 			"hp": fighter.health,
 			"alive": fighter.alive,
@@ -264,8 +265,16 @@ func client_vitals(packet: Array) -> void:
 	if Game.mode != Game.Mode.CLIENT:
 		return
 	for row in packet:
+		var peer_id := int(row.get("peer", 0))
 		for fighter in fighters:
-			if fighter.display_name == row.name:
+			var matched := false
+			if peer_id != 0 and fighter.has_meta("peer_id"):
+				matched = int(fighter.get_meta("peer_id")) == peer_id
+			elif fighter.display_name == row.name:
+				matched = true
+			if matched:
+				if float(row.hp) < fighter.health:
+					fighter.combat_left = fighter.OUT_OF_COMBAT
 				fighter.health = row.hp
 				fighter.kills = row.kills
 				fighter.deaths = row.deaths
@@ -440,7 +449,6 @@ func _on_peer_connected(id: int) -> void:
 	var rival := _spawn_fighter("RIVAL", "Racket", 1, false, false, world.spawn_points[1], PI)
 	remote_peer_id = id
 	rival.set_meta("peer_id", id)
-	rival.set_physics_process(false)
 	local_player.set_meta("peer_id", 1)
 	rpc_id(id, "client_begin", id)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -473,7 +481,6 @@ func client_begin(peer_id: int) -> void:
 	local_player.set_meta("peer_id", peer_id)
 	var host_fighter := _spawn_fighter("HOST", "Racket", 0, false, false, world.spawn_points[0], 0.0)
 	host_fighter.set_meta("peer_id", 1)
-	host_fighter.set_physics_process(false)
 	host_fighter.set_process_unhandled_input(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -522,11 +529,7 @@ func _apply_remote(payload: Dictionary) -> void:
 		fighter.yaw = payload.yaw
 		fighter.pitch = payload.pitch
 		fighter.ammo = payload.ammo
-		if Game.mode != Game.Mode.CLIENT:
-			fighter.health = payload.hp
-			fighter.alive = payload.alive
-			fighter.kills = payload.kills
-			fighter.ult_charge = payload.ult
+		# Health, alive, kills, and ult stay on the host. The client learns them from vitals.
 		fighter.rotation.y = fighter.yaw
 		if fighter.figure != null:
 			fighter.figure.visible = fighter.alive
