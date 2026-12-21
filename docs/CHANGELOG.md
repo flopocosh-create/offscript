@@ -18,7 +18,7 @@
 - Hero select now shows the committed Tripo meshes for Patch, Boiler, Brute, Smudge, Hush, Jinx, Hex, and Static. Those previews stay labeled UNFINISHED because each face still misses its sheet.
 - Hero-select preview lighting lifts Hush, Hex, and Jinx so those meshes read against the panel. Pale faces, Brute's gloves, and Static's shirt stay shaded, and the preview materials stay matte. Patch's select card uses a bust crop from the quality sheet, with the reel insignia and no medical cross.
 - Hex's hero-select preview lifts the dark coat and hat so they read with the face. The lift stays on the select preview. Pale faces and Brute's gloves stay shaded.
-- The practice-range ammo dial uses a Tripo brass ring rendered to a HUD sprite. Racket's Sidestep, Cooked Books, Getaway, and Business Expense icons use Tripo badges rendered the same way.
+- The practice-range ammo dial uses a Tripo brass ring rendered to a HUD sprite. Racket's Sidestep, Cooked Books, Getaway, and Business Expense icons use Tripo badges rendered the same way. Brute's Shoulder, Barricade, Brace, and Final Notice icons use the same badge renders.
 - Ink hits no longer paste a blot onto the local camera.
 
 This is still a vertical slice. It is not a finished commercial hero shooter.
