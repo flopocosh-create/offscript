@@ -309,6 +309,8 @@ static func _preview(hero_name: String) -> Control:
 	pivot.name = "PreviewPivot"
 	world.add_child(pivot)
 	FigureBuilder.add_hero(pivot, hero_name)
+	if hero_name == "Patch":
+		_reel_over_patch_cross(pivot)
 	pivot.rotation_degrees.y = 0.0
 
 	var camera := Camera3D.new()
@@ -330,6 +332,31 @@ static func _preview(hero_name: String) -> Control:
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(badge)
 	return stage
+
+
+static func _reel_over_patch_cross(pivot: Node3D) -> void:
+	var figure := pivot.get_node_or_null("Figure")
+	if figure == null:
+		return
+	for part_name in ["CrossH", "CrossV"]:
+		var part := figure.find_child(part_name, true, false)
+		if part is Node3D:
+			(part as Node3D).visible = false
+	var reel := MeshInstance3D.new()
+	reel.name = "ChestReel"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.28, 0.28)
+	reel.mesh = quad
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = load("res://assets/ui/chest_reel.png")
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	reel.material_override = mat
+	reel.position = Vector3(0.0, 1.18, 0.372)
+	reel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	figure.add_child(reel)
 
 
 static func _dossier(hero_name: String, category: String) -> Control:
