@@ -15,6 +15,7 @@ func _initialize() -> void:
 	await _test_crosshair(match_node)
 	await _test_surface_impacts(match_node)
 	await _test_jump(match_node)
+	await _test_bay_roof(match_node)
 	await _test_stairs(match_node)
 	await _test_slope(match_node)
 	await _test_platform(match_node)
@@ -212,6 +213,40 @@ func _test_jump(match_node: Node) -> void:
 	else:
 		print("JUMP_OK")
 		print("COYOTE_OK")
+
+
+func _test_bay_roof(match_node: Node) -> void:
+	var player = match_node.local_player
+	player.global_position = Vector3(0, 0.2, 8.2)
+	player.yaw = PI
+	player.velocity = Vector3.ZERO
+	player._apply_look(0.0)
+	for i in 8:
+		await physics_frame
+	Input.action_press("move_forward")
+	for i in 28:
+		await physics_frame
+	Input.action_release("move_forward")
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(player.global_position + Vector3(0, 0.2, 0), player.global_position + Vector3(0, 3.4, 0))
+	query.collision_mask = 1
+	var hit: Dictionary = space.intersect_ray(query)
+	Input.action_press("jump")
+	await physics_frame
+	await physics_frame
+	Input.action_release("jump")
+	var peak: float = player.global_position.y
+	for i in 24:
+		await physics_frame
+		peak = max(peak, player.global_position.y)
+	var top: float = peak + 1.38
+	print("BAY_ROOF under=", player.global_position, " ray=", not hit.is_empty(), " peak=", peak, " top=", top)
+	if hit.is_empty():
+		_fail("bay roof has no collision")
+	elif top > 2.81:
+		_fail("jump passed through the bay roof, top=%.2f" % top)
+	else:
+		print("BAY_ROOF_OK")
 
 
 func _test_stairs(match_node: Node) -> void:

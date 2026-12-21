@@ -105,6 +105,8 @@ func _bay(at: Vector3) -> void:
 	roof.material_override = FigureBuilder.material_for("Roof")
 	roof.position = at + Vector3(0, 2.9, -0.2)
 	add_child(roof)
+	# The bay roof is a solid slab. Without a collider, a jump passes through it.
+	_collider(roof.position, box.size, "wall")
 
 
 func _stripe(at: Vector3, size: Vector3) -> void:
