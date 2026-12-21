@@ -467,6 +467,9 @@ func _curb(at: Vector3, size: Vector3) -> void:
 func _square() -> void:
 	var statue := _model("res://assets/models/fountain.glb", Vector3(0, 0, 0), 0.0)
 	statue.scale = Vector3.ONE * 1.08
+	_hide_block_statue(statue)
+	# Keep the stone basin. The Tripo figure stands on it and faces the south street.
+	_landmark("res://assets/models/fountain_statue_tripo.glb", Vector3(0, 1.82, 0), 270.0, 4.6)
 	_water = MeshInstance3D.new()
 	var basin := CylinderMesh.new()
 	basin.top_radius = 2.2
@@ -477,7 +480,7 @@ func _square() -> void:
 	_water.position = Vector3(0, 0.64, 0)
 	add_child(_water)
 	_collider(Vector3(0, 0.6, 0), Vector3(5.2, 1.2, 5.2))
-	_collider(Vector3(0, 4.2, 0), Vector3(2.0, 6.2, 2.0))
+	_collider(Vector3(0, 4.2, 0), Vector3(2.4, 6.6, 2.4))
 	_control_ring()
 	pickup_points.append(Vector3(6.2, 0.4, 6.2))
 	for p in [Vector3(4.2, 0, 3.2), Vector3(-4.2, 0, -3.2), Vector3(3.4, 0, -4.4), Vector3(-3.6, 0, 4.0)]:
@@ -548,21 +551,22 @@ func _place_houses() -> void:
 func _night_street() -> void:
 	# One dressed section: crooked fronts along the south approach, clear of spawns and the square.
 	var fronts := [
-		[Vector3(-11.6, 0, 16.4), 58.0, 0],
-		[Vector3(-12.4, 0, 9.6), 82.0, 1],
-		[Vector3(-12.8, 0, 3.4), 96.0, 2],
-		[Vector3(11.8, 0, 16.8), -56.0, 1],
-		[Vector3(12.6, 0, 10.0), -84.0, 0],
-		[Vector3(18.4, 0, 6.4), -108.0, 2],
-		[Vector3(23.4, 0, -11.5), -78.0, 1],
+		[Vector3(-11.6, 0, 16.4), 58.0],
+		[Vector3(-12.4, 0, 9.6), 82.0],
+		[Vector3(-12.8, 0, 3.4), 96.0],
+		[Vector3(11.8, 0, 16.8), -56.0],
+		[Vector3(12.6, 0, 10.0), -84.0],
+		[Vector3(18.4, 0, 6.4), -108.0],
+		[Vector3(23.4, 0, -11.5), -78.0],
 	]
+	# Tripo timber front is unit-high with the origin on the ground. Keep its textures.
+	var facade_scale := 11.0
 	for front in fronts:
 		var at: Vector3 = front[0]
 		var yaw: float = front[1]
-		var variant: int = front[2]
-		var node := _model("res://assets/models/night_facade_%d.glb" % variant, at, yaw)
+		var node := _landmark("res://assets/models/night_facade_tripo.glb", at, yaw, facade_scale)
 		node.rotation_degrees.z = 5.5 if at.x < 0.0 else -4.5
-		_oriented_collider(at, yaw, Vector3(0, 5.4, 0), Vector3(6.4, 11.2, 4.4))
+		_oriented_collider(at, yaw, Vector3(0, 5.5, 0), Vector3(4.6, 11.0, 4.3))
 	_neon_sign(Vector3(-30, 6.4, 14), "PATCH'S", Color(1.0, 0.28, 0.32))
 	_wet_plane(Vector3(-24.5, 0.03, 14.0), Vector2(12.0, 10.0))
 	_neon_sign(Vector3(0, 8.6, -28.0), "OFFSCRIPT", Color(1.0, 0.82, 0.48))
@@ -795,6 +799,15 @@ func _landmark(path: String, at: Vector3, yaw: float, scale: float) -> Node3D:
 	add_child(node)
 	_keep_landmark_look(node)
 	return node
+
+
+func _hide_block_statue(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mesh_name := String(node.name)
+		if mesh_name != "Stone" and mesh_name != "Water":
+			(node as MeshInstance3D).visible = false
+	for child in node.get_children():
+		_hide_block_statue(child)
 
 
 func _keep_landmark_look(node: Node) -> void:
