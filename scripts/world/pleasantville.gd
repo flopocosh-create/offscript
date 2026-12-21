@@ -10,7 +10,6 @@ var _mats: Dictionary = {}
 var _outline: ShaderMaterial
 var _time := 0.0
 var _clouds: Array[Node3D] = []
-var _lamps: Array[OmniLight3D] = []
 var _smoke: Array[MeshInstance3D] = []
 var _water: MeshInstance3D
 var _ship: Node3D
@@ -45,7 +44,7 @@ func _environment() -> void:
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.16, 0.17, 0.24)
-	environment.ambient_light_energy = 0.16
+	environment.ambient_light_energy = 0.34
 	environment.fog_enabled = true
 	environment.fog_light_color = Color(0.28, 0.24, 0.26)
 	environment.fog_density = 0.028
@@ -66,9 +65,7 @@ func _environment() -> void:
 	sun.rotation_degrees = Vector3(-42, 28, 0)
 	sun.light_color = Color(0.55, 0.62, 0.82)
 	sun.light_energy = 0.22
-	sun.shadow_enabled = true
-	sun.shadow_opacity = 0.7
-	sun.directional_shadow_max_distance = 78.0
+	sun.shadow_enabled = false
 	add_child(sun)
 
 	var fill := DirectionalLight3D.new()
@@ -77,12 +74,6 @@ func _environment() -> void:
 	fill.light_energy = 0.1
 	fill.shadow_enabled = false
 	add_child(fill)
-	var square_key := OmniLight3D.new()
-	square_key.position = Vector3(2.4, 5.6, 4.2)
-	square_key.light_color = Color(1.0, 0.84, 0.62)
-	square_key.light_energy = 0.7
-	square_key.omni_range = 12.0
-	add_child(square_key)
 	_sky_dressing()
 
 
@@ -347,8 +338,6 @@ func _process(delta: float) -> void:
 		var mat := puff.material_override as StandardMaterial3D
 		if mat:
 			mat.albedo_color.a = 0.5 * (1.0 - rise / 3.2)
-	for i in _lamps.size():
-		_lamps[i].light_energy = 2.4 + sin(_time * 3.1 + float(i) * 0.7) * 0.1
 	if _water:
 		_water.position.y = 0.64 + sin(_time * 1.4) * 0.015
 
@@ -570,20 +559,8 @@ func _night_street() -> void:
 		var node := _model("res://assets/models/night_facade_%d.glb" % variant, at, yaw)
 		node.rotation_degrees.z = 5.5 if at.x < 0.0 else -4.5
 		_oriented_collider(at, yaw, Vector3(0, 5.4, 0), Vector3(6.4, 11.2, 4.4))
-		var glow := OmniLight3D.new()
-		glow.position = at + _yaw_offset(yaw, Vector3(0, 2.4, 2.3))
-		glow.light_color = Color(1.0, 0.72, 0.42)
-		glow.light_energy = 1.6
-		glow.omni_range = 6.5
-		add_child(glow)
 	_neon_sign(Vector3(-30, 6.4, 14), "PATCH'S", Color(1.0, 0.28, 0.32))
 	_wet_plane(Vector3(-24.5, 0.03, 14.0), Vector2(12.0, 10.0))
-	var diner_lamp := OmniLight3D.new()
-	diner_lamp.position = Vector3(-24.2, 3.4, 15.2)
-	diner_lamp.light_color = Color(1.0, 0.7, 0.4)
-	diner_lamp.light_energy = 2.2
-	diner_lamp.omni_range = 10.0
-	add_child(diner_lamp)
 	_neon_sign(Vector3(0, 8.6, -28.0), "OFFSCRIPT", Color(1.0, 0.82, 0.48))
 
 
@@ -600,12 +577,6 @@ func _neon_sign(at: Vector3, text: String, color: Color) -> void:
 	if font:
 		label.font = font
 	add_child(label)
-	var light := OmniLight3D.new()
-	light.position = at
-	light.light_color = color
-	light.light_energy = 2.2
-	light.omni_range = 8.0
-	add_child(light)
 
 
 func _place_factory() -> void:
@@ -642,27 +613,6 @@ func _props() -> void:
 	for p in lamps:
 		_model("res://assets/models/lamp.glb", p, 0.0)
 		_collider(p + Vector3(0, 2.2, 0), Vector3(0.32, 4.4, 0.32))
-		var light := OmniLight3D.new()
-		light.position = p + Vector3(0, 4.68, 0)
-		light.light_color = Color(1.0, 0.7, 0.38)
-		light.light_energy = 2.4
-		light.omni_range = 12.0
-		light.shadow_enabled = false
-		add_child(light)
-		_lamps.append(light)
-	for lamp_at in [Vector3(-24, 2.5, -5.5), Vector3(-24, 2.5, 0), Vector3(-24, 2.5, 5.5)]:
-		var tunnel_light := OmniLight3D.new()
-		tunnel_light.position = lamp_at
-		tunnel_light.light_color = Color(1.0, 0.72, 0.38)
-		tunnel_light.light_energy = 1.4
-		tunnel_light.omni_range = 7.0
-		add_child(tunnel_light)
-	var marquee := OmniLight3D.new()
-	marquee.position = Vector3(0, 4.6, -26.4)
-	marquee.light_color = Color(1.0, 0.82, 0.5)
-	marquee.light_energy = 0.7
-	marquee.omni_range = 10.0
-	add_child(marquee)
 	_model("res://assets/models/car.glb", Vector3(7.2, 0, -12), 8.0)
 	_collider(Vector3(7.2, 0.7, -12), Vector3(3.8, 1.5, 1.8))
 	_model("res://assets/models/car.glb", Vector3(-8.6, 0, 12.2), -18.0)
@@ -902,8 +852,6 @@ func _town_mat(kind: String, outlined := true) -> ShaderMaterial:
 		return _mats[key]
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/town_toon.gdshader")
-	if outlined:
-		mat.next_pass = _outline_mat()
 	match kind:
 		"Wall":
 			_tex(mat, "res://assets/textures/clapboard_cream.png", 0.42)
@@ -966,7 +914,7 @@ func _town_mat(kind: String, outlined := true) -> ShaderMaterial:
 			mat.set_shader_parameter("albedo", Color(1.0, 0.74, 0.4))
 			mat.set_shader_parameter("rim_strength", 0.15)
 			mat.set_shader_parameter("shade_floor", 0.42)
-			mat.set_shader_parameter("glow", 0.22)
+			mat.set_shader_parameter("glow", 0.85)
 		"Glow":
 			mat.set_shader_parameter("albedo", Color(1.0, 0.78, 0.46))
 			mat.set_shader_parameter("shade_floor", 0.35)
