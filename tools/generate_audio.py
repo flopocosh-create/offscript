@@ -160,10 +160,12 @@ def cartoon_pop(n: int, freq: float, decay: float) -> np.ndarray:
 def gun_tommy() -> np.ndarray:
     rng = np.random.default_rng(101)
     n = int(RATE * 0.20)
-    base = gun_layer(rng, n, 1800, 168, 240, 62, 18, 2100, 14, 0.82, 0.62, 0.18, 0.16)
-    pop = cartoon_pop(n, 210.0, 36.0) * 0.28
-    brass = sine(980.0, n) * np.exp(-time(n) * 48.0) * 0.08
-    return fade(saturate(base + pop + brass, 1.6), 0.0004, 0.03)
+    t = time(n)
+    base = gun_layer(rng, n, 1800, 168, 240, 62, 18, 2100, 14, 0.88, 0.5, 0.22, 0.12)
+    pop = cartoon_pop(n, 240.0, 40.0) * 0.22
+    brass = sine(1240.0, n) * np.exp(-t * 42.0) * 0.12
+    ratchet = bandpass(noise(n, rng), 1800, 5200) * np.exp(-t * 55.0) * 0.16
+    return fade(saturate(base + pop + brass + ratchet, 1.65), 0.0004, 0.03)
 
 
 def gun_scatter() -> np.ndarray:
@@ -182,23 +184,27 @@ def gun_scatter() -> np.ndarray:
 
 def gun_needle() -> np.ndarray:
     rng = np.random.default_rng(303)
-    n = int(RATE * 0.28)
+    n = int(RATE * 0.26)
     t = time(n)
-    base = gun_layer(rng, n, 2600, 210, 320, 78, 14, 3200, 11, 0.92, 0.42, 0.2, 0.12)
-    whistle = sine(1800.0 - t * 900.0, n) * np.exp(-t * 22.0) * 0.08
-    crack = cartoon_pop(n, 420.0, 50.0) * 0.16
-    return fade(saturate(base + whistle + crack, 1.65), 0.0003, 0.04)
+    # Keep the crack up top. The old report sat too far in the bass.
+    base = gun_layer(rng, n, 3200, 240, 420, 92, 22, 3600, 16, 1.05, 0.22, 0.18, 0.06)
+    snap = highpass(noise(n, rng), 2800) * np.exp(-t * 70.0) * 0.34
+    whistle = sine(2400.0 - t * 1400.0, n) * np.exp(-t * 18.0) * 0.1
+    crack = cartoon_pop(n, 620.0, 58.0) * 0.12
+    return fade(saturate((base + snap + whistle + crack) * 1.35, 1.7), 0.0003, 0.035)
 
 
 def gun_sprayer() -> np.ndarray:
     rng = np.random.default_rng(404)
-    n = int(RATE * 0.16)
+    n = int(RATE * 0.18)
     t = time(n)
-    base = gun_layer(rng, n, 1500, 140, 180, 70, 22, 980, 18, 0.62, 0.5, 0.24, 0.2)
-    chug = sine(70.0, n) * np.exp(-t * 26.0) * 0.18
-    wet = bandpass(noise(n, rng), 300, 1600) * np.exp(-t * 20.0) * 0.16
-    spit = cartoon_pop(n, 160.0, 40.0) * 0.2
-    return fade(saturate(base + chug + wet + spit, 1.45), 0.0004, 0.025)
+    # Wetter midrange than the tommy, without the scatter's long boom.
+    base = gun_layer(rng, n, 1400, 120, 160, 64, 20, 860, 16, 0.4, 0.34, 0.16, 0.1)
+    chug = sine(70.0, n) * np.exp(-t * 24.0) * 0.2
+    wet = bandpass(noise(n, rng), 280, 1500) * np.exp(-t * 18.0) * 0.28
+    spit = cartoon_pop(n, 155.0, 34.0) * 0.22
+    drip = sine(640.0 - t * 220.0, n) * np.exp(-t * 20.0) * 0.1
+    return fade(saturate(base + chug + wet + spit + drip, 1.45), 0.0004, 0.028)
 
 
 def gunshot() -> np.ndarray:
@@ -219,12 +225,14 @@ def ricochet() -> np.ndarray:
 
 def impact() -> np.ndarray:
     rng = np.random.default_rng(19)
-    n = int(RATE * 0.16)
+    n = int(RATE * 0.18)
     t = time(n)
     chip = highpass(noise(n, rng), 1500) * np.exp(-t * 34.0)
     dust = lowpass(noise(n, rng), 700) * np.exp(-t * 18.0)
     knock = sine(140.0 - t * 80.0, n) * np.exp(-t * 22.0)
-    return fade(saturate(chip * 0.45 + dust * 0.4 + knock * 0.5, 1.25), 0.0006, 0.03)
+    ink = lowpass(noise(n, rng), 480) * np.exp(-t * 14.0)
+    splat = cartoon_pop(n, 150.0, 20.0)
+    return fade(saturate(chip * 0.28 + dust * 0.22 + knock * 0.34 + ink * 0.42 + splat * 0.3, 1.3), 0.0006, 0.035)
 
 
 def reload_sound() -> np.ndarray:
@@ -262,10 +270,10 @@ def hit(head: bool = False) -> np.ndarray:
     n = int(RATE * (0.18 if head else 0.14))
     t = time(n)
     slap = bandpass(noise(n, rng), 400, 3500) * np.exp(-t * (30.0 if head else 24.0))
-    ink = lowpass(noise(n, rng), 500) * np.exp(-t * 16.0)
-    wet = sine((820.0 if head else 260.0) * (1.0 - t * 0.6), n) * np.exp(-t * 14.0)
-    drip = sine(1400.0 if head else 520.0, n) * np.exp(-t * 40.0) * 0.18
-    pop = cartoon_pop(n, 340.0 if head else 180.0, 28.0) * (0.28 if head else 0.2)
+    ink = lowpass(noise(n, rng), 520) * np.exp(-t * 13.0)
+    wet = sine((820.0 if head else 260.0) * (1.0 - t * 0.6), n) * np.exp(-t * 12.0)
+    drip = sine(1400.0 if head else 520.0, n) * np.exp(-t * 36.0) * 0.22
+    pop = cartoon_pop(n, 340.0 if head else 180.0, 24.0) * (0.32 if head else 0.26)
     gain = 0.98 if head else 0.86
     return fade(saturate((slap * 0.42 + ink * 0.5 + wet * 0.55 + drip + pop) * gain, 1.35), 0.0005, 0.03)
 

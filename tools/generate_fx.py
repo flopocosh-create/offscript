@@ -91,6 +91,20 @@ def ink_blob(size: int, seed: int, droplets: int, stretch: float = 1.0) -> np.nd
     return rgba
 
 
+def ink_rim(size: int = 256) -> np.ndarray:
+    blob = ink_blob(size, 12, 12, 1.05)
+    alpha = blob[..., 3] / 255.0
+    # Pale rim so the blot reads on a dark suit without becoming a covering square.
+    rim = np.clip(alpha * 1.4, 0.0, 1.0) - np.clip((alpha - 0.35) / 0.5, 0.0, 1.0)
+    rim = np.clip(rim, 0.0, 1.0)
+    rgba = blob.copy()
+    rgba[..., 0] = np.clip(blob[..., 0] + rim * 170.0, 0, 255)
+    rgba[..., 1] = np.clip(blob[..., 1] + rim * 150.0, 0, 255)
+    rgba[..., 2] = np.clip(blob[..., 2] + rim * 110.0, 0, 255)
+    rgba[..., 3] = np.clip(np.maximum(blob[..., 3], rim * 210.0), 0, 255)
+    return rgba
+
+
 def ink_drop(size: int = 128) -> np.ndarray:
     x, y = grid(size)
     r = np.sqrt(x * x * 1.15 + (y + 0.08) ** 2)
@@ -229,6 +243,7 @@ def main() -> None:
     write_png(os.path.join(ROOT, "mag.png"), mag())
     write_png(os.path.join(ROOT, "ink_splash.png"), ink_blob(512, 3, 10, 1.15))
     write_png(os.path.join(ROOT, "ink_hit.png"), ink_blob(256, 8, 14, 1.0))
+    write_png(os.path.join(ROOT, "ink_rim.png"), ink_rim())
     write_png(os.path.join(ROOT, "ink_drop.png"), ink_drop())
     write_png(os.path.join(ROOT, "impact.png"), impact())
     write_png(os.path.join(ROOT, "elim.png"), ink_blob(512, 21, 18, 1.25))

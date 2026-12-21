@@ -85,14 +85,16 @@ static func ink_hit(host: Node, point: Vector3, normal: Vector3, headshot: bool,
 		return
 	var n := normal.normalized() if normal.length() > 0.1 else Vector3.UP
 	# Keep the mark off the torso. A body-sized quad reads as a black square.
-	var origin := point + n * 0.12
-	_flash(host, origin, 0.22 if headshot else 0.18, Color(1.0, 0.93, 0.62, 1.0), 0.18)
-	_ring(host, origin, 0.2 if headshot else 0.16, 0.16)
-	var flecks := 7 if headshot else 5
+	var origin := point + n * 0.1
+	# Small blot and droplets. A body-sized stamp hid the dummy in QA.
+	_ink_mark(host, origin, n, 0.22 if headshot else 0.18, 0.36, "res://assets/fx/ink_rim.png")
+	_flash(host, origin, 0.16 if headshot else 0.12, Color(1.0, 0.93, 0.62, 0.9), 0.14)
+	_ring(host, origin, 0.18 if headshot else 0.14, 0.14)
+	var flecks := 8 if headshot else 6
 	for i in flecks:
 		var spray := (n + Vector3(randf_range(-0.9, 0.9), randf_range(-0.05, 1.0), randf_range(-0.9, 0.9))).normalized()
-		_fleck(host, origin, spray, 0.055 if headshot else 0.045, 0.26)
-	_burst(host, origin, n, texture("res://assets/fx/ink_drop.png"), 9 if headshot else 7, Color(0.08, 0.08, 0.09, 0.92), 2.1, 0.34)
+		_fleck(host, origin, spray, 0.08 if headshot else 0.07, 0.3)
+	_burst(host, origin, n, texture("res://assets/fx/ink_drop.png"), 10 if headshot else 8, Color(0.05, 0.05, 0.06, 0.95), 2.2, 0.36)
 
 
 static func world_impact(host: Node, point: Vector3, normal: Vector3) -> void:
@@ -101,9 +103,12 @@ static func world_impact(host: Node, point: Vector3, normal: Vector3) -> void:
 	if live >= MAX_LIVE:
 		return
 	var n := normal.normalized() if normal.length() > 0.1 else Vector3.UP
-	_billboard(host, point + n * 0.04, texture("res://assets/fx/impact.png"), 0.24, 0.32)
-	_flash(host, point + n * 0.05, 0.14, Color(1.0, 0.9, 0.65, 0.85), 0.1)
-	_burst(host, point + n * 0.03, n, texture("res://assets/fx/impact.png"), 8, Color(0.62, 0.56, 0.46, 0.9), 1.7, 0.26)
+	_ink_mark(host, point + n * 0.03, n, 0.28, 0.44, "res://assets/fx/ink_hit.png")
+	_flash(host, point + n * 0.05, 0.12, Color(1.0, 0.9, 0.65, 0.75), 0.1)
+	for i in 5:
+		var spray := (n + Vector3(randf_range(-0.7, 0.7), randf_range(-0.2, 0.8), randf_range(-0.7, 0.7))).normalized()
+		_fleck(host, point + n * 0.04, spray, 0.07, 0.28)
+	_burst(host, point + n * 0.03, n, texture("res://assets/fx/ink_drop.png"), 7, Color(0.06, 0.06, 0.07, 0.94), 1.8, 0.3)
 
 
 static func reload_fx(host: Node, at: Vector3, dir: Vector3) -> void:
@@ -150,6 +155,34 @@ static func elimination(host: Node, at: Vector3) -> void:
 		if is_instance_valid(light):
 			light.queue_free()
 	)
+
+
+static func _ink_mark(host: Node, at: Vector3, normal: Vector3, size: float, life: float, path: String = "res://assets/fx/ink_hit.png") -> void:
+	var tex := texture(path)
+	if tex == null:
+		return
+	var mark := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(size, size)
+	mark.mesh = quad
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_texture = tex
+	mat.albedo_color = Color(1, 1, 1, 0.94)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mark.material_override = mat
+	host.add_child(mark)
+	mark.global_position = at
+	var n := normal.normalized() if normal.length() > 0.1 else Vector3.FORWARD
+	var up := Vector3.UP if abs(n.dot(Vector3.UP)) < 0.96 else Vector3.RIGHT
+	mark.look_at(at - n, up)
+	mark.rotate_object_local(Vector3.BACK, randf() * TAU)
+	var tween := host.create_tween()
+	tween.tween_interval(life * 0.4)
+	tween.tween_property(mat, "albedo_color:a", 0.0, life * 0.6)
+	tween.tween_callback(mark.queue_free)
 
 
 static func _sprite(parent: Node3D, tex: Texture2D, size: float, color: Color, roll: float, on_top: bool = false) -> void:

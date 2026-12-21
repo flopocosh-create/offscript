@@ -20,3 +20,4 @@ Run on this Linux environment with Godot 4.8. These are script results, not a Wi
 
 The Windows executable was exported from this project. It was not launched on Windows.
 Audio and combat effects were generated and loaded. This machine has no sound device, so the mix was not heard. Practice-range frames were captured on llvmpipe for a hit, a reload, and an elimination. The dummy stayed readable on the hit. The reload showed brass casings. The elimination left a small ground blot and did not cover the other dummies.
+A later ink pass captured a close body hit and a wall hit. The body hit left a small ink blot on the dummy's chest and the dummy stayed readable. Dummy health dropped from 200 to 184. The wall hit left a small dark blot and droplets on the wood. These frames were seen in engine. The gun mix was not heard.

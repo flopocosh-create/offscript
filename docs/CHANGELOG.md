@@ -16,5 +16,7 @@
 - Body hits use a small spark and ink flecks so the target stays visible.
 - Combat feedback is stronger: a barrel muzzle flash, a hit ring, brass reload casings, and an elimination pop that leaves nearby fighters readable.
 - Guns, hits, reloads, and eliminations use original cartoon-layered reports. Menu and match music are original vintage jazz sketches, not quoted standards.
+- Body and wall hits now leave a small ink blot and droplets. The blot stays small so the dummy remains readable.
+- Needle, tommy, and sprayer reports were retuned so the measured gun spectra sit farther apart. The mix was not auditioned on this machine.
 
 This is still a vertical slice. It is not a finished commercial hero shooter.

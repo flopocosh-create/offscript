@@ -17,6 +17,7 @@ const REQUIRED_FX := [
 	"res://assets/fx/muzzle_core.png",
 	"res://assets/fx/ink_splash.png",
 	"res://assets/fx/ink_hit.png",
+	"res://assets/fx/ink_rim.png",
 	"res://assets/fx/ink_drop.png",
 	"res://assets/fx/impact.png",
 	"res://assets/fx/elim.png",
