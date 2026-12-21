@@ -22,6 +22,7 @@ func _initialize() -> void:
 	await _test_destructible(match_node)
 	await _test_recoil(match_node)
 	await _test_reload_motion(match_node)
+	await _test_reload_held_fire(match_node)
 	await _test_hose(match_node)
 	await _test_move_sway(match_node)
 	await _test_air_control(match_node)
@@ -388,7 +389,26 @@ func _test_recoil(match_node: Node) -> void:
 	elif burst_ticks < 0:
 		_fail("burst recoil stayed off the aim, pitch=%.2f deg" % rad_to_deg(player.pitch))
 	else:
-		print("RECOIL_OK")
+		player.pitch = deg_to_rad(84.2)
+		player.yaw = 0.0
+		player.recoil_pitch = 0.0
+		player.recoil_yaw = 0.0
+		player.shot_index = 0
+		player.ammo = player.MAG_SIZE
+		player.reloading = 0.0
+		player.want_fire = false
+		var aim_before: float = player.pitch
+		for s in 3:
+			player.fire_cd = 0.0
+			player._fire()
+		for i in 50:
+			await physics_frame
+		var drift := rad_to_deg(player.pitch - aim_before)
+		print("RECOIL clamp_drift_deg=", drift, " pitch=", rad_to_deg(player.pitch))
+		if abs(drift) > 0.2:
+			_fail("upward clamp recoil drifted the aim, drift=%.2f deg" % drift)
+		else:
+			print("RECOIL_OK")
 
 
 func _test_reload_motion(match_node: Node) -> void:
@@ -421,6 +441,41 @@ func _test_reload_motion(match_node: Node) -> void:
 		_fail("reload left the muzzle flash visible")
 	else:
 		print("RELOAD_MOTION_OK")
+
+
+func _test_reload_held_fire(match_node: Node) -> void:
+	var player = match_node.local_player
+	player.ammo = 0
+	player.reloading = 0.0
+	player.fire_cd = 0.0
+	player.pitch = 0.0
+	player.recoil_pitch = 0.0
+	player._begin_reload()
+	Input.action_press("fire")
+	var filled := -1
+	var fired := -1
+	for i in 100:
+		await physics_frame
+		# The held shot can leave on the same tick the magazine fills, so ammo
+		# may already be one short when this sample runs.
+		if player.reloading <= 0.0 and player.ammo == player.MAG_SIZE - 1:
+			filled = i + 1
+			fired = i + 1
+			break
+		if filled < 0 and player.ammo == player.MAG_SIZE:
+			filled = i + 1
+		elif filled > 0 and player.ammo < player.MAG_SIZE:
+			fired = i + 1
+			break
+	Input.action_release("fire")
+	var delay := fired - filled
+	print("RELOAD_FIRE filled=", filled, " fired=", fired, " delay=", delay, " ammo=", player.ammo)
+	if filled < 0 or fired < 0:
+		_fail("held fire did not shoot after the empty reload")
+	elif delay > 0:
+		_fail("held fire waited after the magazine filled, delay=%d" % delay)
+	else:
+		print("RELOAD_FIRE_OK")
 
 
 func _test_hose(match_node: Node) -> void:

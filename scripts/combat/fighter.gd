@@ -280,6 +280,9 @@ func _tick_timers(delta: float) -> void:
 		reloading = max(0.0, reloading - delta)
 		if reloading == 0.0:
 			ammo = MAG_SIZE
+			# Empty clicks keep refreshing fire_cd during the reload. Clear that
+			# leftover so a held trigger fires on the tick the magazine fills.
+			fire_cd = 0.0
 	cooked_left = max(0.0, cooked_left - delta)
 	getaway_left = max(0.0, getaway_left - delta)
 	ult_left = max(0.0, ult_left - delta)
@@ -801,9 +804,12 @@ func _fire() -> void:
 	if ult_left > 0.0:
 		kick_p *= 0.55
 		kick_y *= 0.55
+	var pitched := pitch
 	pitch = clamp(pitch + kick_p, deg_to_rad(-85.0), deg_to_rad(85.0))
 	yaw += kick_y
-	recoil_pitch += kick_p
+	# Store only the kick the camera actually took. A clamped shot used to
+	# recover the full pattern and pull the aim below where the player looked.
+	recoil_pitch += pitch - pitched
 	recoil_yaw += kick_y
 	shot_index += 1
 	shot_reset = 0.28
