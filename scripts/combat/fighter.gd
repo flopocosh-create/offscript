@@ -1049,10 +1049,12 @@ func _clear_muzzle_backing() -> void:
 		for x in image.get_width():
 			var color := image.get_pixel(x, y)
 			var ink := maxf(color.r, maxf(color.g, color.b))
-			if ink <= 0.08:
+			# muzzle.png already stores a clear corner. Its leftover RGB is bright,
+			# so punching by ink alone would paint that corner back over the target.
+			if color.a <= 0.05 or ink <= 0.08:
 				color.a = 0.0
 			else:
-				color.a = clampf((ink - 0.08) / 0.22, 0.0, 1.0)
+				color.a = minf(color.a, clampf((ink - 0.08) / 0.22, 0.0, 1.0))
 			image.set_pixel(x, y, color)
 	flash.texture = ImageTexture.create_from_image(image)
 
@@ -1080,9 +1082,9 @@ func _present_shot(result: Dictionary) -> void:
 	if not result.hit:
 		return
 	var local: Node = match_ref.local_player if match_ref != null else null
-	if result.victim != null:
-		CombatFx.ink_hit(match_ref, result.point, result.normal, result.headshot, local)
-	else:
+	# A character hit already has a HUD marker. The chest ink quad sits on
+	# the body and covers the target the next shot needs to see.
+	if result.victim == null:
 		_ink_splat(result.point, result.normal, result.hit, result.victim, result.get("collider"))
 		CombatFx.world_impact(match_ref, result.point, result.normal)
 		AudioDirector.play_at("impact", result.point, randf_range(0.92, 1.1), -2.0)

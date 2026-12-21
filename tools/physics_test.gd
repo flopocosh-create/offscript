@@ -498,7 +498,7 @@ func _test_reload_motion(match_node: Node) -> void:
 		_fail("reload did not tip the weapon, pitch=%.1f" % gun_pitch)
 	elif drum != null and drum_y > -0.12:
 		_fail("reload did not drop the drum, y=%.3f" % drum_y)
-	elif flash_card:
+	elif flash_card and _flash_corner_opaque(flash):
 		_fail("reload muzzle is still a textured card")
 	elif flash_on:
 		_fail("reload left the muzzle flash visible")
@@ -779,6 +779,15 @@ func _benchmark_ticks(match_node: Node, dist_60: float) -> void:
 		_fail("movement changed with physics tick, 60Hz=%.2f 120Hz=%.2f" % [dist_60, moved_120])
 	else:
 		print("TICK_BENCH_OK")
+
+
+func _flash_corner_opaque(flash: Node) -> bool:
+	if flash == null or not (flash is Sprite3D) or flash.texture == null:
+		return true
+	var image: Image = flash.texture.get_image()
+	if image == null:
+		return true
+	return image.get_pixel(2, 2).a > 0.05
 
 
 func _pitch_to(player: Node, target: Node, height: float) -> float:

@@ -81,8 +81,9 @@ func _test_bind_slow() -> void:
 		_fail("duel fighters missing for bind")
 		return
 	rival.set_physics_process(false)
-	player.global_position = Vector3(0, 0.2, 4)
-	rival.global_position = Vector3(0, 0.2, -2)
+	# The fountain statue occupies the square center. These checks need a clear lane.
+	player.global_position = Vector3(8, 0.2, 4)
+	rival.global_position = Vector3(8, 0.2, -2)
 	player.yaw = 0.0
 	player.pitch = 0.0
 	player.protect_left = 0.0
@@ -305,8 +306,9 @@ func _test_spawn_protect_feedback() -> void:
 		return
 	rival.set_physics_process(false)
 	player.set_physics_process(false)
-	player.global_position = Vector3(0, 0.2, 4)
-	rival.global_position = Vector3(0, 0.2, -2)
+	# The fountain statue occupies the square center. These checks need a clear lane.
+	player.global_position = Vector3(8, 0.2, 4)
+	rival.global_position = Vector3(8, 0.2, -2)
 	player.yaw = 0.0
 	player.pitch = _pitch_to(player, rival, 1.05)
 	rival.protect_left = 1.0
@@ -343,9 +345,9 @@ func _test_ally_pass_through() -> void:
 	if player == null or ally == null or enemy == null:
 		_fail("team fighters missing for ally pass-through")
 		return
-	player.global_position = Vector3(0, 0.2, 6)
-	ally.global_position = Vector3(0, 0.2, 2)
-	enemy.global_position = Vector3(0, 0.2, -2)
+	player.global_position = Vector3(8, 0.2, 6)
+	ally.global_position = Vector3(8, 0.2, 2)
+	enemy.global_position = Vector3(8, 0.2, -2)
 	player.yaw = 0.0
 	player.pitch = _pitch_to(player, enemy, 1.05)
 	player.protect_left = 0.0
@@ -377,8 +379,9 @@ func _test_bind_respects_protect() -> void:
 		_fail("duel fighters missing for protected bind")
 		return
 	rival.set_physics_process(false)
-	player.global_position = Vector3(0, 0.2, 4)
-	rival.global_position = Vector3(0, 0.2, -2)
+	# The fountain statue occupies the square center. These checks need a clear lane.
+	player.global_position = Vector3(8, 0.2, 4)
+	rival.global_position = Vector3(8, 0.2, -2)
 	player.yaw = 0.0
 	rival.protect_left = 1.0
 	player.cd_e = 0.0
@@ -439,8 +442,8 @@ func _test_walk_chip_ignored() -> void:
 	if player == null or enemy == null:
 		_fail("team fighters missing for walk chip")
 		return
-	player.global_position = Vector3(0, 0.2, 4)
-	enemy.global_position = Vector3(0, 0.2, -2)
+	player.global_position = Vector3(8, 0.2, 4)
+	enemy.global_position = Vector3(8, 0.2, -2)
 	enemy.yaw = PI
 	enemy.pitch = _pitch_to(enemy, player, 1.05)
 	player.protect_left = 0.0

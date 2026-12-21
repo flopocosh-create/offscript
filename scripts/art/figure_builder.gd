@@ -142,6 +142,18 @@ static func add_hero(parent: Node3D, hero_name: String) -> void:
 	figure.name = "Figure"
 	parent.add_child(figure)
 	_matte_hero(figure)
+	# The sculpted bodies are one mesh. Death still has to keep a named head
+	# and torso so the intact ragdoll stays a readable figure.
+	if figure.find_child("Head", true, false) == null:
+		var head := Node3D.new()
+		head.name = "Head"
+		head.position = Vector3(0, 1.64, 0)
+		figure.add_child(head)
+	if figure.find_child("Torso", true, false) == null:
+		var torso := Node3D.new()
+		torso.name = "Torso"
+		torso.position = Vector3(0, 1.05, 0)
+		figure.add_child(torso)
 	# These bodies are closer to the sheets than the old primitives, and the
 	# faces still miss. Keep the label until a later pass matches the sheets.
 	if hero_name in ["Racket", "Patch", "Boiler", "Brute", "Smudge", "Hush", "Jinx", "Hex", "Static"]:
@@ -205,7 +217,31 @@ static func add_viewmodel(camera: Camera3D, gun_name: String) -> Node3D:
 	flash.modulate = Color(1, 0.94, 0.68, 0)
 	flash.no_depth_test = true
 	gun.add_child(flash)
+	_light_viewmodel(camera, gun)
 	return gun
+
+
+static func _light_viewmodel(camera: Camera3D, gun: Node3D) -> void:
+	# Night ambient leaves the first-person gun nearly black. Light only the
+	# viewmodel so the street stays dark and the gun stays readable.
+	_set_visual_layer(gun, 2)
+	camera.cull_mask |= 1 | 2
+	var lamp := OmniLight3D.new()
+	lamp.name = "ViewLight"
+	lamp.light_cull_mask = 2
+	lamp.light_energy = 1.35
+	lamp.light_color = Color(1.0, 0.94, 0.84)
+	lamp.omni_range = 2.4
+	lamp.shadow_enabled = false
+	lamp.position = Vector3(0.05, 0.08, 0.12)
+	camera.add_child(lamp)
+
+
+static func _set_visual_layer(node: Node, layer: int) -> void:
+	if node is VisualInstance3D:
+		(node as VisualInstance3D).layers = layer
+	for child in node.get_children():
+		_set_visual_layer(child, layer)
 
 
 static func _grade_racketeer(node: Node) -> void:
