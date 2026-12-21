@@ -90,12 +90,36 @@ def erase_patch_cross(img: Image.Image) -> Image.Image:
 				)
 	cx = sum(p[0] for p in cross_pts) // len(cross_pts)
 	cy = sum(p[1] for p in cross_pts) // len(cross_pts)
-	draw = ImageDraw.Draw(filled)
-	stamp_insignia(draw, cx, cy, scale=max(1.15, w / 200))
+	# Cover the whole former cross, including a faint outline the red mask can miss.
+	cloth = _cap_cloth(filled, cx, cy, limit)
+	cover = ImageDraw.Draw(filled)
+	radius = max(16, int(min(w, h) * 0.09))
+	cover.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=cloth)
+	stamp_insignia(cover, cx, cy, scale=max(1.15, w / 200))
 	return filled
 
 
+def _cap_cloth(img: Image.Image, cx: int, cy: int, limit: int) -> tuple:
+	px = img.load()
+	w, h = img.size
+	samples = []
+	for y in range(max(0, cy - 28), min(limit, cy + 28)):
+		for x in range(max(0, cx - 36), min(w, cx + 36)):
+			r, g, b, _a = px[x, y]
+			if r > 180 and g > 160 and b > 140 and abs(r - g) < 36 and not _is_medical_red(r, g, b):
+				samples.append((r, g, b, 255))
+	if not samples:
+		return (232, 216, 196, 255)
+	return (
+		sum(c[0] for c in samples) // len(samples),
+		sum(c[1] for c in samples) // len(samples),
+		sum(c[2] for c in samples) // len(samples),
+		255,
+	)
+
+
 def stamp_insignia(draw: ImageDraw.ImageDraw, cx: int, cy: int, scale: float = 1.0) -> None:
+	"""Original OFFSCRIPT reel: brass disc, four sprocket holes, hub, and stitch."""
 	r = max(8, int(13 * scale))
 	draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=BRASS, outline=INK, width=max(2, int(2 * scale)))
 	inner = max(3, r - 4)

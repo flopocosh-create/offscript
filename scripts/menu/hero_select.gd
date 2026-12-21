@@ -159,12 +159,12 @@ static func _tab(menu: Control, label: String, active: bool) -> Button:
 
 static func _roster(menu: Control, category: String) -> Control:
 	var plate := PanelContainer.new()
-	plate.custom_minimum_size = Vector2(348, 0)
+	plate.custom_minimum_size = Vector2(_roster_width(category), 0)
 	plate.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	plate.add_theme_stylebox_override("panel", UiKit.ink_panel())
 
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", 6)
 	plate.add_child(col)
 
 	var heading := Label.new()
@@ -175,6 +175,8 @@ static func _roster(menu: Control, category: String) -> Control:
 
 	var grid := GridContainer.new()
 	grid.columns = 2 if heroes_in(category).size() > 1 else 1
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	col.add_child(grid)
@@ -183,12 +185,28 @@ static func _roster(menu: Control, category: String) -> Control:
 	return plate
 
 
+static func _roster_width(category: String) -> float:
+	if category == "SUPPORT":
+		return 580.0
+	if category == "TANK":
+		return 590.0
+	return 430.0
+
+
+static func _card_size(category: String) -> Vector2:
+	if category == "SUPPORT":
+		return Vector2(540, 744)
+	if category == "TANK":
+		return Vector2(262, 372)
+	return Vector2(190, 248)
+
+
 static func _card(menu: Control, hero_name: String) -> Button:
 	var selected := Game.hero == hero_name
 	var button := Button.new()
-	var solo := category_for(hero_name) == "SUPPORT"
-	button.custom_minimum_size = Vector2(300, 380) if solo else Vector2(150, 214)
+	button.custom_minimum_size = _card_size(category_for(hero_name))
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.clip_contents = true
 	button.focus_mode = Control.FOCUS_NONE
 	button.flat = true

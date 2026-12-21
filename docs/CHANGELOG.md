@@ -13,7 +13,7 @@
 - Main menu, hero select, settings, HUD, pause, and scoreboard use original paper-and-ink chrome instead of unstyled engine widgets.
 - Hero portraits, ability icons, health, ammo, ultimate, and the crosshair now read as a corrupted vintage cartoon broadcast.
 - Menu and HUD presentation moved toward a premium film title card: velvet curtains, gold frames, circular portrait, and a magazine dial.
-- Hero select uses illustrated portraits cropped from the studio sheets, tank / damage / support categories, ability descriptions, and a labeled placeholder 3D preview of the selected hero. Patch and the Triage icon use an original reel insignia instead of a medical cross.
+- Hero select uses illustrated portraits cropped from the studio sheets, tank / damage / support categories, ability descriptions, and a labeled placeholder 3D preview of the selected hero. Patch and the Triage icon use an original reel insignia instead of a medical cross. The Patch cap keeps that reel, and the roster cards fill the panel.
 - Ink hits no longer paste a blot onto the local camera.
 
 This is still a vertical slice. It is not a finished commercial hero shooter.
