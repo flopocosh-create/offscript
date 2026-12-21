@@ -384,41 +384,60 @@ def night_sky(width=2048, height=1024):
 
 
 def wet_cobble(size=1024):
-    """Irregular wet cobbles. Joints stay dark so lamp highlights can sit on the stones."""
+    """Irregular wet setts. Each stone is a rounded lump, not a brick course."""
     rgba = bytearray(size * size * 4)
-    rows = 18
-    row_h = size / rows
+    cells = 22
+    cell = size / cells
+    centers = []
+    for row in range(cells):
+        line = []
+        for col in range(cells):
+            jx = (hash2(col, row, 1.7) - 0.5) * 0.62
+            jy = (hash2(col, row, 4.2) - 0.5) * 0.62
+            line.append(((col + 0.5 + jx) * cell, (row + 0.5 + jy) * cell))
+        centers.append(line)
     for y in range(size):
-        row = int(y / row_h)
-        local_y = (y / row_h) - row
-        shift = 0.5 if row % 2 else 0.0
-        stones = 12 + (row % 2)
-        stone_w = size / stones
+        row = int(y / cell) % cells
         for x in range(size):
-            sx = x / stone_w + shift
-            col = math.floor(sx)
-            local_x = sx - col
-            # Round the stone corners and jitter the joint so the street is not a tile grid.
-            jx = (hash2(col, row, 1.7) - 0.5) * 0.08
-            jy = (hash2(col, row, 4.2) - 0.5) * 0.08
-            dx = abs(local_x - 0.5 - jx) * 2.0
-            dy = abs(local_y - 0.5 - jy) * 2.0
-            edge = max(dx, dy)
-            tone = hash2(col, row, 3.0)
-            grain = fbm(x * 0.08, y * 0.08, 8.0, 3)
-            wet = 0.55 + 0.45 * fbm(x * 0.012, y * 0.012, 1.4, 3)
-            lift = 1.0 - edge * 0.18
-            r = (72 + tone * 32 + grain * 12) * lift * (0.74 + 0.26 * wet)
-            g = (66 + tone * 28 + grain * 10) * lift * (0.74 + 0.26 * wet)
-            b = (64 + tone * 24 + grain * 9) * lift * (0.74 + 0.26 * wet)
-            # Tight joints. Wide black gaps made the street read as dots.
-            joint = max(dx, dy * 0.92)
-            if joint > 0.9:
-                r, g, b = 16, 14, 15
-            elif joint > 0.78:
+            col = int(x / cell) % cells
+            best = 1e9
+            second = 1e9
+            owner = (0, 0)
+            for oy in (-1, 0, 1):
+                for ox in (-1, 0, 1):
+                    cx, cy = centers[(row + oy) % cells][(col + ox) % cells]
+                    dx = x - cx
+                    dy = y - cy
+                    if dx > size * 0.5:
+                        dx -= size
+                    elif dx < -size * 0.5:
+                        dx += size
+                    if dy > size * 0.5:
+                        dy -= size
+                    elif dy < -size * 0.5:
+                        dy += size
+                    dist = dx * dx + dy * dy
+                    if dist < best:
+                        second = best
+                        best = dist
+                        owner = ((col + ox) % cells, (row + oy) % cells)
+                    elif dist < second:
+                        second = dist
+            gap = math.sqrt(second) - math.sqrt(best)
+            tone = hash2(owner[0], owner[1], 3.0)
+            grain = fbm(x * 0.07, y * 0.07, 8.0, 3)
+            wet = 0.45 + 0.55 * fbm(x * 0.01, y * 0.01, 1.4, 3)
+            # Crown of each sett catches a pale wet highlight.
+            crown = max(0.0, 1.0 - math.sqrt(best) / (cell * 0.55))
+            r = (78 + tone * 36 + grain * 14) * (0.78 + 0.22 * wet) + crown * 28
+            g = (70 + tone * 30 + grain * 12) * (0.78 + 0.22 * wet) + crown * 24
+            b = (68 + tone * 26 + grain * 10) * (0.82 + 0.18 * wet) + crown * 26
+            if gap < 1.6:
+                r, g, b = 22, 18, 20
+            elif gap < 3.2:
                 r *= 0.55
                 g *= 0.52
-                b *= 0.54
+                b *= 0.56
             i = (y * size + x) * 4
             rgba[i] = clamp_byte(r)
             rgba[i + 1] = clamp_byte(g)
@@ -428,24 +447,16 @@ def wet_cobble(size=1024):
 
 
 def night_wall(size=512):
-    """Charcoal masonry with ivory mortar, for the night street facades."""
+    """Dark painted stone, uneven and wet, without a brick course."""
     rgba = bytearray(size * size * 4)
-    brick_h = 28
-    brick_w = 64
     for y in range(size):
-        row = y // brick_h
-        local_y = y % brick_h
-        shift = (brick_w // 2) if row % 2 else 0
         for x in range(size):
-            local_x = (x + shift) % brick_w
-            mortar = local_y < 2 or local_x < 2
-            tone = 0.78 + 0.22 * hash2(x // brick_w, row, 2.0)
-            grain = fbm(x * 0.08, y * 0.08, 3.0, 3)
-            if mortar:
-                r, g, b = 132, 120, 108
-            else:
-                shade = tone * (0.86 + grain * 0.14)
-                r, g, b = 92 * shade, 78 * shade, 74 * shade
+            grain = fbm(x * 0.035, y * 0.035, 3.0, 4)
+            blot = fbm(x * 0.012, y * 0.018, 7.4, 3)
+            shade = 0.78 + grain * 0.22
+            r = (78 + blot * 22) * shade
+            g = (68 + blot * 16) * shade
+            b = (70 + blot * 18) * shade
             i = (y * size + x) * 4
             rgba[i] = clamp_byte(r)
             rgba[i + 1] = clamp_byte(g)

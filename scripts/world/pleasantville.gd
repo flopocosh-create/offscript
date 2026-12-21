@@ -382,9 +382,9 @@ func _wet_plane(at: Vector3, size: Vector2) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/wet_cobble.gdshader")
 	mat.set_shader_parameter("albedo_tex", load("res://assets/textures/wet_cobble.png"))
-	mat.set_shader_parameter("albedo", Color(0.86, 0.82, 0.78))
-	mat.set_shader_parameter("uv_scale", 0.28)
-	mat.set_shader_parameter("wetness", 0.7)
+	mat.set_shader_parameter("albedo", Color(0.92, 0.88, 0.84))
+	mat.set_shader_parameter("uv_scale", 0.22)
+	mat.set_shader_parameter("wetness", 0.88)
 	mesh.material_override = mat
 	mesh.position = at
 	add_child(mesh)
@@ -399,10 +399,10 @@ func _rails() -> void:
 	for x in [-1.15, 1.15]:
 		var rail := MeshInstance3D.new()
 		var box := BoxMesh.new()
-		box.size = Vector3(0.08, 0.04, 16.5)
+		box.size = Vector3(0.07, 0.035, 28.0)
 		rail.mesh = box
 		rail.material_override = iron
-		rail.position = Vector3(x, 0.05, 16.2)
+		rail.position = Vector3(x, 0.048, 18.0)
 		add_child(rail)
 
 
@@ -555,11 +555,12 @@ func _place_houses() -> void:
 func _night_street() -> void:
 	# One dressed section: crooked fronts along the south approach, clear of spawns and the square.
 	var fronts := [
-		[Vector3(-13.0, 0, 18.4), 84.0, 0],
-		[Vector3(-13.2, 0, 11.4), 96.0, 1],
-		[Vector3(-12.9, 0, 4.2), 90.0, 0],
-		[Vector3(12.6, 0, 19.2), -82.0, 1],
-		[Vector3(18.8, 0, 11.6), -94.0, 0],
+		[Vector3(-11.6, 0, 16.4), 58.0, 0],
+		[Vector3(-12.4, 0, 9.6), 82.0, 1],
+		[Vector3(-12.8, 0, 3.4), 96.0, 2],
+		[Vector3(11.8, 0, 16.8), -56.0, 1],
+		[Vector3(12.6, 0, 10.0), -84.0, 0],
+		[Vector3(18.4, 0, 6.4), -108.0, 2],
 		[Vector3(23.4, 0, -11.5), -78.0, 1],
 	]
 	for front in fronts:
@@ -567,8 +568,8 @@ func _night_street() -> void:
 		var yaw: float = front[1]
 		var variant: int = front[2]
 		var node := _model("res://assets/models/night_facade_%d.glb" % variant, at, yaw)
-		node.rotation_degrees.z = 2.4 if at.x < 0.0 else -2.0
-		_oriented_collider(at, yaw, Vector3(0, 5.0, 0), Vector3(7.2, 10.0, 3.8))
+		node.rotation_degrees.z = 5.5 if at.x < 0.0 else -4.5
+		_oriented_collider(at, yaw, Vector3(0, 5.4, 0), Vector3(6.4, 11.2, 4.4))
 		var glow := OmniLight3D.new()
 		glow.position = at + _yaw_offset(yaw, Vector3(0, 2.4, 2.3))
 		glow.light_color = Color(1.0, 0.72, 0.42)
@@ -583,7 +584,7 @@ func _night_street() -> void:
 	diner_lamp.light_energy = 2.2
 	diner_lamp.omni_range = 10.0
 	add_child(diner_lamp)
-	_neon_sign(Vector3(0, 7.4, -28.2), "THEATRE", Color(1.0, 0.78, 0.42))
+	_neon_sign(Vector3(0, 8.6, -28.0), "OFFSCRIPT", Color(1.0, 0.82, 0.48))
 
 
 func _neon_sign(at: Vector3, text: String, color: Color) -> void:
@@ -642,7 +643,7 @@ func _props() -> void:
 		_model("res://assets/models/lamp.glb", p, 0.0)
 		_collider(p + Vector3(0, 2.2, 0), Vector3(0.32, 4.4, 0.32))
 		var light := OmniLight3D.new()
-		light.position = p + Vector3(0, 4.55, 0)
+		light.position = p + Vector3(0, 4.68, 0)
 		light.light_color = Color(1.0, 0.7, 0.38)
 		light.light_energy = 2.4
 		light.omni_range = 12.0
@@ -951,12 +952,16 @@ func _town_mat(kind: String, outlined := true) -> ShaderMaterial:
 			mat.set_shader_parameter("use_alpha", 1.0)
 		"NightWall":
 			_tex(mat, "res://assets/textures/night_wall.png", 0.55)
-			mat.set_shader_parameter("albedo", Color(0.42, 0.38, 0.36))
-			mat.set_shader_parameter("shade_floor", 0.22)
+			mat.set_shader_parameter("albedo", Color(0.58, 0.5, 0.5))
+			mat.set_shader_parameter("shade_floor", 0.2)
 		"Neon":
 			mat.set_shader_parameter("albedo", Color(0.85, 0.18, 0.2))
 			mat.set_shader_parameter("glow", 1.4)
 			mat.set_shader_parameter("shade_floor", 0.8)
+		"Maroon":
+			mat.set_shader_parameter("albedo", Color(0.46, 0.14, 0.15))
+			mat.set_shader_parameter("shade_floor", 0.2)
+			mat.set_shader_parameter("rim_strength", 0.22)
 		"Glass":
 			mat.set_shader_parameter("albedo", Color(1.0, 0.74, 0.4))
 			mat.set_shader_parameter("rim_strength", 0.15)
@@ -964,8 +969,8 @@ func _town_mat(kind: String, outlined := true) -> ShaderMaterial:
 			mat.set_shader_parameter("glow", 0.22)
 		"Glow":
 			mat.set_shader_parameter("albedo", Color(1.0, 0.78, 0.46))
-			mat.set_shader_parameter("shade_floor", 0.4)
-			mat.set_shader_parameter("glow", 0.28)
+			mat.set_shader_parameter("shade_floor", 0.35)
+			mat.set_shader_parameter("glow", 0.12)
 		"Leaf":
 			mat.set_shader_parameter("albedo", Color(0.28, 0.32, 0.2))
 			mat.set_shader_parameter("shade_floor", 0.24)
