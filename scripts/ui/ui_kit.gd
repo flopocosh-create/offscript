@@ -151,6 +151,105 @@ static func paper_button(text: String, callback: Callable) -> Button:
 	return button
 
 
+const CHROME := "res://assets/ui/chrome/"
+static var slot_regions: Dictionary = {}
+
+
+static func chrome_tex(name: String) -> Texture2D:
+	return load(CHROME + name)
+
+
+static func chrome_nine(name: String, left: int, top: int, right: int, bottom: int, content := Vector4(16, 12, 16, 12)) -> StyleBoxTexture:
+	var box := StyleBoxTexture.new()
+	box.texture = chrome_tex(name)
+	box.texture_margin_left = left
+	box.texture_margin_top = top
+	box.texture_margin_right = right
+	box.texture_margin_bottom = bottom
+	box.content_margin_left = content.x
+	box.content_margin_top = content.y
+	box.content_margin_right = content.z
+	box.content_margin_bottom = content.w
+	box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	box.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	return box
+
+
+static func chrome_panel_film() -> StyleBoxTexture:
+	return chrome_nine("panel_film.png", 18, 16, 18, 16, Vector4(22, 16, 22, 16))
+
+
+static func chrome_panel_ivory() -> StyleBoxTexture:
+	return chrome_nine("panel_ivory.png", 14, 14, 14, 14, Vector4(18, 14, 18, 14))
+
+
+static func chrome_panel_bar() -> StyleBoxTexture:
+	return chrome_nine("panel_bar_ivory.png", 16, 14, 16, 14, Vector4(16, 8, 16, 8))
+
+
+static func chrome_button_dark() -> StyleBoxTexture:
+	return chrome_nine("button_dark_0.png", 12, 10, 12, 10, Vector4(10, 4, 10, 4))
+
+
+static func chrome_button_gold() -> StyleBoxTexture:
+	return chrome_nine("button_gold_2.png", 12, 10, 12, 10, Vector4(10, 4, 10, 4))
+
+
+static func chrome_button_ivory() -> StyleBoxTexture:
+	return chrome_nine("button_ivory_0.png", 12, 10, 12, 10, Vector4(10, 4, 10, 4))
+
+
+static func slot_frame(slot_name: String) -> AtlasTexture:
+	if slot_regions.is_empty():
+		var file := FileAccess.open(CHROME + "atlas_slots.json", FileAccess.READ)
+		if file:
+			var parsed: Variant = JSON.parse_string(file.get_as_text())
+			if typeof(parsed) == TYPE_DICTIONARY:
+				slot_regions = parsed
+	var region: Array = slot_regions.get(slot_name, [8, 8, 57, 63])
+	var atlas := AtlasTexture.new()
+	atlas.atlas = chrome_tex("atlas_slots.png")
+	atlas.region = Rect2(float(region[0]), float(region[1]), float(region[2]), float(region[3]))
+	return atlas
+
+
+static func chrome_theme() -> Theme:
+	fonts()
+	var theme := Theme.new()
+	if font_body:
+		theme.default_font = font_body
+	theme.default_font_size = 16
+	theme.set_color("font_color", "Label", CREAM)
+	if font_body:
+		theme.set_font("font", "Label", font_body)
+
+	var dark := chrome_button_dark()
+	var gold := chrome_button_gold()
+	var ivory := chrome_button_ivory()
+	theme.set_stylebox("normal", "Button", dark)
+	theme.set_stylebox("hover", "Button", gold)
+	theme.set_stylebox("pressed", "Button", ivory)
+	theme.set_stylebox("focus", "Button", gold)
+	theme.set_stylebox("disabled", "Button", dark)
+	theme.set_color("font_color", "Button", CREAM)
+	theme.set_color("font_hover_color", "Button", INK)
+	theme.set_color("font_pressed_color", "Button", INK)
+	theme.set_color("font_focus_color", "Button", INK)
+	if font_title:
+		theme.set_font("font", "Button", font_title)
+	theme.set_font_size("font_size", "Button", 18)
+
+	theme.set_stylebox("panel", "PanelContainer", chrome_panel_film())
+	theme.set_stylebox("panel", "Panel", chrome_panel_film())
+
+	var track := chrome_nine("bar_health_track.png", 8, 6, 8, 6, Vector4(2, 2, 2, 2))
+	var fill := chrome_nine("bar_health_fill.png", 8, 6, 8, 6, Vector4(2, 2, 2, 2))
+	theme.set_stylebox("background", "ProgressBar", track)
+	theme.set_stylebox("fill", "ProgressBar", fill)
+	theme.set_color("font_color", "ProgressBar", CREAM)
+	return theme
+
+
 static func make_theme() -> Theme:
 	fonts()
 	var theme := Theme.new()

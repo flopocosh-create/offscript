@@ -20,15 +20,15 @@ var hit_label: Label
 var hurt: ColorRect
 var hero_portrait: TextureRect
 var hero_name_label: Label
-var health_fill: TextureRect
-var pip_row: HBoxContainer
-var pips: Array[TextureRect] = []
+var health_bar: TextureProgressBar
+var ammo_bar: TextureProgressBar
+var health_tween: Tween
+var ammo_tween: Tween
 var ult_bar: TextureProgressBar
 var ult_label: Label
 var ult_icon: TextureRect
-var ammo_row: HBoxContainer
-var ammo_rounds: Array[TextureRect] = []
 var ability_slots: Array[Dictionary] = []
+var bars_primed := false
 var scoreboard_root: Control
 var scoreboard_body: VBoxContainer
 var pause_panel: PanelContainer
@@ -37,7 +37,6 @@ var grain: ColorRect
 var crosshair: TextureRect
 var vignette: TextureRect
 var last_feed := ""
-var pip_count := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -46,7 +45,7 @@ func _ready() -> void:
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = UiKit.make_theme()
+	root.theme = UiKit.chrome_theme()
 	add_child(root)
 	_build()
 
@@ -129,14 +128,14 @@ func _build() -> void:
 
 func _build_objective() -> void:
 	var banner := TextureRect.new()
-	banner.texture = load("res://assets/ui/objective_banner.png")
+	banner.texture = UiKit.chrome_tex("banner_sunburst.png")
 	banner.anchor_left = 0.5
 	banner.anchor_right = 0.5
 	banner.anchor_top = 0.0
-	banner.offset_left = -250
-	banner.offset_right = 250
-	banner.offset_top = 10
-	banner.offset_bottom = 74
+	banner.offset_left = -260
+	banner.offset_right = 260
+	banner.offset_top = 6
+	banner.offset_bottom = 86
 	banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	banner.stretch_mode = TextureRect.STRETCH_SCALE
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -152,9 +151,9 @@ func _build_status() -> void:
 	plate.anchor_right = 0.02
 	plate.anchor_bottom = 0.055
 	plate.offset_right = 420
-	plate.offset_bottom = 52
+	plate.offset_bottom = 56
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.add_theme_stylebox_override("panel", UiKit.ink_panel())
+	plate.add_theme_stylebox_override("panel", UiKit.chrome_panel_film())
 	root.add_child(plate)
 	status_label = Label.new()
 	UiKit.style_label(status_label, 14, false, false)
@@ -177,35 +176,35 @@ func _build_feed() -> void:
 func _build_health() -> void:
 	var plate := PanelContainer.new()
 	plate.anchor_left = 0.02
-	plate.anchor_top = 0.80
+	plate.anchor_top = 0.78
 	plate.anchor_right = 0.02
-	plate.anchor_bottom = 0.80
-	plate.offset_right = 420
-	plate.offset_bottom = 168
+	plate.anchor_bottom = 0.78
+	plate.offset_right = 448
+	plate.offset_bottom = 176
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.add_theme_stylebox_override("panel", UiKit.ink_panel())
+	plate.add_theme_stylebox_override("panel", UiKit.chrome_panel_film())
 	root.add_child(plate)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(row)
 	var portrait_wrap := Control.new()
-	portrait_wrap.custom_minimum_size = Vector2(96, 96)
+	portrait_wrap.custom_minimum_size = Vector2(104, 104)
 	portrait_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(portrait_wrap)
 	hero_portrait = UiKit.circle_portrait("Racket", 72)
-	hero_portrait.position = Vector2(12, 12)
+	hero_portrait.position = Vector2(16, 16)
 	portrait_wrap.add_child(hero_portrait)
 	var ring := TextureRect.new()
-	ring.texture = load("res://assets/ui/portrait_ring.png")
+	ring.texture = UiKit.chrome_tex("ring_gold.png")
 	ring.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ring.stretch_mode = TextureRect.STRETCH_SCALE
+	ring.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait_wrap.add_child(ring)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 4)
+	col.add_theme_constant_override("separation", 6)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(col)
 	hero_name_label = Label.new()
@@ -217,28 +216,21 @@ func _build_health() -> void:
 	health_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	health_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(health_label)
-	var tube := Control.new()
-	tube.custom_minimum_size = Vector2(220, 22)
-	tube.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(tube)
-	var tube_bg := TextureRect.new()
-	tube_bg.texture = load("res://assets/ui/health_tube.png")
-	tube_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tube_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tube_bg.stretch_mode = TextureRect.STRETCH_SCALE
-	tube_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tube.add_child(tube_bg)
-	health_fill = TextureRect.new()
-	health_fill.texture = load("res://assets/ui/health_fill.png")
-	health_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
-	health_fill.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	health_fill.stretch_mode = TextureRect.STRETCH_SCALE
-	health_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tube.add_child(health_fill)
-	pip_row = HBoxContainer.new()
-	pip_row.add_theme_constant_override("separation", 2)
-	pip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(pip_row)
+	health_bar = TextureProgressBar.new()
+	health_bar.custom_minimum_size = Vector2(250, 28)
+	health_bar.min_value = 0.0
+	health_bar.max_value = 1.0
+	health_bar.value = 1.0
+	health_bar.fill_mode = TextureProgressBar.FILL_LEFT_TO_RIGHT
+	health_bar.texture_under = UiKit.chrome_tex("bar_health_track.png")
+	health_bar.texture_progress = UiKit.chrome_tex("bar_health_fill.png")
+	health_bar.nine_patch_stretch = true
+	health_bar.stretch_margin_left = 10
+	health_bar.stretch_margin_right = 10
+	health_bar.stretch_margin_top = 4
+	health_bar.stretch_margin_bottom = 4
+	health_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(health_bar)
 
 
 func _build_abilities() -> void:
@@ -268,8 +260,8 @@ func _build_abilities() -> void:
 	ult_bar.max_value = 100
 	ult_bar.value = 0
 	ult_bar.fill_mode = TextureProgressBar.FILL_CLOCKWISE
-	ult_bar.texture_under = load("res://assets/ui/ult_under.png")
-	ult_bar.texture_progress = load("res://assets/ui/ult_progress.png")
+	ult_bar.texture_under = UiKit.chrome_tex("ring_plain.png")
+	ult_bar.texture_progress = UiKit.chrome_tex("ring_ornate.png")
 	ult_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ult_row.add_child(ult_bar)
 	ult_icon = TextureRect.new()
@@ -296,8 +288,9 @@ func _ability_slot(key: String) -> Control:
 	var slot := Control.new()
 	slot.custom_minimum_size = Vector2(100, 124)
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var frames := {"Q": "slot_wing", "E": "slot_slash", "SHIFT": "slot_shield"}
 	var bg := TextureRect.new()
-	bg.texture = load("res://assets/ui/ability_slot.png")
+	bg.texture = UiKit.slot_frame(str(frames.get(key, "slot_bolt")))
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -350,11 +343,13 @@ func _key_chip(text: String) -> Control:
 	var chip := Control.new()
 	chip.custom_minimum_size = Vector2(34, 24)
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bg := TextureRect.new()
-	bg.texture = load("res://assets/ui/key_chip.png")
+	var bg := NinePatchRect.new()
+	bg.texture = UiKit.chrome_tex("button_gold_2.png")
+	bg.patch_margin_left = 10
+	bg.patch_margin_right = 10
+	bg.patch_margin_top = 8
+	bg.patch_margin_bottom = 8
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_SCALE
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_child(bg)
 	var label := Label.new()
@@ -374,45 +369,56 @@ func _build_ammo() -> void:
 	plate.anchor_right = 1.0
 	plate.anchor_top = 0.78
 	plate.anchor_bottom = 0.78
-	plate.offset_left = -210
-	plate.offset_right = -28
-	plate.offset_bottom = 182
+	plate.offset_left = -248
+	plate.offset_right = -24
+	plate.offset_bottom = 188
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var empty := StyleBoxEmpty.new()
-	plate.add_theme_stylebox_override("panel", empty)
+	plate.add_theme_stylebox_override("panel", UiKit.chrome_panel_ivory())
 	root.add_child(plate)
-	var dial := TextureRect.new()
-	dial.texture = load("res://assets/ui/ammo_dial.png")
-	dial.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dial.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	dial.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	dial.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.add_child(dial)
 	var col := VBoxContainer.new()
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 4)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(col)
+	var crest := TextureRect.new()
+	crest.texture = UiKit.chrome_tex("crest_ammo.png")
+	crest.custom_minimum_size = Vector2(42, 48)
+	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(crest)
 	var cap := Label.new()
 	cap.text = "MAGAZINE"
 	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.style_label(cap, 12, false, false)
+	UiKit.style_label(cap, 12, false, true)
 	cap.add_theme_color_override("font_color", UiKit.BRASS)
 	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(cap)
 	ammo_label = Label.new()
 	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.style_label(ammo_label, 40, true, false)
+	UiKit.style_label(ammo_label, 40, true, true)
 	ammo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(ammo_label)
 	mag_label = Label.new()
 	mag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.style_label(mag_label, 14, false, false)
+	UiKit.style_label(mag_label, 14, false, true)
 	mag_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(mag_label)
-	ammo_row = HBoxContainer.new()
-	ammo_row.visible = false
-	ammo_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(ammo_row)
+	ammo_bar = TextureProgressBar.new()
+	ammo_bar.custom_minimum_size = Vector2(168, 22)
+	ammo_bar.min_value = 0.0
+	ammo_bar.max_value = 1.0
+	ammo_bar.value = 1.0
+	ammo_bar.fill_mode = TextureProgressBar.FILL_LEFT_TO_RIGHT
+	ammo_bar.texture_under = UiKit.chrome_tex("bar_ivory.png")
+	ammo_bar.texture_progress = UiKit.chrome_tex("bar_gold.png")
+	ammo_bar.nine_patch_stretch = true
+	ammo_bar.stretch_margin_left = 12
+	ammo_bar.stretch_margin_right = 12
+	ammo_bar.stretch_margin_top = 4
+	ammo_bar.stretch_margin_bottom = 4
+	ammo_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(ammo_bar)
 
 
 func _build_scoreboard() -> void:
@@ -444,42 +450,22 @@ func _build_scoreboard() -> void:
 	panel.add_child(scoreboard_body)
 
 
-func _ensure_pips(max_health: float) -> void:
-	var wanted := int(ceil(max_health / 25.0))
-	wanted = clampi(wanted, 4, 16)
-	if wanted == pip_count:
+func _drive_bar(bar: TextureProgressBar, target: float, health: bool) -> void:
+	var current: Tween = health_tween if health else ammo_tween
+	if current != null and current.is_valid() and is_equal_approx(float(bar.get_meta("tween_to", -1.0)), target):
 		return
-	for child in pip_row.get_children():
-		child.queue_free()
-	pips.clear()
-	pip_count = wanted
-	for i in wanted:
-		var pip := TextureRect.new()
-		pip.texture = load("res://assets/ui/health_pip.png")
-		pip.custom_minimum_size = Vector2(14, 18)
-		pip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pip.stretch_mode = TextureRect.STRETCH_SCALE
-		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pip_row.add_child(pip)
-		pips.append(pip)
-
-
-func _ensure_rounds(mag: int) -> void:
-	if ammo_rounds.size() == mag:
+	if is_equal_approx(bar.value, target):
+		bar.value = target
 		return
-	for child in ammo_row.get_children():
-		child.queue_free()
-	ammo_rounds.clear()
-	var shown := mini(mag, 20)
-	for i in shown:
-		var round := TextureRect.new()
-		round.texture = load("res://assets/ui/ammo_live.png")
-		round.custom_minimum_size = Vector2(8, 16)
-		round.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		round.stretch_mode = TextureRect.STRETCH_SCALE
-		round.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ammo_row.add_child(round)
-		ammo_rounds.append(round)
+	if current != null and current.is_valid():
+		current.kill()
+	bar.set_meta("tween_to", target)
+	var tween := create_tween()
+	tween.tween_property(bar, "value", target, 0.14)
+	if health:
+		health_tween = tween
+	else:
+		ammo_tween = tween
 
 
 func _build_channel_bug() -> void:
@@ -522,17 +508,12 @@ func _process(_delta: float) -> void:
 	hero_portrait.texture = UiKit.portrait(hero)
 	hero_name_label.text = "%s  ·  %s" % [hero.to_upper(), str(Heroes.kit(hero).role).to_upper()]
 	health_label.text = "%d  /  %d" % [int(player.health), int(player.MAX_HEALTH)]
-	_ensure_pips(player.MAX_HEALTH)
 	var ratio: float = clampf(player.health / max(player.MAX_HEALTH, 1.0), 0.0, 1.0)
-	health_fill.anchor_right = ratio
-	var lit := ratio * float(pips.size())
-	for i in pips.size():
-		if float(i) + 1.0 <= lit:
-			pips[i].modulate = Color(1, 1, 1, 1)
-		elif float(i) < lit:
-			pips[i].modulate = Color(1, 1, 1, 0.45)
-		else:
-			pips[i].modulate = Color(0.25, 0.22, 0.2, 0.7)
+	health_bar.max_value = max(player.MAX_HEALTH, 1.0)
+	if not bars_primed:
+		health_bar.value = player.health
+	else:
+		_drive_bar(health_bar, player.health, true)
 	if ratio <= 0.3:
 		health_label.add_theme_color_override("font_color", Color(0.92, 0.38, 0.28))
 	else:
@@ -543,11 +524,12 @@ func _process(_delta: float) -> void:
 		mag_label.text = "REELING"
 	else:
 		mag_label.text = "%d / %d" % [player.ammo, player.MAG_SIZE]
-	_ensure_rounds(player.MAG_SIZE)
-	var live_ratio := 0.0 if player.MAG_SIZE <= 0 else float(player.ammo) / float(player.MAG_SIZE)
-	for i in ammo_rounds.size():
-		var live: bool = float(i) / float(maxi(ammo_rounds.size(), 1)) < live_ratio and player.reloading <= 0.0
-		ammo_rounds[i].texture = load("res://assets/ui/ammo_live.png" if live else "res://assets/ui/ammo_spent.png")
+	ammo_bar.max_value = max(float(player.MAG_SIZE), 1.0)
+	if not bars_primed:
+		ammo_bar.value = float(player.ammo)
+		bars_primed = true
+	else:
+		_drive_bar(ammo_bar, float(player.ammo), false)
 
 	_refresh_abilities(player)
 	score_label.text = _score_text()
@@ -578,7 +560,7 @@ func _refresh_feed() -> void:
 	for line in match_ref.kill_feed:
 		var chip := PanelContainer.new()
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		chip.add_theme_stylebox_override("panel", UiKit.ink_panel())
+		chip.add_theme_stylebox_override("panel", UiKit.chrome_button_dark())
 		var label := Label.new()
 		label.text = str(line)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
