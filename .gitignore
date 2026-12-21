@@ -1,7 +1,45 @@
+# Godot generated caches
 .godot/
-build/
-*.translation
 .import/
+*.translation
+
+# Export and build output
+build/
+export/
+exports/
+*.exe
+*.pck
+*.apk
+*.aab
+*.x86_64
+*.dmg
+
+# Packaged builds and split archives
+*.zip
+*.zip.part*
+*.7z
+*.rar
+OFFSCRIPT.exe
+offscript-windows-slice.zip
+offscript-godot-source.zip
+
+# Secrets and credentials
+.env
+.env.*
+*.pem
+*.p12
+*.pfx
+credentials.json
+secrets.json
+**/api_keys.cfg
+**/*credentials*
+
+# Temporary and OS files
 __pycache__/
 *.pyc
 .DS_Store
+Thumbs.db
+*.tmp
+*.swp
+*~
+.cache/
