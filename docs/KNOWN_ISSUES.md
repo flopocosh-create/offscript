@@ -1,6 +1,6 @@
 # Known remaining issues
 
-- Pleasantville is still short of the concept sheet. The overview stays flatter and more toy-like than the painted street. The truck is a rounded panel truck, not the sheet's finished vehicle. Bushes are lumpy shrubs and trees are clustered crowns, still rounder than the sheet foliage. The statue is a waving mascot, but cruder than the sheet character. Lighting is dusk with readable road and long shadows, and still less moody than the concept.
+- Pleasantville is closer to the concept sheet than the earlier toy street, and still short of it. The sky is a painted dusk panorama with a moon, lamps are lantern posts, the diner has framed windows and shutters, and foliage is leaf cards. An in-engine screenshot is still not recognizable as the painted sheet. The statue remains cruder than the sheet mascot. Trees and bushes are card foliage, still simpler than the sheet. Buildings, the truck, and the airship stay simplified models.
 - The theatre blade sign reads THEATRE from the front approach. The factory loading door is still a plain wood panel.
 - Distant skyline houses repeat one simplified model. The moon, clouds, airship, lamps, and factory smoke move slightly.
 - Some street foregrounds stay very dark at dusk, and the tunnel interior is still brighter than the sheet.

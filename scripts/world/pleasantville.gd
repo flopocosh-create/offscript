@@ -37,44 +37,39 @@ func _environment() -> void:
 	var env := WorldEnvironment.new()
 	var environment := Environment.new()
 	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.24, 0.2, 0.42)
-	sky_mat.sky_horizon_color = Color(0.84, 0.52, 0.46)
-	sky_mat.ground_bottom_color = Color(0.14, 0.12, 0.16)
-	sky_mat.ground_horizon_color = Color(0.58, 0.4, 0.4)
-	sky_mat.sun_angle_max = 18.0
-	sky_mat.sun_curve = 0.12
+	var sky_mat := PanoramaSkyMaterial.new()
+	sky_mat.panorama = load("res://assets/textures/dusk_sky.png")
 	sky.sky_material = sky_mat
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.4, 0.38, 0.52)
-	environment.ambient_light_energy = 0.38
+	environment.ambient_light_color = Color(0.46, 0.38, 0.5)
+	environment.ambient_light_energy = 0.5
 	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.5, 0.4, 0.48)
-	environment.fog_density = 0.0052
-	environment.fog_sky_affect = 0.28
+	environment.fog_light_color = Color(0.62, 0.42, 0.46)
+	environment.fog_density = 0.0064
+	environment.fog_sky_affect = 0.18
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.adjustment_enabled = true
-	environment.adjustment_saturation = 0.92
-	environment.adjustment_contrast = 1.05
+	environment.adjustment_saturation = 1.04
+	environment.adjustment_contrast = 1.08
 	environment.adjustment_brightness = 1.0
 	env.environment = environment
 	add_child(env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-26, 52, 0)
-	sun.light_color = Color(1.0, 0.7, 0.5)
-	sun.light_energy = 1.12
+	sun.rotation_degrees = Vector3(-18, 38, 0)
+	sun.light_color = Color(1.0, 0.68, 0.48)
+	sun.light_energy = 1.18
 	sun.shadow_enabled = true
-	sun.shadow_opacity = 0.78
+	sun.shadow_opacity = 0.84
 	sun.directional_shadow_max_distance = 78.0
 	add_child(sun)
 
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-24, -148, 0)
 	fill.light_color = Color(0.46, 0.5, 0.7)
-	fill.light_energy = 0.22
+	fill.light_energy = 0.16
 	fill.shadow_enabled = false
 	add_child(fill)
 	var square_key := OmniLight3D.new()
@@ -87,30 +82,20 @@ func _environment() -> void:
 
 
 func _sky_dressing() -> void:
-	var moon := Node3D.new()
-	moon.position = Vector3(14, 22, -42)
-	add_child(moon)
-	var disc := MeshInstance3D.new()
-	var moon_mesh := SphereMesh.new()
-	moon_mesh.radius = 4.2
-	moon_mesh.height = 8.4
-	disc.mesh = moon_mesh
+	var moon := MeshInstance3D.new()
+	var moon_mesh := QuadMesh.new()
+	moon_mesh.size = Vector2(11.5, 11.5)
+	moon.mesh = moon_mesh
 	var moon_mat := StandardMaterial3D.new()
 	moon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	moon_mat.albedo_color = Color(0.96, 0.9, 0.72)
-	disc.material_override = moon_mat
-	moon.add_child(disc)
-	_moon_face(moon)
-	var clouds := [
-		Vector3(-34, 27, -52),
-		Vector3(-6, 29, -58),
-		Vector3(28, 26, -46),
-		Vector3(46, 25, -8),
-		Vector3(-46, 26, 24),
-		Vector3(8, 28, 54),
-	]
-	for at in clouds:
-		_clouds.append(_cloud(at, 2.4))
+	moon_mat.albedo_texture = load("res://assets/textures/moon_face.png")
+	moon_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	moon_mat.alpha_scissor_threshold = 0.4
+	moon_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	moon_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	moon.material_override = moon_mat
+	moon.position = Vector3(-28, 26, -34)
+	add_child(moon)
 	_skyline()
 	_airship()
 	_factory_smoke()
@@ -294,7 +279,7 @@ func _process(delta: float) -> void:
 		if mat:
 			mat.albedo_color.a = 0.5 * (1.0 - rise / 3.2)
 	for i in _lamps.size():
-		_lamps[i].light_energy = 1.85 + sin(_time * 3.1 + float(i) * 0.7) * 0.08
+		_lamps[i].light_energy = 2.15 + sin(_time * 3.1 + float(i) * 0.7) * 0.08
 	if _water:
 		_water.position.y = 0.64 + sin(_time * 1.4) * 0.015
 
@@ -307,9 +292,9 @@ func _ground() -> void:
 	_plane(Vector3(0, 0.02, 0), Vector2(16.5, 16.5), "res://assets/textures/stone.png", Color(1, 1, 1), 0.42)
 	# Stop the roads at the square so the control area stays stone paving.
 	for z in [-24.0, 24.0]:
-		_plane(Vector3(0, 0.028, z), Vector2(10.4, 32.0), "res://assets/textures/asphalt.png", Color(1.62, 1.58, 1.52), 0.38, 0.58)
+		_plane(Vector3(0, 0.028, z), Vector2(10.4, 32.0), "res://assets/textures/asphalt.png", Color(1.85, 1.72, 1.58), 0.38, 0.62)
 	for x in [-24.0, 24.0]:
-		_plane(Vector3(x, 0.028, 0), Vector2(32.0, 10.4), "res://assets/textures/asphalt.png", Color(1.62, 1.58, 1.52), 0.38, 0.58)
+		_plane(Vector3(x, 0.028, 0), Vector2(32.0, 10.4), "res://assets/textures/asphalt.png", Color(1.85, 1.72, 1.58), 0.38, 0.62)
 	_road_paint()
 	_curb(Vector3(5.5, 0.08, 0), Vector3(0.28, 0.16, 78))
 	_curb(Vector3(-5.5, 0.08, 0), Vector3(0.28, 0.16, 78))
@@ -499,10 +484,10 @@ func _props() -> void:
 		_model("res://assets/models/lamp.glb", p, 0.0)
 		_collider(p + Vector3(0, 2.2, 0), Vector3(0.32, 4.4, 0.32))
 		var light := OmniLight3D.new()
-		light.position = p + Vector3(0, 4.4, 0)
-		light.light_color = Color(1.0, 0.76, 0.46)
-		light.light_energy = 1.85
-		light.omni_range = 12.0
+		light.position = p + Vector3(0, 4.28, 0)
+		light.light_color = Color(1.0, 0.74, 0.42)
+		light.light_energy = 2.15
+		light.omni_range = 11.0
 		light.shadow_enabled = false
 		add_child(light)
 		_lamps.append(light)
@@ -595,7 +580,7 @@ func _vegetation() -> void:
 	var tufts := [
 		Vector3(9.5, 0, 9.5), Vector3(-9.5, 0, 9.2), Vector3(9.8, 0, -9.4), Vector3(-9.2, 0, -9.6),
 		Vector3(13, 0, 4), Vector3(-13, 0, -3), Vector3(4, 0, 13), Vector3(-3, 0, -13),
-		Vector3(19, 0, -4), Vector3(-19, 0, 5), Vector3(5, 0, -20), Vector3(-4, 0, 20),
+		Vector3(19, 0, -4), Vector3(-19, 0, 5), Vector3(5, 0, -20), Vector3(-11.5, 0, 17.5),
 	]
 	for i in tufts.size():
 		var bush := _model("res://assets/models/cartoon_bush.glb", tufts[i] + Vector3(1.1, 0, -0.6), float(i) * 15.0)
@@ -712,10 +697,26 @@ func _apply_town_look(node: Node) -> void:
 			var src := mesh_node.mesh.surface_get_material(0)
 			if src != null and src.resource_name != "":
 				kind = src.resource_name
-		mesh_node.material_override = _town_mat(kind)
-		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if kind == "LeafCard":
+			mesh_node.material_override = _leaf_mat()
+			mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			mesh_node.material_override = _town_mat(kind)
+			mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for child in node.get_children():
 		_apply_town_look(child)
+
+
+func _leaf_mat() -> ShaderMaterial:
+	if _mats.has("LeafCard"):
+		return _mats["LeafCard"]
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/town_leaf.gdshader")
+	mat.set_shader_parameter("leaf_tex", load("res://assets/textures/leaf_card.png"))
+	mat.set_shader_parameter("tint", Color(0.78, 0.86, 0.58))
+	mat.set_shader_parameter("shade_floor", 0.4)
+	_mats["LeafCard"] = mat
+	return mat
 
 
 func _town_mat(kind: String, outlined := true) -> ShaderMaterial:
