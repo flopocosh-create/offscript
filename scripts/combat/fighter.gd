@@ -170,6 +170,7 @@ func _build_visuals() -> void:
 		camera.near = 0.04
 		head_pivot.add_child(camera)
 		view_gun = FigureBuilder.add_viewmodel(camera, str(kit.gun))
+		_clear_muzzle_backing()
 	else:
 		camera = null
 		_add_nameplate()
@@ -740,6 +741,32 @@ func _spawn_tracer(from: Vector3, to: Vector3) -> void:
 	tracer.setup_tracer(from + (to - from).normalized() * 0.4, to)
 
 
+func _clear_muzzle_backing() -> void:
+	# muzzle.jpg is a light burst on an opaque black plate. Drawn with no depth test,
+	# that plate covers the target on a successful shot.
+	if view_gun == null:
+		return
+	var flash := view_gun.get_node_or_null("Muzzle") as Sprite3D
+	if flash == null or flash.texture == null:
+		return
+	var image := flash.texture.get_image()
+	if image == null:
+		return
+	if image.is_compressed():
+		image.decompress()
+	image.convert(Image.FORMAT_RGBA8)
+	for y in image.get_height():
+		for x in image.get_width():
+			var color := image.get_pixel(x, y)
+			var ink := maxf(color.r, maxf(color.g, color.b))
+			if ink <= 0.08:
+				color.a = 0.0
+			else:
+				color.a = clampf((ink - 0.08) / 0.22, 0.0, 1.0)
+			image.set_pixel(x, y, color)
+	flash.texture = ImageTexture.create_from_image(image)
+
+
 func _ink_splat(point: Vector3, normal: Vector3, hit: bool, victim: Node = null) -> void:
 	if not hit or match_ref == null:
 		return
@@ -805,10 +832,21 @@ func _melee() -> void:
 		return
 
 
+func _ignored_walk_chip(attacker: Node) -> bool:
+	# Normal 6v6 should not chip a player who is only walking and not shooting.
+	if not is_local_player or attacker == null or not bool(attacker.get("is_bot")):
+		return false
+	if Game.mode != Game.Mode.TEAM or Settings.difficulty > 1:
+		return false
+	return not want_fire
+
+
 func apply_damage(amount: float, attacker: Node, headshot: bool) -> bool:
 	if not alive or protect_left > 0.0:
 		return false
 	if attacker != null and attacker.team == team and attacker != self and not match_ref.free_for_all:
+		return false
+	if _ignored_walk_chip(attacker):
 		return false
 	if brace_left > 0.0:
 		amount *= 0.5

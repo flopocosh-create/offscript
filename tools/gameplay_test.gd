@@ -21,6 +21,8 @@ func _initialize() -> void:
 	await _test_ally_pass_through()
 	await _test_bind_respects_protect()
 	await _test_dummy_corpse_passthrough()
+	await _test_walk_chip_ignored()
+	await _test_house_pathing()
 	_finish()
 
 
@@ -259,6 +261,14 @@ func _test_hit_leaves_target_clear() -> void:
 	player.global_position = Vector3(0, 0.2, 0)
 	player.yaw = 0.0
 	player.pitch = _pitch_to(player, near, 1.05)
+	var flash = player.view_gun.get_node_or_null("Muzzle") if player.view_gun != null else null
+	if flash == null or flash.texture == null or flash.texture.get_image() == null:
+		_fail("local muzzle flash missing")
+		return
+	var flash_image: Image = flash.texture.get_image()
+	if flash_image.get_pixel(2, 2).a > 0.05:
+		_fail("muzzle flash still has an opaque black backing")
+		return
 	player.ammo = player.MAG_SIZE
 	player.reloading = 0.0
 	player.fire_cd = 0.0
@@ -414,6 +424,85 @@ func _test_dummy_corpse_passthrough() -> void:
 		_fail("corpse test accidentally hit MID")
 	else:
 		print("CORPSE_OK")
+
+
+func _test_walk_chip_ignored() -> void:
+	var match_node = await _open_match(root.get_node("Game").Mode.TEAM, "Racket")
+	if match_node == null:
+		return
+	var player = match_node.local_player
+	var enemy = null
+	for fighter in match_node.fighters:
+		fighter.set_physics_process(false)
+		if enemy == null and fighter.team != player.team and fighter.is_bot:
+			enemy = fighter
+	if player == null or enemy == null:
+		_fail("team fighters missing for walk chip")
+		return
+	player.global_position = Vector3(0, 0.2, 4)
+	enemy.global_position = Vector3(0, 0.2, -2)
+	enemy.yaw = PI
+	enemy.pitch = _pitch_to(enemy, player, 1.05)
+	player.protect_left = 0.0
+	player.want_fire = false
+	enemy.fire_cd = 0.0
+	enemy.shot_index = 0
+	enemy.ammo = enemy.MAG_SIZE
+	await physics_frame
+	await physics_frame
+	var before: float = player.health
+	enemy._fire()
+	await physics_frame
+	if player.health < before - 0.1:
+		_fail("walking player still took bot chip, hp=%.1f" % player.health)
+		return
+	player.want_fire = true
+	enemy.fire_cd = 0.0
+	enemy.shot_index = 0
+	before = player.health
+	enemy._fire()
+	await physics_frame
+	if player.health >= before - 0.1:
+		_fail("bot shot did not damage a player who was firing")
+	else:
+		print("WALKCHIP_OK")
+
+
+func _test_house_pathing() -> void:
+	var match_node = await _open_match(root.get_node("Game").Mode.DUEL, "Racket")
+	if match_node == null:
+		return
+	var player = match_node.local_player
+	var rival = match_node.fighters[1]
+	if player == null or rival == null:
+		_fail("duel fighters missing for house pathing")
+		return
+	player.set_physics_process(false)
+	player.protect_left = 99.0
+	rival.protect_left = 0.0
+	# House collider sits at (22, -18). Start the bot north of it and the player south of it.
+	rival.global_position = Vector3(22, 0.2, -10)
+	player.global_position = Vector3(22, 0.2, -26)
+	await physics_frame
+	var start_d: float = rival.global_position.distance_to(player.global_position)
+	var jammed := 0
+	var closest := start_d
+	var t := 0.0
+	while t < 5.0:
+		await create_timer(0.25).timeout
+		t += 0.25
+		var p: Vector3 = rival.global_position
+		closest = min(closest, p.distance_to(player.global_position))
+		var speed := Vector2(rival.velocity.x, rival.velocity.z).length()
+		var against_house := absf(p.x - 22.0) <= 5.0 and absf(p.z + 18.0) <= 4.4 and speed < 0.45
+		if against_house:
+			jammed += 1
+	if jammed > 4:
+		_fail("bot jammed on a house, jammed_samples=%d closest=%.1f" % [jammed, closest])
+	elif closest > start_d - 4.0:
+		_fail("bot did not path around the house, start=%.1f closest=%.1f" % [start_d, closest])
+	else:
+		print("HOUSE_OK start=", start_d, " closest=", closest, " jammed=", jammed)
 
 
 func _open_match(mode: int, hero: String) -> Node:

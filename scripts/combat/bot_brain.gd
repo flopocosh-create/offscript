@@ -5,7 +5,8 @@ extends Node
 const SQUARE_RADIUS := 7.6
 const HOLD_RADIUS := 5.6
 const FOUNTAIN_HALF := 2.5
-const FOUNTAIN_CLEAR := 1.25
+const FOUNTAIN_CLEAR := 1.7
+const BLOCK_PAD := 0.4
 
 var fighter: CharacterBody3D
 var think_timer := 0.0
@@ -20,6 +21,8 @@ var burst_pause := 0.0
 var slot := 0
 var path_waypoint := Vector3.INF
 var path_goal := Vector3.INF
+var detour_sign := 0.0
+var detour_center := Vector2.INF
 
 
 func think(delta: float) -> void:
@@ -225,7 +228,7 @@ func _should_peel(on_square: bool, square_state: Array) -> bool:
 
 
 func _seek(point: Vector3, delta: float) -> void:
-	point = _route_around_fountain(point)
+	point = _route_around_obstacles(point)
 	var to := point - fighter.global_position
 	var desired_yaw := atan2(-to.x, -to.z)
 	fighter.yaw = lerp_angle(fighter.yaw, desired_yaw, clamp(3.4 * delta, 0.0, 1.0))
@@ -240,60 +243,143 @@ func _hold_point() -> Vector3:
 	return Vector3(cos(angle) * radius, 0.0, sin(angle) * radius + z_bias)
 
 
-func _route_around_fountain(dest: Vector3) -> Vector3:
-	var from: Vector3 = fighter.global_position
+func _route_around_obstacles(dest: Vector3) -> Vector3:
+	var from: Vector3 = _steer_from()
 	if path_goal.distance_to(dest) > 1.6:
 		path_waypoint = Vector3.INF
 		path_goal = dest
+		detour_sign = 0.0
+		detour_center = Vector2.INF
 	if path_waypoint != Vector3.INF:
 		var remain := Vector2(from.x - path_waypoint.x, from.z - path_waypoint.z).length()
-		if remain > 1.05 and _segment_hits_fountain(from, dest):
+		if remain > 1.15 and not _segment_clear(from, dest):
 			return path_waypoint
 		path_waypoint = Vector3.INF
-	if not _segment_hits_fountain(from, dest):
+	if _segment_clear(from, dest):
+		detour_sign = 0.0
 		return dest
-	path_waypoint = _fountain_corner(from, dest)
+	path_waypoint = _best_detour(from, dest)
 	path_goal = dest
 	return path_waypoint
 
 
-func _fountain_corner(from: Vector3, dest: Vector3) -> Vector3:
-	var half := FOUNTAIN_HALF + FOUNTAIN_CLEAR
-	var corners := [
-		Vector3(half, 0.0, half),
-		Vector3(half, 0.0, -half),
-		Vector3(-half, 0.0, half),
-		Vector3(-half, 0.0, -half),
-	]
+func _steer_from() -> Vector3:
+	# A bot pressed against a house is inside the padded footprint. Steer from just outside it.
+	var from: Vector3 = fighter.global_position
+	var flat := Vector2(from.x, from.z)
+	for obstacle in _obstacles():
+		var center: Vector2 = obstacle.c
+		var half: Vector2 = obstacle.h + Vector2(BLOCK_PAD, BLOCK_PAD)
+		var delta := flat - center
+		if absf(delta.x) <= half.x and absf(delta.y) <= half.y:
+			var push_x := half.x - absf(delta.x) + 0.35
+			var push_z := half.y - absf(delta.y) + 0.35
+			if push_x < push_z:
+				flat.x += push_x if delta.x >= 0.0 else -push_x
+			else:
+				flat.y += push_z if delta.y >= 0.0 else -push_z
+	return Vector3(flat.x, from.y, flat.y)
+
+
+func _best_detour(from: Vector3, dest: Vector3) -> Vector3:
+	var blocker := _first_blocker(from, dest)
+	if blocker.is_empty():
+		return dest
+	var corners := _obstacle_corners(blocker)
+	var center: Vector2 = blocker.c
+	var path := Vector2(dest.x - from.x, dest.z - from.z)
+	var lateral := Vector2(-path.y, path.x)
+	if lateral.length() > 0.01:
+		lateral = lateral.normalized()
+	if detour_center.distance_to(center) > 0.4:
+		detour_sign = 0.0
+		detour_center = center
 	var best: Vector3 = corners[0]
 	var best_cost := 9999.0
+	var best_sign := 0.0
 	for corner in corners:
-		if _segment_hits_fountain(from, corner) and Vector2(from.x, from.z).length() > half + 0.2:
+		var corner_flat := Vector2(corner.x, corner.z)
+		var side := (corner_flat - center).dot(lateral)
+		if detour_sign != 0.0 and side * detour_sign < 0.0:
+			continue
+		if not _segment_clear(from, corner) and from.distance_to(corner) > 1.4:
 			continue
 		var cost: float = from.distance_to(corner) + corner.distance_to(dest)
+		if not _segment_clear(corner, dest):
+			cost += 4.0
 		if cost < best_cost:
 			best_cost = cost
 			best = corner
+			best_sign = sign(side)
+	if best_cost > 9000.0:
+		detour_sign = 0.0
+		for corner in corners:
+			var cost: float = from.distance_to(corner) + corner.distance_to(dest)
+			if cost < best_cost:
+				best_cost = cost
+				best = corner
+	elif detour_sign == 0.0 and best_sign != 0.0:
+		detour_sign = best_sign
 	return best
 
 
-func _segment_hits_fountain(from: Vector3, dest: Vector3) -> bool:
-	var half := FOUNTAIN_HALF + FOUNTAIN_CLEAR * 0.35
-	return _segment_hits_aabb(Vector2(from.x, from.z), Vector2(dest.x, dest.z), half)
+func _first_blocker(from: Vector3, dest: Vector3) -> Dictionary:
+	var best := {}
+	var best_t := 2.0
+	for obstacle in _obstacles():
+		var hit_t := _segment_aabb_hit(Vector2(from.x, from.z), Vector2(dest.x, dest.z), obstacle)
+		if hit_t >= 0.0 and hit_t < best_t:
+			best_t = hit_t
+			best = obstacle
+	return best
 
 
-func _segment_hits_aabb(a: Vector2, b: Vector2, half: float) -> bool:
+func _segment_clear(from: Vector3, dest: Vector3) -> bool:
+	return _first_blocker(from, dest).is_empty()
+
+
+func _obstacles() -> Array:
+	# Collision footprints from Pleasantville, used only as bot steering data.
+	var boxes: Array = [
+		{"c": Vector2(0.0, 0.0), "h": Vector2(FOUNTAIN_HALF, FOUNTAIN_HALF)},
+		{"c": Vector2(0.0, -31.6), "h": Vector2(5.9, 5.3)},
+		{"c": Vector2(7.2, -12.0), "h": Vector2(1.9, 0.9)},
+		{"c": Vector2(-8.5, 13.0), "h": Vector2(1.9, 0.9)},
+		{"c": Vector2(14.0, 8.0), "h": Vector2(0.9, 1.9)},
+	]
+	for lot in [
+		Vector2(22, -18), Vector2(26, 2), Vector2(22, 20), Vector2(-8, 28), Vector2(12, 30),
+		Vector2(-24, -22), Vector2(-20, 24), Vector2(12, -28), Vector2(32, -8), Vector2(-32, 12),
+	]:
+		boxes.append({"c": lot, "h": Vector2(4.4, 3.6)})
+	return boxes
+
+
+func _obstacle_corners(obstacle: Dictionary) -> Array:
+	var center: Vector2 = obstacle.c
+	var half: Vector2 = obstacle.h + Vector2(FOUNTAIN_CLEAR, FOUNTAIN_CLEAR)
+	return [
+		Vector3(center.x + half.x, 0.0, center.y + half.y),
+		Vector3(center.x + half.x, 0.0, center.y - half.y),
+		Vector3(center.x - half.x, 0.0, center.y + half.y),
+		Vector3(center.x - half.x, 0.0, center.y - half.y),
+	]
+
+
+func _segment_aabb_hit(a: Vector2, b: Vector2, obstacle: Dictionary) -> float:
+	var center: Vector2 = obstacle.c
+	var half: Vector2 = obstacle.h + Vector2(BLOCK_PAD, BLOCK_PAD)
 	var delta := b - a
 	var tmin := 0.0
 	var tmax := 1.0
 	for axis in 2:
 		var origin := a[axis]
 		var dir := delta[axis]
-		var min_b := -half
-		var max_b := half
+		var min_b := center[axis] - half[axis]
+		var max_b := center[axis] + half[axis]
 		if abs(dir) < 0.0001:
 			if origin < min_b or origin > max_b:
-				return false
+				return -1.0
 			continue
 		var inv := 1.0 / dir
 		var t1 := (min_b - origin) * inv
@@ -305,8 +391,10 @@ func _segment_hits_aabb(a: Vector2, b: Vector2, half: float) -> bool:
 		tmin = max(tmin, t1)
 		tmax = min(tmax, t2)
 		if tmin > tmax:
-			return false
-	return tmax >= 0.0 and tmin <= 1.0
+			return -1.0
+	if tmax < 0.0 or tmin > 1.0:
+		return -1.0
+	return max(tmin, 0.0)
 
 
 func _pick_target() -> Node:
