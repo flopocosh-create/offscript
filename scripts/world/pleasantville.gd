@@ -57,7 +57,7 @@ func _environment() -> void:
 	environment.adjustment_enabled = true
 	environment.adjustment_saturation = 0.9
 	environment.adjustment_contrast = 1.22
-	environment.adjustment_brightness = 0.86
+	environment.adjustment_brightness = 0.94
 	env.environment = environment
 	add_child(env)
 
@@ -914,11 +914,11 @@ func _town_mat(kind: String, outlined := true) -> ShaderMaterial:
 			mat.set_shader_parameter("albedo", Color(1.0, 0.74, 0.4))
 			mat.set_shader_parameter("rim_strength", 0.15)
 			mat.set_shader_parameter("shade_floor", 0.42)
-			mat.set_shader_parameter("glow", 0.85)
+			mat.set_shader_parameter("glow", 0.46)
 		"Glow":
-			mat.set_shader_parameter("albedo", Color(1.0, 0.78, 0.46))
-			mat.set_shader_parameter("shade_floor", 0.35)
-			mat.set_shader_parameter("glow", 0.12)
+			mat.set_shader_parameter("albedo", Color(1.0, 0.72, 0.34))
+			mat.set_shader_parameter("shade_floor", 0.48)
+			mat.set_shader_parameter("glow", 1.15)
 		"Leaf":
 			mat.set_shader_parameter("albedo", Color(0.28, 0.32, 0.2))
 			mat.set_shader_parameter("shade_floor", 0.24)
