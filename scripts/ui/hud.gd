@@ -795,6 +795,8 @@ func _open_settings() -> void:
 
 
 func _score_text() -> String:
+	if Game.mode == Game.Mode.SLICE:
+		return "PLEASANTVILLE"
 	if match_ref.practice:
 		return "PRACTICE"
 	if Game.mode == Game.Mode.TEAM:

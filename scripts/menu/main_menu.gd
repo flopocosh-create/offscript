@@ -19,7 +19,7 @@ func _ready() -> void:
 	UiKit.fonts()
 	font_body = UiKit.font_body
 	font_title = UiKit.font_title
-	theme = UiKit.make_theme()
+	theme = UiKit.chrome_theme()
 	AudioDirector.play_music("music_menu")
 	_rebuild()
 
@@ -165,39 +165,35 @@ func _home_screen() -> void:
 	tag.add_theme_color_override("font_color", UiKit.CREAM)
 	add_child(tag)
 
-	var reel := TextureRect.new()
-	reel.texture = load("res://assets/ui/film_reel.png")
-	reel.anchor_left = 0.50
-	reel.anchor_top = 0.34
-	reel.offset_right = 150
-	reel.offset_bottom = 150
-	reel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	reel.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	reel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(reel)
+	var rule := TextureRect.new()
+	rule.texture = UiKit.chrome_tex("deco_rule.png")
+	rule.anchor_left = 0.58
+	rule.anchor_top = 0.24
+	rule.offset_right = 220
+	rule.offset_bottom = 28
+	rule.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rule.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(rule)
 
-	var card := TextureRect.new()
-	card.texture = load("res://assets/ui/title_card.png")
+	var card := UiKit.chrome_patch("panel_film.png", 18, 16, 18, 16)
 	card.anchor_left = 0.58
 	card.anchor_top = 0.30
 	card.offset_right = 400
 	card.offset_bottom = 500
-	card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	card.stretch_mode = TextureRect.STRETCH_SCALE
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(card)
 
 	var nav := VBoxContainer.new()
-	nav.anchor_left = 0.60
+	nav.anchor_left = 0.61
 	nav.anchor_top = 0.36
-	nav.offset_right = 320
-	nav.offset_bottom = 280
-	nav.add_theme_constant_override("separation", 8)
+	nav.offset_right = 300
+	nav.offset_bottom = 250
+	nav.add_theme_constant_override("separation", 10)
 	add_child(nav)
-	nav.add_child(UiKit.card_button("PLAY", func(): _go("play"), true))
-	nav.add_child(UiKit.card_button("HEROES", func(): _go("heroes")))
-	nav.add_child(UiKit.card_button("SETTINGS", _open_settings))
-	nav.add_child(UiKit.card_button("EXIT", func(): get_tree().quit()))
+	nav.add_child(UiKit.chrome_menu_button("PLAY", func(): _go("play"), true))
+	nav.add_child(UiKit.chrome_menu_button("HEROES", func(): _go("heroes")))
+	nav.add_child(UiKit.chrome_menu_button("SETTINGS", _open_settings))
+	nav.add_child(UiKit.chrome_menu_button("EXIT", func(): get_tree().quit()))
 
 	var kit: Dictionary = Heroes.kit(Game.hero)
 	var cast_row := HBoxContainer.new()
@@ -214,7 +210,7 @@ func _home_screen() -> void:
 	portrait.position = Vector2(8, 8)
 	ring_wrap.add_child(portrait)
 	var ring := TextureRect.new()
-	ring.texture = load("res://assets/ui/portrait_ring.png")
+	ring.texture = UiKit.chrome_tex("ring_gold.png")
 	ring.set_anchors_preset(PRESET_FULL_RECT)
 	ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ring.stretch_mode = TextureRect.STRETCH_SCALE
@@ -222,7 +218,8 @@ func _home_screen() -> void:
 	ring_wrap.add_child(ring)
 	var cast := Label.new()
 	cast.text = "NOW CASTING\n%s  ·  %s" % [Game.hero.to_upper(), str(kit.role).to_upper()]
-	UiKit.style_label(cast, 15, false, true)
+	UiKit.style_label(cast, 15, false, false)
+	cast.add_theme_color_override("font_color", UiKit.CREAM)
 	cast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cast_row.add_child(cast)
 
@@ -231,8 +228,8 @@ func _play_screen() -> void:
 	_heading("PLAY")
 	var note_plate := PanelContainer.new()
 	note_plate.position = Vector2(52, 158)
-	note_plate.custom_minimum_size = Vector2(420, 40)
-	note_plate.add_theme_stylebox_override("panel", UiKit.ink_panel())
+	note_plate.custom_minimum_size = Vector2(640, 56)
+	note_plate.add_theme_stylebox_override("panel", UiKit.chrome_panel_film())
 	add_child(note_plate)
 	var note := _label("Pick a reel. Offline matches stay on this machine.", 15, false)
 	note_plate.add_child(note)
@@ -243,13 +240,15 @@ func _play_screen() -> void:
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	add_child(grid)
+	grid.add_child(_mode_card("VERTICAL SLICE", "Walk a short Pleasantville block as Racket and fire the Tommy.", func(): Game.start_slice()))
 	grid.add_child(_mode_card("FINAL CUT  ·  6V6", "Hold the town square. First to 50.", func(): Game.start_team()))
 	grid.add_child(_mode_card("DUEL", "Pleasantville 1v1. First to 10.", func(): Game.start_duel()))
 	grid.add_child(_mode_card("NEIGHBORHOOD BRAWL", "Free-for-all on the block. First to 10.", func(): Game.start_brawl()))
 	grid.add_child(_mode_card("PRACTICE RANGE", "Targets, a moving dummy, and a wall.", func(): Game.start_range()))
 	grid.add_child(_mode_card("MULTIPLAYER", "Host or join a LAN 1v1 on port 7777.", func(): _go("multi")))
-	var back := UiKit.nav_button("BACK", func(): _go("home"))
+	var back := UiKit.chrome_menu_button("BACK", func(): _go("home"))
 	back.position = Vector2(52, 740)
+	back.custom_minimum_size = Vector2(180, 48)
 	add_child(back)
 
 
@@ -264,7 +263,7 @@ func _multi_screen() -> void:
 	var plate := PanelContainer.new()
 	plate.position = Vector2(52, 180)
 	plate.custom_minimum_size = Vector2(520, 360)
-	plate.add_theme_stylebox_override("panel", UiKit.paper_panel())
+	plate.add_theme_stylebox_override("panel", UiKit.chrome_panel_ivory())
 	add_child(plate)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 12)
@@ -274,15 +273,16 @@ func _multi_screen() -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiKit.style_label(note, 16, false, true)
 	col.add_child(note)
-	col.add_child(UiKit.paper_button("HOST", func(): Game.host_lan()))
+	col.add_child(UiKit.chrome_menu_button("HOST", func(): Game.host_lan(), true))
 	address_field = LineEdit.new()
 	address_field.text = Game.join_address
 	address_field.placeholder_text = "127.0.0.1"
 	address_field.custom_minimum_size = Vector2(280, 42)
 	col.add_child(address_field)
-	col.add_child(UiKit.paper_button("JOIN", func(): Game.join_lan(address_field.text)))
-	var back := UiKit.nav_button("BACK", func(): _go("play"))
+	col.add_child(UiKit.chrome_menu_button("JOIN", func(): Game.join_lan(address_field.text)))
+	var back := UiKit.chrome_menu_button("BACK", func(): _go("play"))
 	back.position = Vector2(52, 740)
+	back.custom_minimum_size = Vector2(180, 48)
 	add_child(back)
 
 
@@ -294,13 +294,13 @@ func _mode_card(title: String, blurb: String, callback: Callable) -> Button:
 	if font_title:
 		button.add_theme_font_override("font", font_title)
 	button.add_theme_font_size_override("font_size", 18)
-	button.add_theme_color_override("font_color", UiKit.INK)
-	button.add_theme_color_override("font_hover_color", UiKit.RED)
-	button.add_theme_color_override("font_pressed_color", UiKit.RED)
-	button.add_theme_stylebox_override("normal", UiKit.paper_panel())
-	button.add_theme_stylebox_override("hover", UiKit.paper_panel())
-	button.add_theme_stylebox_override("pressed", UiKit.paper_panel())
-	button.add_theme_stylebox_override("focus", UiKit.paper_panel())
+	button.add_theme_color_override("font_color", UiKit.CREAM)
+	button.add_theme_color_override("font_hover_color", UiKit.CREAM)
+	button.add_theme_color_override("font_pressed_color", UiKit.INK)
+	button.add_theme_stylebox_override("normal", UiKit.chrome_panel_film())
+	button.add_theme_stylebox_override("hover", UiKit.chrome_menu_gold())
+	button.add_theme_stylebox_override("pressed", UiKit.chrome_panel_ivory())
+	button.add_theme_stylebox_override("focus", UiKit.chrome_panel_film())
 	button.pressed.connect(func():
 		AudioDirector.play_ui()
 		callback.call()
@@ -314,7 +314,7 @@ func _heading(text: String) -> void:
 	title.add_theme_constant_override("outline_size", 12)
 	add_child(title)
 	var rule := TextureRect.new()
-	rule.texture = load("res://assets/ui/logo_rule.png")
+	rule.texture = UiKit.chrome_tex("deco_rule.png")
 	rule.position = Vector2(52, 128)
 	rule.size = Vector2(280, 16)
 	rule.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

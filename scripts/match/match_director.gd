@@ -4,7 +4,9 @@ const FighterScript := preload("res://scripts/combat/fighter.gd")
 const TargetScript := preload("res://scripts/combat/target_dummy.gd")
 const PleasantvilleScript := preload("res://scripts/world/pleasantville.gd")
 const RangeScript := preload("res://scripts/world/practice_range.gd")
+const SliceScript := preload("res://scripts/world/slice_street.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
+const ChromeHudScript := preload("res://scripts/ui/chrome_hud.gd")
 const Heroes := preload("res://scripts/combat/heroes.gd")
 
 const RESPAWN_TIME := 5.0
@@ -36,6 +38,7 @@ var control_owner := -1
 var control_contested := false
 var elapsed := 0.0
 var practice := false
+var slice := false
 
 var net_peer: ENetMultiplayerPeer
 var waiting_for_peer := false
@@ -45,17 +48,28 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	AudioDirector.play_music("music_match")
 	AudioDirector.play_ambience()
-	practice = Game.mode == Game.Mode.RANGE
-	world = RangeScript.new() if practice else PleasantvilleScript.new()
+	slice = Game.mode == Game.Mode.SLICE
+	practice = Game.mode == Game.Mode.RANGE or slice
+	if slice:
+		world = SliceScript.new()
+	elif practice:
+		world = RangeScript.new()
+	else:
+		world = PleasantvilleScript.new()
 	world.name = "World"
 	add_child(world)
 	world.build()
 	if not practice:
 		_spawn_pickups()
-	hud = HudScript.new()
+	# Prototype matches keep the combat HUD. The slice uses the cut chrome HUD.
+	hud = ChromeHudScript.new() if slice else HudScript.new()
 	hud.match_ref = self
 	add_child(hud)
 	match Game.mode:
+		Game.Mode.SLICE:
+			free_for_all = true
+			score_to_win = 999
+			_start_slice()
 		Game.Mode.RANGE:
 			free_for_all = true
 			score_to_win = 999
@@ -84,6 +98,15 @@ func _ready() -> void:
 func _start_range() -> void:
 	local_player = _spawn_fighter(Game.hero.to_upper(), Game.hero, 0, true, false, world.spawn_points[0], 0.0)
 	status_text = "PRACTICE RANGE  ·  %s" % Game.hero.to_upper()
+	for spot in world.target_spots:
+		_spawn_target(spot.name, spot.at, spot.move)
+
+
+func _start_slice() -> void:
+	Game.hero = "Racket"
+	# Spawn faces down the block, toward the arch.
+	local_player = _spawn_fighter("RACKET", "Racket", 0, true, false, world.spawn_points[0], 0.0)
+	status_text = "PLEASANTVILLE  ·  RACKET  ·  TOMMY"
 	for spot in world.target_spots:
 		_spawn_target(spot.name, spot.at, spot.move)
 

@@ -9,6 +9,7 @@ Nothing here has been published to Steam.
 ## What you can play
 
 - Main menu, hero select, settings, pause, scoreboard, and a result screen
+- Vertical slice from PLAY: a short Pleasantville block, Racket, and the Tommy
 - Practice range with stationary targets, a moving target, a wall that blocks shots, stairs, a slope, a moving lift, and breakable props
 - Duel, neighborhood brawl, and offline 6v6 Final Cut, where a team scores by holding the town square
 - Hitscan weapons, headshots, reload, abilities, health pickups, eliminations, and respawns

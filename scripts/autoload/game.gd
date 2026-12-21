@@ -1,6 +1,6 @@
 extends Node
 
-enum Mode { DUEL, BRAWL, HOST, CLIENT, RANGE, TEAM }
+enum Mode { DUEL, BRAWL, HOST, CLIENT, RANGE, TEAM, SLICE }
 
 var mode: Mode = Mode.DUEL
 var join_address := "127.0.0.1"
@@ -10,6 +10,13 @@ var hero := "Racket"
 
 func start_range() -> void:
 	mode = Mode.RANGE
+	get_tree().change_scene_to_file("res://scenes/match.tscn")
+
+
+func start_slice() -> void:
+	# One hero and one gun. Racket carries the Tommy.
+	hero = "Racket"
+	mode = Mode.SLICE
 	get_tree().change_scene_to_file("res://scenes/match.tscn")
 
 

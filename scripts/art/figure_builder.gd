@@ -183,6 +183,9 @@ static func add_viewmodel(camera: Camera3D, gun_name: String) -> Node3D:
 	camera.add_child(gun)
 	var hero_name := _hero_from_camera(camera)
 	var path := _viewmodel_path(hero_name, gun_name)
+	# Racket's gun is the Tommy. Do not present another hero's viewmodel as his.
+	if hero_name == "Racket":
+		path = "res://assets/models/view_tommy.glb"
 	if ResourceLoader.exists(path):
 		var model := instance_model(path)
 		model.name = "Weapon"
