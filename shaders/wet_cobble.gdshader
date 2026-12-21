@@ -34,7 +34,7 @@ void fragment() {
 	float stone_top = smoothstep(0.26, 0.6, grit);
 	float mortar = 1.0 - stone_top;
 	float glint = smoothstep(0.46, 0.78, grit);
-	ALBEDO = stone * mix(0.92, 0.64, wetness) * vec3(0.62, 0.64, 0.7);
+	ALBEDO = stone * mix(0.92, 0.64, wetness) * vec3(0.7, 0.66, 0.62);
 	ALBEDO *= mix(1.0, 0.42, mortar * wetness);
 	ROUGHNESS = mix(0.38, 0.025, wetness);
 	METALLIC = 0.14;
@@ -47,6 +47,8 @@ void fragment() {
 	pool += _pool(world_pos.xz, vec2(-4.15, 12.5), 2.4);
 	pool += _pool(world_pos.xz, vec2(4.15, 6.2), 2.4);
 	pool += _pool(world_pos.xz, vec2(-4.15, 6.2), 2.4);
+	pool += _pool(world_pos.xz, vec2(4.15, 0.0), 2.4);
+	pool += _pool(world_pos.xz, vec2(-4.15, 0.0), 2.4);
 	pool += _pool(world_pos.xz, vec2(4.15, -6.2), 2.4);
 	pool += _pool(world_pos.xz, vec2(-4.15, -6.2), 2.4);
 	pool += _pool(world_pos.xz, vec2(4.15, -18.0), 2.4);
@@ -68,6 +70,8 @@ void fragment() {
 	lamp += _streak(world_pos.xz, vec2(-3.4, 12.5), 0.07, 16.0);
 	lamp += _streak(world_pos.xz, vec2(3.4, 6.2), 0.07, 16.0);
 	lamp += _streak(world_pos.xz, vec2(-3.4, 6.2), 0.07, 16.0);
+	lamp += _streak(world_pos.xz, vec2(3.4, 0.0), 0.07, 16.0);
+	lamp += _streak(world_pos.xz, vec2(-3.4, 0.0), 0.07, 16.0);
 	lamp += _streak(world_pos.xz, vec2(3.4, -6.2), 0.07, 16.0);
 	lamp += _streak(world_pos.xz, vec2(-3.4, -6.2), 0.07, 16.0);
 	lamp += _streak(world_pos.xz, vec2(3.4, -12.5), 0.07, 16.0);

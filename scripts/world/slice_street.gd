@@ -119,6 +119,10 @@ func _street() -> void:
 	# short of the walls and left a bare band in a close street view.
 	_sidewalk(Vector3(-10.15, 0.045, 0), Vector2(6.5, 40.0))
 	_sidewalk(Vector3(10.15, 0.045, 0), Vector2(6.5, 40.0))
+	# A raised curb separates the wet lane from the walk. Without it the spawn
+	# view reads as two flat strips meeting at a seam.
+	_curb(Vector3(-7.05, 0.07, 0))
+	_curb(Vector3(7.05, 0.07, 0))
 
 
 func _sidewalk(at: Vector3, size: Vector2) -> void:
@@ -134,6 +138,20 @@ func _sidewalk(at: Vector3, size: Vector2) -> void:
 	walk.material_override = mat
 	walk.position = at
 	add_child(walk)
+
+
+func _curb(at: Vector3) -> void:
+	var curb := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.28, 0.12, 40.0)
+	curb.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.28, 0.26, 0.24)
+	mat.roughness = 0.86
+	mat.metallic = 0.0
+	curb.material_override = mat
+	curb.position = at
+	add_child(curb)
 
 
 
@@ -183,6 +201,10 @@ func _place_block() -> void:
 	_prop("res://assets/models/tree_tripo.glb", Vector3(8.6, 0, -15.4), 5.2, -30.0)
 	_prop("res://assets/models/bench_tripo.glb", Vector3(-7.4, 0, 8.2), 1.05, 90.0)
 	_prop("res://assets/models/bench_tripo.glb", Vector3(-7.4, 0, 4.0), 1.05, 90.0)
+	# Near walks were empty in the spawn frame. Keep these off the lane and the sidestep.
+	_prop("res://assets/models/bench_tripo.glb", Vector3(-7.55, 0, 14.4), 1.05, 90.0)
+	_prop("res://assets/models/barrel_tripo.glb", Vector3(7.35, 0, 14.6), 1.0, -16.0)
+	_prop("res://assets/models/crate_tripo.glb", Vector3(7.15, 0, 15.4), 0.82, 18.0)
 	_prop("res://assets/models/cart_tripo.glb", Vector3(7.5, 0, 12.4), 1.7, -12.0)
 	_prop("res://assets/models/cart_tripo.glb", Vector3(7.6, 0, 3.4), 1.6, -20.0)
 	# Keep the cart off the shop front so a sidewalk facade view stays open.
@@ -339,8 +361,8 @@ func _local_aabb(root: Node3D) -> AABB:
 func _lamp_light(at: Vector3, cast_shadow: bool) -> void:
 	var lamp := OmniLight3D.new()
 	lamp.position = at
-	lamp.light_color = Color(1.0, 0.8, 0.5)
-	lamp.light_energy = 5.2
+	lamp.light_color = Color(1.0, 0.74, 0.4)
+	lamp.light_energy = 5.8
 	lamp.omni_range = 14.5
 	lamp.omni_attenuation = 1.15
 	# One shadowed lamp keeps the night readable. Extra shadows drop the software renderer.

@@ -952,6 +952,11 @@ func _fire() -> void:
 	if ult_left > 0.0:
 		kick_p *= 0.55
 		kick_y *= 0.55
+	# The slice fire frame looks down the block. Full match climb walks the
+	# camera into the sky and hides the street the shot is meant to show.
+	if Game.mode == Game.Mode.SLICE:
+		kick_p *= 0.38
+		kick_y *= 0.45
 	var pitched := pitch
 	pitch = clamp(pitch + kick_p, deg_to_rad(-85.0), deg_to_rad(85.0))
 	yaw += kick_y

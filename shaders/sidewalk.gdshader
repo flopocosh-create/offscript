@@ -15,8 +15,8 @@ void fragment() {
 	// World metres keep the concrete grain the same size along the walk.
 	vec3 grain = texture(albedo_tex, world_pos.xz * uv_scale).rgb;
 	grain = clamp((grain - vec3(0.5)) * contrast + vec3(0.5), vec3(0.0), vec3(1.0));
-	// Keep the walk cooler than the old flat tan so the grain reads at night.
-	ALBEDO = grain * vec3(0.70, 0.68, 0.64);
+	// Night concrete. Lamp light still warms the walk, but the unlit grain stays darker than the old tan wash.
+	ALBEDO = grain * vec3(0.38, 0.36, 0.34);
 	ROUGHNESS = 0.9;
 	METALLIC = 0.0;
 }
