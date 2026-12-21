@@ -533,18 +533,22 @@ static func _dossier(hero_name: String, category: String) -> Control:
 static func _ability_row(key: String, ability_name: String) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	row.custom_minimum_size = Vector2(0, 92)
+	row.custom_minimum_size = Vector2(0, 104)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 
 	var icon := TextureRect.new()
 	icon.texture = UiKit.ability_icon(ability_name)
-	icon.custom_minimum_size = Vector2(52, 52)
+	# Imported badges are 96px. The old 52px slot collapsed the shoe, ledger, and car.
+	icon.custom_minimum_size = Vector2(80, 80)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	row.add_child(icon)
 
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override("separation", 0)
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	text.add_theme_constant_override("separation", 2)
 	row.add_child(text)
 
 	var title := Label.new()
