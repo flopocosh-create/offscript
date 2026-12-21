@@ -23,6 +23,9 @@ var pause_panel: PanelContainer
 var result_panel: PanelContainer
 var grain: ColorRect
 var crosshair: Control
+var cross_arms: Array[ColorRect] = []
+var cross_bases: Array[Vector2] = []
+var crosshair_gap := 0.0
 var font_body: Font
 var font_title: Font
 
@@ -123,6 +126,8 @@ func _cross_arm(pos: Vector2, size: Vector2, color: Color) -> void:
 	arm.size = size
 	arm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	crosshair.add_child(arm)
+	cross_arms.append(arm)
+	cross_bases.append(pos)
 
 
 func _bar(from: Vector2, to: Vector2, color: Color) -> ColorRect:
@@ -154,6 +159,8 @@ func _process(_delta: float) -> void:
 	toast_label.text = match_ref.toast_text if match_ref.toast_left > 0.0 else ""
 	hurt.color.a = 0.32 if match_ref.hurt_marker > 0.0 else 0.0
 	hit_label.text = "HEADLINE" if match_ref.hit_marker > 0.0 and match_ref.hit_was_head else ("HIT" if match_ref.hit_marker > 0.0 else "")
+	hit_label.modulate = Color(1, 1, 1, 1) if match_ref.hit_marker > 0.0 else Color(1, 1, 1, 0)
+	hit_label.visible = match_ref.hit_marker > 0.0
 	var mins := int(match_ref.elapsed) / 60
 	var secs := int(match_ref.elapsed) % 60
 	timer_label.text = "%d:%02d" % [mins, secs]
@@ -181,8 +188,28 @@ func _process(_delta: float) -> void:
 	var kick := 0.0
 	if player.get("gun_kick") != null:
 		kick = float(player.gun_kick)
-	crosshair.scale = Vector2.ONE * (1.0 + kick * 0.55)
-	crosshair.rotation = kick * 0.08
+	var planar := Vector2(player.velocity.x, player.velocity.z).length()
+	var pace: float = max(float(player.WALK_SPEED), 0.1)
+	var gap := clampf(planar / pace, 0.0, 1.0) * 12.0
+	if not player.is_on_floor():
+		gap += 5.0
+	gap += kick * 5.0
+	crosshair_gap = gap
+	_place_crosshair(gap)
+	crosshair.scale = Vector2.ONE
+	crosshair.rotation = 0.0
+
+
+func _place_crosshair(gap: float) -> void:
+	if cross_arms.size() < 8:
+		return
+	# Arms 0/4 are left, 1/5 right, 2/6 up, 3/7 down. The center stays open.
+	var shift := [
+		Vector2(-gap, 0), Vector2(gap, 0), Vector2(0, -gap), Vector2(0, gap),
+		Vector2(-gap, 0), Vector2(gap, 0), Vector2(0, -gap), Vector2(0, gap),
+	]
+	for i in 8:
+		cross_arms[i].position = cross_bases[i] + shift[i]
 
 
 func show_intro(text: String) -> void:

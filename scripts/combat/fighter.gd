@@ -82,7 +82,16 @@ var was_on_floor := true
 var look_delta := Vector2.ZERO
 var sway := Vector2.ZERO
 var move_sway := Vector2.ZERO
+var gun_inertia := Vector2.ZERO
+var gun_inertia_vel := Vector2.ZERO
 var gun_kick := 0.0
+var recoil_pitch_vel := 0.0
+var recoil_yaw_vel := 0.0
+var shake_pitch := 0.0
+var shake_yaw := 0.0
+var shake_pitch_vel := 0.0
+var shake_yaw_vel := 0.0
+var fov_shown := -1.0
 var hose := Vector3.ONE
 var hose_target := Vector3.ONE
 var last_attacker: Node = null
@@ -104,6 +113,10 @@ const BodyFall := preload("res://scripts/combat/part_ragdoll.gd")
 const RECOIL_PITCH := [1.45, 1.7, 1.95, 2.15, 2.0, 1.8, 1.55, 1.45, 1.7, 1.9, 1.75, 1.5]
 const RECOIL_YAW := [0.0, 0.28, -0.34, 0.4, -0.26, 0.22, -0.38, 0.3, -0.2, 0.28, -0.32, 0.14]
 const RECOVER_DEG := 8.4
+const RECOIL_SPRING := 78.0
+const RECOIL_DAMP := 16.4
+const SHAKE_SPRING := 92.0
+const SHAKE_DAMP := 15.5
 
 
 func setup(p_name: String, p_team: int, local_player: bool, bot: bool, host: Node, p_hero := "Racket") -> void:
@@ -185,6 +198,7 @@ func _build_visuals() -> void:
 		camera = Camera3D.new()
 		camera.current = true
 		camera.fov = Settings.fov
+		fov_shown = Settings.fov
 		camera.near = 0.04
 		head_pivot.add_child(camera)
 		view_gun = FigureBuilder.add_viewmodel(camera, str(kit.gun))
@@ -243,6 +257,7 @@ func _process(delta: float) -> void:
 		# fighter must still drop the muzzle flash before reload tips the gun up.
 		muzzle_left = max(0.0, muzzle_left - delta)
 		_apply_look(delta)
+		_update_view_feel(delta)
 		_update_muzzle_flash()
 
 
@@ -271,8 +286,9 @@ func _physics_process(delta: float) -> void:
 	_combat()
 	_footsteps(delta)
 	_animate_presentation(delta)
-	if camera != null:
+	if camera != null and not Settings.fov_motion:
 		camera.fov = Settings.fov
+		fov_shown = Settings.fov
 
 
 func _tick_timers(delta: float) -> void:
@@ -308,17 +324,10 @@ func _tick_timers(delta: float) -> void:
 	hose = hose.lerp(hose_target, clamp(delta * 11.0, 0.0, 1.0))
 	hose_target = hose_target.lerp(Vector3.ONE, clamp(delta * 8.0, 0.0, 1.0))
 	# Recover the camera kick after the burst so the spray stays readable.
-	# A short tap still settles gently. A climbed burst comes back faster,
-	# otherwise the crosshair stays above the target after the pattern resets.
+	# The return is a spring, so a tap settles and a climbed burst still comes
+	# back without leaving the crosshair above the target.
 	if not want_fire:
-		var leftover: float = abs(rad_to_deg(recoil_pitch)) + abs(rad_to_deg(recoil_yaw))
-		var recover := deg_to_rad(RECOVER_DEG + leftover * 1.45) * delta
-		var pitch_back: float = min(abs(recoil_pitch), recover)
-		pitch -= sign(recoil_pitch) * pitch_back
-		recoil_pitch -= sign(recoil_pitch) * pitch_back
-		var yaw_back: float = min(abs(recoil_yaw), recover * 0.65)
-		yaw -= sign(recoil_yaw) * yaw_back
-		recoil_yaw -= sign(recoil_yaw) * yaw_back
+		_spring_recoil(delta)
 	if shot_reset <= 0.0:
 		shot_index = 0
 	if alive and combat_left <= 0.0 and health < MAX_HEALTH:
@@ -650,6 +659,7 @@ func _move(delta: float) -> void:
 	if not was_on_floor and is_on_floor():
 		if is_local_player:
 			AudioDirector.play("land", randf_range(0.94, 1.06))
+			_add_shake(0.045, 0.012)
 		_hose(Vector3(1.2, 0.72, 1.2))
 	was_on_floor = is_on_floor()
 	if figure != null:
@@ -755,6 +765,78 @@ func _keep_camera_under_ceiling() -> void:
 		head_pivot.position.y = maxf(allowed, 0.72)
 
 
+func _spring_recoil(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var prev_pitch := recoil_pitch
+	var prev_yaw := recoil_yaw
+	recoil_pitch_vel += (-RECOIL_SPRING * recoil_pitch - RECOIL_DAMP * recoil_pitch_vel) * delta
+	recoil_yaw_vel += (-RECOIL_SPRING * recoil_yaw - RECOIL_DAMP * recoil_yaw_vel) * delta
+	recoil_pitch += recoil_pitch_vel * delta
+	recoil_yaw += recoil_yaw_vel * delta
+	if abs(recoil_pitch) < deg_to_rad(0.02) and abs(recoil_pitch_vel) < deg_to_rad(0.8):
+		recoil_pitch = 0.0
+		recoil_pitch_vel = 0.0
+	if abs(recoil_yaw) < deg_to_rad(0.02) and abs(recoil_yaw_vel) < deg_to_rad(0.8):
+		recoil_yaw = 0.0
+		recoil_yaw_vel = 0.0
+	pitch = clamp(pitch + (recoil_pitch - prev_pitch), deg_to_rad(-85.0), deg_to_rad(85.0))
+	yaw += recoil_yaw - prev_yaw
+
+
+func _spring_inertia(delta: float, side_speed: float, forward_speed: float, look_now: Vector2) -> void:
+	if delta <= 0.0:
+		return
+	delta = minf(delta, 0.05)
+	var pace: float = max(WALK_SPEED, 0.1)
+	var goal := Vector2(
+		clampf(-look_now.x * 0.0024 - side_speed / pace * 0.022, -0.05, 0.05),
+		clampf(look_now.y * 0.0020 + forward_speed / pace * 0.014, -0.04, 0.04)
+	)
+	gun_inertia_vel += ((goal - gun_inertia) * 46.0 - gun_inertia_vel * 12.0) * delta
+	gun_inertia += gun_inertia_vel * delta
+	gun_inertia.x = clampf(gun_inertia.x, -0.045, 0.045)
+	gun_inertia.y = clampf(gun_inertia.y, -0.035, 0.035)
+
+
+func _add_shake(pitch_kick: float, yaw_kick: float) -> void:
+	if not is_local_player or not Settings.camera_shake:
+		return
+	shake_pitch_vel += pitch_kick
+	shake_yaw_vel += yaw_kick
+
+
+func _update_view_feel(delta: float) -> void:
+	if camera == null or delta <= 0.0:
+		return
+	# A long render frame must not throw the view. Physics stays on the 60 Hz tick.
+	delta = minf(delta, 0.05)
+	if Settings.camera_shake:
+		shake_pitch_vel += (-SHAKE_SPRING * shake_pitch - SHAKE_DAMP * shake_pitch_vel) * delta
+		shake_yaw_vel += (-SHAKE_SPRING * shake_yaw - SHAKE_DAMP * shake_yaw_vel) * delta
+		shake_pitch = clampf(shake_pitch + shake_pitch_vel * delta, -0.03, 0.03)
+		shake_yaw = clampf(shake_yaw + shake_yaw_vel * delta, -0.02, 0.02)
+	else:
+		shake_pitch = 0.0
+		shake_yaw = 0.0
+		shake_pitch_vel = 0.0
+		shake_yaw_vel = 0.0
+	camera.rotation = Vector3(shake_pitch, shake_yaw, 0.0)
+	var target := Settings.fov
+	if Settings.fov_motion:
+		target += gun_kick * 1.4
+		if dash_left > 0.0 or getaway_left > 0.0:
+			target += 5.0
+		target = clampf(target, 70.0, 110.0)
+		if fov_shown < 0.0:
+			fov_shown = camera.fov
+		fov_shown = lerpf(fov_shown, target, 1.0 - exp(-9.0 * delta))
+		camera.fov = fov_shown
+	else:
+		fov_shown = Settings.fov
+		camera.fov = Settings.fov
+
+
 func _apply_look(delta: float) -> void:
 	rotation.y = yaw
 	if is_local_player:
@@ -770,6 +852,7 @@ func _apply_look(delta: float) -> void:
 			clampf(look_delta.y * 0.01, -1.0, 1.0)
 		)
 		sway = sway.lerp(sway_goal, clamp(delta * 9.0, 0.0, 1.0))
+		var look_now := look_delta
 		look_delta = look_delta.lerp(Vector2.ZERO, clamp(delta * 8.0, 0.0, 1.0))
 		var basis_yaw := Basis(Vector3.UP, yaw)
 		var side_speed := velocity.dot(basis_yaw.x)
@@ -782,18 +865,19 @@ func _apply_look(delta: float) -> void:
 		if not is_on_floor():
 			move_goal *= 1.15
 		move_sway = move_sway.lerp(move_goal, clamp(delta * 8.5, 0.0, 1.0))
+		_spring_inertia(delta, side_speed, forward_speed, look_now)
 		var reload_t := 0.0
 		if reloading > 0.0:
 			reload_t = sin((1.0 - reloading / max(RELOAD_TIME, 0.01)) * PI)
 		var reload_dip := reload_t * 0.22
 		view_gun.position = Vector3(
-			0.22 + sway.x * 0.045 + move_sway.x * 0.075,
-			-0.18 - gun_kick * 0.035 - reload_dip + bob + sway.y * 0.03 - abs(move_sway.x) * 0.02 + move_sway.y * 0.018,
+			0.22 + sway.x * 0.045 + move_sway.x * 0.075 + gun_inertia.x,
+			-0.18 - gun_kick * 0.035 - reload_dip + bob + sway.y * 0.03 - abs(move_sway.x) * 0.02 + move_sway.y * 0.018 + gun_inertia.y,
 			-0.38 + gun_kick * 0.07 - move_sway.y * 0.03
 		)
 		view_gun.rotation_degrees = Vector3(
-			4.0 + gun_kick * 11.0 + reload_t * 62.0 + sway.y * 6.0 + move_sway.y * 5.0,
-			18.0 + sway.x * 14.0 + move_sway.x * 11.0,
+			4.0 + gun_kick * 11.0 + reload_t * 62.0 + sway.y * 6.0 + move_sway.y * 5.0 + gun_inertia.y * 40.0,
+			18.0 + sway.x * 14.0 + move_sway.x * 11.0 + gun_inertia.x * 55.0,
 			-4.0 + gun_kick * 3.2 + reload_t * 18.0 + sway.x * 8.0 + move_sway.x * 9.0
 		)
 		view_gun.scale = Vector3(hose.x, hose.y, hose.z)
@@ -845,6 +929,7 @@ func _fire() -> void:
 	var base_dir := aim_direction()
 	recoil = min(1.5, recoil + 0.32)
 	gun_kick = min(1.6, gun_kick + 0.55)
+	_add_shake(0.16, 0.045 if shot_index % 2 == 0 else -0.045)
 	var kick_i := shot_index % RECOIL_PITCH.size()
 	var kick_p := deg_to_rad(RECOIL_PITCH[kick_i])
 	var kick_y := deg_to_rad(RECOIL_YAW[kick_i])
@@ -1103,6 +1188,14 @@ func respawn_at(at: Vector3, face_yaw: float) -> void:
 	dash_resist = 0.0
 	recoil_pitch = 0.0
 	recoil_yaw = 0.0
+	recoil_pitch_vel = 0.0
+	recoil_yaw_vel = 0.0
+	shake_pitch = 0.0
+	shake_yaw = 0.0
+	shake_pitch_vel = 0.0
+	shake_yaw_vel = 0.0
+	gun_inertia = Vector2.ZERO
+	gun_inertia_vel = Vector2.ZERO
 	protect_left = RESPAWN_PROTECT
 	shot_index = 0
 	reloading = 0.0
@@ -1113,6 +1206,8 @@ func respawn_at(at: Vector3, face_yaw: float) -> void:
 	gun_kick = 0.0
 	sway = Vector2.ZERO
 	move_sway = Vector2.ZERO
+	gun_inertia = Vector2.ZERO
+	gun_inertia_vel = Vector2.ZERO
 	if figure != null:
 		figure.scale = Vector3.ONE
 		figure.visible = not is_local_player

@@ -3,7 +3,7 @@ extends PanelContainer
 signal closed
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(540, 560)
+	custom_minimum_size = Vector2(540, 640)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.9, 0.87, 0.78, 0.97)
 	style.border_color = Color(0.06, 0.06, 0.06)
@@ -40,6 +40,8 @@ func _build() -> void:
 	_check(col, "Invert vertical look", Settings.invert_y, func(v): Settings.invert_y = v)
 	_check(col, "Film grain", Settings.film_grain, func(v): Settings.film_grain = v)
 	_check(col, "Show frame rate", Settings.show_fps, func(v): Settings.show_fps = v)
+	_check(col, "Camera shake", Settings.camera_shake, func(v): Settings.camera_shake = v)
+	_check(col, "FOV motion", Settings.fov_motion, func(v): Settings.fov_motion = v)
 
 	var close := Button.new()
 	close.text = "APPLY AND CLOSE"
