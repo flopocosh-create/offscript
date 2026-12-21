@@ -199,6 +199,15 @@ static func chrome_button_ivory() -> StyleBoxTexture:
 	return chrome_nine("button_ivory_0.png", 12, 10, 12, 10, Vector4(10, 4, 10, 4))
 
 
+static func chrome_menu_gold() -> StyleBoxTexture:
+	# Keep the end ornaments inside the corners so a wide menu button does not smear them.
+	return chrome_nine("button_gold_0.png", 20, 12, 18, 12, Vector4(28, 8, 22, 8))
+
+
+static func chrome_menu_ivory() -> StyleBoxTexture:
+	return chrome_nine("button_ivory_0.png", 20, 12, 18, 12, Vector4(28, 8, 22, 8))
+
+
 static func slot_frame(slot_name: String) -> AtlasTexture:
 	if slot_regions.is_empty():
 		var file := FileAccess.open(CHROME + "atlas_slots.json", FileAccess.READ)
@@ -247,7 +256,57 @@ static func chrome_theme() -> Theme:
 	theme.set_stylebox("background", "ProgressBar", track)
 	theme.set_stylebox("fill", "ProgressBar", fill)
 	theme.set_color("font_color", "ProgressBar", CREAM)
+
+	var line := chrome_panel_ivory()
+	line.content_margin_left = 12
+	line.content_margin_right = 12
+	line.content_margin_top = 8
+	line.content_margin_bottom = 8
+	theme.set_stylebox("normal", "LineEdit", line)
+	theme.set_stylebox("focus", "LineEdit", line)
+	theme.set_color("font_color", "LineEdit", INK)
+	theme.set_color("font_placeholder_color", "LineEdit", Color(0.35, 0.28, 0.18))
+	theme.set_color("caret_color", "LineEdit", RED)
+	if font_body:
+		theme.set_font("font", "LineEdit", font_body)
 	return theme
+
+
+static func chrome_patch(name: String, left: int, top: int, right: int, bottom: int) -> NinePatchRect:
+	var patch := NinePatchRect.new()
+	patch.texture = chrome_tex(name)
+	patch.patch_margin_left = left
+	patch.patch_margin_top = top
+	patch.patch_margin_right = right
+	patch.patch_margin_bottom = bottom
+	patch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return patch
+
+
+static func chrome_menu_button(text: String, callback: Callable, emphasis: bool = false) -> Button:
+	fonts()
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(300, 52 if emphasis else 46)
+	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.focus_mode = Control.FOCUS_NONE
+	if font_title:
+		button.add_theme_font_override("font", font_title)
+	button.add_theme_font_size_override("font_size", 28 if emphasis else 22)
+	button.add_theme_color_override("font_color", CREAM if emphasis else INK)
+	button.add_theme_color_override("font_hover_color", CREAM)
+	button.add_theme_color_override("font_pressed_color", INK)
+	button.add_theme_color_override("font_focus_color", CREAM if emphasis else INK)
+	var idle := chrome_menu_gold() if emphasis else chrome_menu_ivory()
+	button.add_theme_stylebox_override("normal", idle)
+	button.add_theme_stylebox_override("hover", chrome_menu_gold())
+	button.add_theme_stylebox_override("pressed", chrome_menu_ivory())
+	button.add_theme_stylebox_override("focus", idle)
+	button.pressed.connect(func():
+		AudioDirector.play_ui()
+		callback.call()
+	)
+	return button
 
 
 static func make_theme() -> Theme:

@@ -123,10 +123,9 @@ static func _header(menu: Control, category: String) -> Control:
 		var label := str(pair[0])
 		tabs.add_child(_tab(menu, label, label == category))
 
-	var back := UiKit.nav_button("BACK", func(): menu._go("home"))
-	back.custom_minimum_size = Vector2(128, 44)
+	var back := UiKit.chrome_menu_button("BACK", func(): menu._go("home"))
+	back.custom_minimum_size = Vector2(148, 44)
 	back.add_theme_font_size_override("font_size", 20)
-	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(back)
 	return row
 
@@ -134,18 +133,18 @@ static func _header(menu: Control, category: String) -> Control:
 static func _tab(menu: Control, label: String, active: bool) -> Button:
 	var button := Button.new()
 	button.text = label
-	button.custom_minimum_size = Vector2(148, 42)
+	button.custom_minimum_size = Vector2(168, 46)
 	button.focus_mode = Control.FOCUS_NONE
 	if menu.font_title:
 		button.add_theme_font_override("font", menu.font_title)
 	button.add_theme_font_size_override("font_size", 18)
 	button.add_theme_color_override("font_color", UiKit.CREAM if active else UiKit.INK)
 	button.add_theme_color_override("font_hover_color", UiKit.CREAM)
-	button.add_theme_color_override("font_pressed_color", UiKit.CREAM)
-	var style := UiKit.ink_panel() if active else UiKit.paper_panel()
+	button.add_theme_color_override("font_pressed_color", UiKit.INK)
+	var style := UiKit.chrome_menu_gold() if active else UiKit.chrome_menu_ivory()
 	button.add_theme_stylebox_override("normal", style)
-	button.add_theme_stylebox_override("hover", UiKit.ink_panel())
-	button.add_theme_stylebox_override("pressed", UiKit.ink_panel())
+	button.add_theme_stylebox_override("hover", UiKit.chrome_menu_gold())
+	button.add_theme_stylebox_override("pressed", UiKit.chrome_menu_ivory())
 	button.add_theme_stylebox_override("focus", style)
 	button.pressed.connect(func():
 		AudioDirector.play_ui()
@@ -161,7 +160,7 @@ static func _roster(menu: Control, category: String) -> Control:
 	var plate := PanelContainer.new()
 	plate.custom_minimum_size = Vector2(_roster_width(category), 0)
 	plate.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	plate.add_theme_stylebox_override("panel", UiKit.ink_panel())
+	plate.add_theme_stylebox_override("panel", UiKit.chrome_panel_film())
 
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
@@ -216,21 +215,19 @@ static func _card(menu: Control, hero_name: String) -> Button:
 	button.add_theme_stylebox_override("pressed", empty)
 	button.add_theme_stylebox_override("focus", empty)
 
-	var frame := TextureRect.new()
-	frame.texture = load("res://assets/ui/ornate_frame_hot.png" if selected else "res://assets/ui/ornate_frame.png")
+	var frame := UiKit.chrome_patch("frame_rect.png", 18, 16, 18, 16)
 	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
-	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	frame.stretch_mode = TextureRect.STRETCH_SCALE
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if selected:
+		frame.modulate = Color(1.22, 1.06, 0.7)
 	button.add_child(frame)
 
 	var portrait := TextureRect.new()
 	portrait.texture = UiKit.roster_portrait(hero_name)
 	portrait.set_anchors_preset(Control.PRESET_FULL_RECT)
-	portrait.offset_left = 14
-	portrait.offset_top = 14
-	portrait.offset_right = -14
-	portrait.offset_bottom = -40
+	portrait.offset_left = 16
+	portrait.offset_top = 16
+	portrait.offset_right = -16
+	portrait.offset_bottom = -42
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -243,7 +240,7 @@ static func _card(menu: Control, hero_name: String) -> Button:
 	name.offset_top = -34
 	name.offset_bottom = -8
 	UiKit.style_label(name, 14, false, false)
-	name.add_theme_color_override("font_color", UiKit.CREAM if selected else Color(0.9, 0.84, 0.7))
+	name.add_theme_color_override("font_color", UiKit.BRASS if selected else UiKit.CREAM)
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(name)
 
@@ -259,7 +256,7 @@ static func _preview(hero_name: String) -> Control:
 	var stage := PanelContainer.new()
 	stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stage.add_theme_stylebox_override("panel", UiKit.ink_panel())
+	stage.add_theme_stylebox_override("panel", UiKit.chrome_panel_film())
 
 	var stack := Control.new()
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -491,7 +488,7 @@ static func _dossier(hero_name: String, category: String) -> Control:
 	var plate := PanelContainer.new()
 	plate.custom_minimum_size = Vector2(470, 0)
 	plate.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	plate.add_theme_stylebox_override("panel", UiKit.paper_panel())
+	plate.add_theme_stylebox_override("panel", UiKit.chrome_panel_ivory())
 
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
@@ -536,14 +533,31 @@ static func _ability_row(key: String, ability_name: String) -> Control:
 	row.custom_minimum_size = Vector2(0, 104)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 
+	var slot := Control.new()
+	slot.custom_minimum_size = Vector2(88, 88)
+	slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var frames := {"Q": "slot_wing", "E": "slot_slash", "SHIFT": "slot_shield", "F": "slot_bolt"}
+	var frame := TextureRect.new()
+	frame.texture = UiKit.slot_frame(str(frames.get(key, "slot_bolt")))
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(frame)
 	var icon := TextureRect.new()
 	icon.texture = UiKit.ability_icon(ability_name)
 	# Imported badges are 96px. The old 52px slot collapsed the shoe, ledger, and car.
-	icon.custom_minimum_size = Vector2(80, 80)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	icon.offset_left = 16
+	icon.offset_top = 14
+	icon.offset_right = -16
+	icon.offset_bottom = -16
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	row.add_child(icon)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(icon)
+	row.add_child(slot)
 
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
