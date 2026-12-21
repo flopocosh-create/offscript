@@ -1379,7 +1379,13 @@ func _update_muzzle_flash() -> void:
 	if flash == null:
 		return
 	# Reload tips the barrel into the camera. Never leave a flash card on screen.
-	flash.visible = muzzle_left > 0.0 and reloading <= 0.0 and alive
+	var show := muzzle_left > 0.0 and reloading <= 0.0 and alive
+	flash.visible = show
+	if flash is Sprite3D:
+		var sprite := flash as Sprite3D
+		var tint := sprite.modulate
+		tint.a = 1.0 if show else 0.0
+		sprite.modulate = tint
 
 
 func _footsteps(delta: float) -> void:

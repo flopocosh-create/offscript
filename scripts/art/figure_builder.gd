@@ -39,6 +39,35 @@ static func material_for(kind: String, outlined := true) -> ShaderMaterial:
 		"Trim":
 			mat.set_shader_parameter("albedo", Color(0.07, 0.07, 0.07))
 			mat.set_shader_parameter("shade_floor", 0.18)
+		"SkinWarm":
+			mat.set_shader_parameter("albedo", Color(0.86, 0.70, 0.54))
+		"Ink", "Hair", "Boot", "Sock":
+			mat.set_shader_parameter("albedo", Color(0.05, 0.045, 0.04))
+			mat.set_shader_parameter("shade_floor", 0.16)
+		"EyeWhite", "Tooth", "Glove", "Stripe", "Nurse":
+			mat.set_shader_parameter("albedo", Color(0.95, 0.93, 0.86))
+		"Shirt", "Cream", "PatchCloth", "Robot":
+			mat.set_shader_parameter("albedo", Color(0.88, 0.84, 0.74))
+		"Overall":
+			mat.set_shader_parameter("albedo", Color(0.08, 0.075, 0.07))
+			mat.set_shader_parameter("shade_floor", 0.18)
+		"OverallBrown":
+			mat.set_shader_parameter("albedo", Color(0.32, 0.23, 0.15))
+		"Cape":
+			mat.set_shader_parameter("albedo", Color(0.10, 0.09, 0.08))
+		"Brass":
+			mat.set_shader_parameter("albedo", Color(0.66, 0.50, 0.22))
+			mat.set_shader_parameter("shade_floor", 0.32)
+		"Copper":
+			mat.set_shader_parameter("albedo", Color(0.50, 0.28, 0.14))
+		"Cross":
+			mat.set_shader_parameter("albedo", Color(0.72, 0.12, 0.12))
+		"HexGlow":
+			mat.set_shader_parameter("albedo", Color(0.62, 0.30, 0.82))
+			mat.set_shader_parameter("shade_floor", 0.7)
+		"Volt":
+			mat.set_shader_parameter("albedo", Color(0.95, 0.78, 0.18))
+			mat.set_shader_parameter("shade_floor", 0.65)
 		_:
 			mat.set_shader_parameter("albedo", Color(0.12, 0.12, 0.12))
 	_mats[key] = mat
@@ -63,15 +92,39 @@ static func outline_mat() -> ShaderMaterial:
 static func apply_look(node: Node, outlined := true) -> void:
 	if node is MeshInstance3D:
 		var mesh_node := node as MeshInstance3D
-		var kind := "Trim"
+		var src: Material = null
 		if mesh_node.mesh != null and mesh_node.mesh.get_surface_count() > 0:
-			var src := mesh_node.mesh.surface_get_material(0)
+			src = mesh_node.mesh.surface_get_material(0)
+		# A generated weapon keeps its sheet texture. Flat hero materials still
+		# go through the toon lookup below.
+		if src is BaseMaterial3D and (src as BaseMaterial3D).albedo_texture != null:
+			mesh_node.material_override = null
+			mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		else:
+			var kind := "Trim"
 			if src != null and src.resource_name != "":
 				kind = src.resource_name
-		mesh_node.material_override = material_for(kind, outlined)
-		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			mesh_node.material_override = material_for(kind, outlined)
+			mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for child in node.get_children():
 		apply_look(child, outlined)
+
+
+static func _matte_hero(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mesh_node := node as MeshInstance3D
+		var src: Material = null
+		if mesh_node.material_override != null:
+			src = mesh_node.material_override
+		elif mesh_node.mesh != null and mesh_node.mesh.get_surface_count() > 0:
+			src = mesh_node.mesh.surface_get_material(0)
+		if src is BaseMaterial3D and (src as BaseMaterial3D).albedo_texture != null:
+			var matte := ShaderMaterial.new()
+			matte.shader = load("res://shaders/hero_matte.gdshader")
+			matte.set_shader_parameter("albedo_tex", (src as BaseMaterial3D).albedo_texture)
+			mesh_node.material_override = matte
+	for child in node.get_children():
+		_matte_hero(child)
 
 
 static func instance_model(path: String) -> Node3D:
@@ -88,6 +141,26 @@ static func add_hero(parent: Node3D, hero_name: String) -> void:
 	var figure := instance_model(path)
 	figure.name = "Figure"
 	parent.add_child(figure)
+	_matte_hero(figure)
+	# These bodies are closer to the sheets than the old primitives, and the
+	# faces still miss. Keep the label until a later pass matches the sheets.
+	if hero_name in ["Racket", "Patch", "Boiler", "Brute", "Smudge", "Hush", "Jinx", "Hex", "Static"]:
+		var plate := Label3D.new()
+		plate.name = "UnfinishedLabel"
+		plate.text = "UNFINISHED"
+		plate.font_size = 42
+		plate.pixel_size = 0.006
+		# Hex stands taller than the other unfinished bodies, so the plate sits above the hat.
+		plate.position = Vector3(0, 2.48 if hero_name == "Hex" else 2.22, 0)
+		plate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		plate.no_depth_test = true
+		plate.modulate = Color(0.96, 0.9, 0.72)
+		plate.outline_modulate = Color(0.05, 0.04, 0.03)
+		plate.outline_size = 8
+		var font: Font = load("res://assets/fonts/SpecialElite-Regular.ttf")
+		if font:
+			plate.font = font
+		figure.add_child(plate)
 
 
 static func add_viewmodel(camera: Camera3D, gun_name: String) -> Node3D:
@@ -96,51 +169,95 @@ static func add_viewmodel(camera: Camera3D, gun_name: String) -> Node3D:
 	gun.position = Vector3(0.22, -0.18, -0.38)
 	gun.rotation_degrees = Vector3(4, 18, -4)
 	camera.add_child(gun)
+	var hero_name := _hero_from_camera(camera)
+	var path := _viewmodel_path(hero_name, gun_name)
+	if ResourceLoader.exists(path):
+		var model := instance_model(path)
+		model.name = "Weapon"
+		# The practice range desaturates the frame. The Racketeer viewmodel
+		# pushes gold, black, and ivory back up so they still read there.
+		if path.ends_with("view_tommy.glb"):
+			_grade_racketeer(model)
+			# The shared pose crops the stick magazine and both cuffs.
+			# Lift and ease the tommy back so the mag, grip, and hands stay in frame.
+			model.position = Vector3(-0.01, 0.22, 0.08)
+			model.scale = Vector3(0.80, 0.80, 0.80)
+		elif path.ends_with("view_patch.glb") or path.ends_with("view_static.glb") or path.ends_with("view_hex.glb") or path.ends_with("view_scatter.glb") or path.ends_with("view_sprayer.glb"):
+			_matte_hero(model)
+		# Installed viewmodels face Godot -Z, the camera forward.
+		gun.add_child(model)
+		var motion: Node3D = load("res://scripts/art/viewmodel_motion.gd").new()
+		motion.name = "Motion"
+		model.add_child(motion)
+		motion.setup(gun_name)
+	else:
+		_fallback_viewmodel(gun, gun_name)
+	var flash := Sprite3D.new()
+	flash.name = "Muzzle"
+	flash.texture = load("res://assets/fx/muzzle.png")
+	flash.pixel_size = 0.00072
+	var muzzle := gun.find_child("Muzzle", true, false)
+	if muzzle is Node3D and muzzle != flash:
+		flash.position = gun.to_local((muzzle as Node3D).global_position)
+	else:
+		flash.position = Vector3(0, 0.02, -0.5)
+	flash.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	flash.modulate = Color(1, 0.94, 0.68, 0)
+	flash.no_depth_test = true
+	gun.add_child(flash)
+	return gun
+
+
+static func _grade_racketeer(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mesh_node := node as MeshInstance3D
+		var src: Material = null
+		if mesh_node.mesh != null and mesh_node.mesh.get_surface_count() > 0:
+			src = mesh_node.mesh.surface_get_material(0)
+		var graded := ShaderMaterial.new()
+		graded.shader = load("res://shaders/viewmodel.gdshader")
+		if src is BaseMaterial3D and (src as BaseMaterial3D).albedo_texture != null:
+			graded.set_shader_parameter("albedo_tex", (src as BaseMaterial3D).albedo_texture)
+			graded.set_shader_parameter("use_texture", 1.0)
+		elif src is BaseMaterial3D:
+			graded.set_shader_parameter("flat_color", (src as BaseMaterial3D).albedo_color)
+			graded.set_shader_parameter("use_texture", 0.0)
+		mesh_node.material_override = graded
+	for child in node.get_children():
+		_grade_racketeer(child)
+
+
+static func _hero_from_camera(camera: Camera3D) -> String:
+	var node: Node = camera
+	while node != null:
+		if node.get("hero_name") != null:
+			return str(node.hero_name)
+		node = node.get_parent()
+	return ""
+
+
+static func _viewmodel_path(hero_name: String, gun_name: String) -> String:
+	var named := "res://assets/models/view_%s.glb" % hero_name.to_lower()
+	if hero_name in ["Patch", "Hex", "Static", "Hush"] and ResourceLoader.exists(named):
+		return named
+	return "res://assets/models/view_%s.glb" % gun_name
+
+
+static func _fallback_viewmodel(gun: Node3D, gun_name: String) -> void:
 	_gun_part(gun, "Receiver", Vector3(0, 0.01, 0.02), Vector3(0.078, 0.1, 0.36), "Metal")
-	_gun_part(gun, "TopRail", Vector3(0, 0.07, -0.02), Vector3(0.03, 0.025, 0.28), "Trim")
 	_barrel(gun, Vector3(0, 0.02, -0.3), 0.022, 0.34)
 	_gun_part(gun, "Stock", Vector3(0, -0.005, 0.3), Vector3(0.055, 0.08, 0.22), "Wood")
 	_gun_part(gun, "Grip", Vector3(0, -0.11, 0.1), Vector3(0.042, 0.13, 0.055), "Wood")
-	_gun_part(gun, "Guard", Vector3(0, -0.055, 0.02), Vector3(0.03, 0.012, 0.08), "Trim")
-	_gun_part(gun, "Sight", Vector3(0, 0.09, -0.42), Vector3(0.012, 0.04, 0.012), "Trim")
 	if gun_name == "scatter":
 		_gun_part(gun, "Pump", Vector3(0, -0.035, -0.16), Vector3(0.06, 0.055, 0.14), "Wood")
-		_barrel(gun, Vector3(0, 0.045, -0.28), 0.016, 0.3)
 	elif gun_name == "needle":
 		_gun_part(gun, "Scope", Vector3(0, 0.1, -0.04), Vector3(0.028, 0.028, 0.16), "Trim")
-		_barrel(gun, Vector3(0, 0.02, -0.36), 0.014, 0.42)
 	elif gun_name == "sprayer":
 		_gun_part(gun, "Tank", Vector3(0.05, -0.02, 0.02), Vector3(0.05, 0.08, 0.16), "Metal")
 	else:
 		_drum(gun)
-		_gun_part(gun, "Foregrip", Vector3(0, -0.07, -0.14), Vector3(0.03, 0.08, 0.03), "Wood")
 	_glove(gun, "HandR", Vector3(0.015, -0.09, 0.12), Vector3(0.07, 0.055, 0.09))
 	_glove(gun, "HandL", Vector3(-0.02, -0.055, -0.12), Vector3(0.065, 0.05, 0.08))
-	_sleeve(gun, Vector3(0.04, -0.16, 0.22))
-	# Mesh flash only. A textured sprite of muzzle.jpg is an opaque black card.
-	var flash := Node3D.new()
-	flash.name = "Muzzle"
-	flash.position = Vector3(0, 0.02, -0.5)
-	flash.visible = false
-	gun.add_child(flash)
-	_flash_spike(flash, Vector3(0.0, 0.0, 0.0), Vector3(0.012, 0.012, 0.055))
-	_flash_spike(flash, Vector3(0.0, 0.0, 0.0), Vector3(0.055, 0.012, 0.012))
-	_flash_spike(flash, Vector3(0.0, 0.0, 0.0), Vector3(0.012, 0.055, 0.012))
-	return gun
-
-
-static func _flash_spike(parent: Node3D, at: Vector3, size: Vector3) -> void:
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.93, 0.72)
-	mesh.material_override = mat
-	mesh.position = at
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mesh)
 
 
 static func _gun_part(parent: Node3D, part_name: String, at: Vector3, size: Vector3, kind: String) -> void:
