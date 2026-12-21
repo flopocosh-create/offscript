@@ -27,6 +27,12 @@ func _initialize() -> void:
 	current_scene._rebuild()
 	await _settle()
 	_save("/tmp/offscript_heroes_tank.png")
+	for shot in [["Boiler", "TANK", "boiler"], ["Smudge", "DAMAGE", "smudge"], ["Hush", "DAMAGE", "hush"], ["Jinx", "DAMAGE", "jinx"], ["Hex", "DAMAGE", "hex"], ["Static", "TANK", "static"]]:
+		game.hero = str(shot[0])
+		current_scene.hero_category = str(shot[1])
+		current_scene._rebuild()
+		await _settle()
+		_save("/tmp/offscript_heroes_%s.png" % str(shot[2]))
 	game.hero = "Racket"
 	current_scene.hero_category = "DAMAGE"
 

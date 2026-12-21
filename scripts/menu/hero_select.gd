@@ -324,7 +324,7 @@ static func _preview(hero_name: String) -> Control:
 
 	# Keep the label until the preview mesh matches the hero sheet.
 	var badge := Label.new()
-	badge.text = "PLACEHOLDER MODEL"
+	badge.text = _preview_badge(hero_name)
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	badge.offset_top = -42
@@ -336,6 +336,13 @@ static func _preview(hero_name: String) -> Control:
 	return stage
 
 
+static func _preview_badge(hero_name: String) -> String:
+	# Character-branch Tripo bodies are closer to the sheets and still miss the faces.
+	if hero_name in ["Patch", "Boiler", "Brute", "Smudge", "Hush", "Jinx", "Hex", "Static"]:
+		return "UNFINISHED"
+	return "PLACEHOLDER MODEL"
+
+
 static func _add_tripo_preview(pivot: Node3D, hero_name: String) -> bool:
 	var path := "res://assets/ui/preview/%s.glb" % hero_name.to_lower()
 	if not ResourceLoader.exists(path):
@@ -345,9 +352,20 @@ static func _add_tripo_preview(pivot: Node3D, hero_name: String) -> bool:
 		return false
 	var figure: Node3D = packed.instantiate()
 	figure.name = "Figure"
-	# Studio export is unit height. Scale it into the existing preview camera.
-	figure.scale = Vector3(2.2, 2.2, 2.2)
-	figure.rotation_degrees.y = -90.0
+	if hero_name == "Racket":
+		# This Studio export is unit height and faces sideways.
+		figure.scale = Vector3(2.2, 2.2, 2.2)
+		figure.rotation_degrees.y = -90.0
+	else:
+		# Character-branch bodies face Godot +Z. Hex stands taller because of the hat.
+		# Brute's fists need a smaller fit so the preview stays inside the frame.
+		var fit := 1.08
+		if hero_name == "Hex":
+			fit = 0.96
+		elif hero_name == "Brute":
+			fit = 0.82
+		figure.scale = Vector3(fit, fit, fit)
+		figure.rotation_degrees.y = 0.0
 	pivot.add_child(figure)
 	return true
 

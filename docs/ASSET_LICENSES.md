@@ -15,6 +15,7 @@ Vertical slice record for Charkoal Studios. Nothing in this build is taken from 
 | Hero portraits | Cropped by `tools/crop_portraits.py` from the studio character sheets held for this project, then resampled to portrait textures. Faces are not redrawn. | Original project art | Yes. |
 | Patch portrait, hero-select chest mark, and Triage / Second Take icons | Patch's medical cross was removed from the cropped sheet face and replaced with an original OFFSCRIPT reel insignia. The hero-select preview uses that reel in place of the chest cross. The same mark replaces the former medical-cross ability icons. | Original project art | Yes. |
 | Racket hero-select preview mesh | Tripo Studio image-to-model from the isolated Racket quality-front reference. Studio export `01a2967c-e241-7124-94ba-eea2f45caec1`, model `01a29679-e906-75bf-87d0-52ff8b3272aa`. Decoded for this Godot build, then simplified for the menu preview. | Original project art generated in Tripo Studio | Yes, as original studio assets. |
+| Hero-select preview meshes for Patch, Boiler, Brute, Smudge, Hush, Jinx, Hex, and Static | Copied from the committed Tripo Studio meshes on `cursor/character-weapon-art-20d7` at `c7d6918`. Each preview stays labeled UNFINISHED because the face misses its sheet. | Original project art generated in Tripo Studio | Yes, as original studio assets. |
 
 Godot's own licence and third-party notices ship with the engine: https://godotengine.org/license/
 
