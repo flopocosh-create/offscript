@@ -36,6 +36,12 @@ static func muzzle_flash(host: Node, at: Vector3, dir: Vector3, gun_name: String
 	if local_view:
 		size *= 0.34
 		energy *= 0.7
+	# The slice fire frame looks up the street. A full local burst sits on the
+	# stand-ins and the lane, so the slice keeps a smaller flash at the barrel.
+	var slice_flash := local_view and Game.mode == Game.Mode.SLICE
+	if slice_flash:
+		size *= 0.46
+		energy *= 0.62
 	var root := Node3D.new()
 	root.name = "MuzzleFlash"
 	host.add_child(root)
@@ -63,7 +69,8 @@ static func muzzle_flash(host: Node, at: Vector3, dir: Vector3, gun_name: String
 	root.add_child(light)
 	_casing(host, at, shot_dir)
 	var tween := host.create_tween()
-	tween.tween_property(root, "scale", Vector3(1.22, 1.22, 1.22), 0.05)
+	var burst := 1.06 if slice_flash else 1.22
+	tween.tween_property(root, "scale", Vector3(burst, burst, burst), 0.05)
 	tween.parallel().tween_property(light, "light_energy", 0.0, 0.14)
 	tween.parallel().tween_property(smoke, "modulate:a", 0.0, 0.24)
 	tween.parallel().tween_property(smoke, "position", Vector3(0.0, 0.1, 0.05), 0.24)

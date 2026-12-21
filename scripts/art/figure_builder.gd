@@ -217,6 +217,8 @@ static func add_viewmodel(camera: Camera3D, gun_name: String) -> Node3D:
 	flash.name = "Muzzle"
 	flash.texture = load("res://assets/fx/muzzle.png")
 	flash.pixel_size = 0.00072
+	if Game.mode == Game.Mode.SLICE:
+		flash.pixel_size = 0.00040
 	var muzzle := gun.find_child("Muzzle", true, false)
 	if muzzle is Node3D and muzzle != flash:
 		flash.position = gun.to_local((muzzle as Node3D).global_position)
