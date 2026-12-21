@@ -246,6 +246,30 @@ func _test_stairs(match_node: Node) -> void:
 		_fail("stair climb dropped walk speed, min=%.2f zero_ticks=%d" % [climb_min, zero_ticks])
 	else:
 		print("STAIRS_OK")
+	await _test_stair_rail(match_node)
+
+
+func _test_stair_rail(match_node: Node) -> void:
+	var player = match_node.local_player
+	player.global_position = Vector3(12.5, 0.3, 3.4)
+	player.yaw = -PI * 0.5
+	player.velocity = Vector3.ZERO
+	player._apply_look(0.0)
+	for i in 10:
+		await physics_frame
+	Input.action_press("move_forward")
+	var peak: float = player.global_position.y
+	var max_x: float = player.global_position.x
+	for i in 28:
+		await physics_frame
+		peak = max(peak, player.global_position.y)
+		max_x = max(max_x, player.global_position.x)
+	Input.action_release("move_forward")
+	print("STAIR_RAIL peak=", peak, " max_x=", max_x, " end=", player.global_position, " floor=", player.is_on_floor())
+	if max_x > 13.45 or peak > 1.05 or not player.is_on_floor():
+		_fail("stair rail did not keep the player on the stairs, x=%.2f peak=%.2f" % [max_x, peak])
+	else:
+		print("STAIR_RAIL_OK")
 
 
 func _test_slope(match_node: Node) -> void:

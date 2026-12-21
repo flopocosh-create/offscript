@@ -706,10 +706,28 @@ func _try_step(before: Vector3, intended: Vector3) -> void:
 				global_position += drop
 			velocity = kept
 			apply_floor_snap()
-			if global_position.y >= saved.origin.y + 0.08:
+			if global_position.y >= saved.origin.y + 0.08 and _step_has_footing(forward):
 				return
 	global_transform = saved
 	velocity = saved_vel
+
+
+func _step_has_footing(forward: Vector3) -> bool:
+	# A stair tread is deep enough to stand on. The side rail is only 0.1 m thick,
+	# so a step that lands there has no floor just ahead or behind the capsule.
+	var space := get_world_3d().direct_space_state
+	for dist in [-0.18, 0.0, 0.18]:
+		var from := global_position + forward * float(dist) + Vector3(0.0, 0.28, 0.0)
+		var to := from + Vector3(0.0, -0.62, 0.0)
+		var query := PhysicsRayQueryParameters3D.create(from, to)
+		query.collision_mask = 1
+		query.exclude = [get_rid()]
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			return false
+		if absf(float(hit.position.y) - global_position.y) > 0.16:
+			return false
+	return true
 
 
 func _apply_look(delta: float) -> void:
