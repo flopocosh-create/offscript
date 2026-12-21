@@ -107,6 +107,31 @@ func _initialize() -> void:
 	else:
 		print("INTERRUPT_OK")
 
+	# A click released before the next physics tick still has to fire.
+	player.ammo = player.MAG_SIZE
+	player.reloading = 0.0
+	player.fire_cd = 0.0
+	player.shot_index = 0
+	await physics_frame
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.button_mask = MOUSE_BUTTON_MASK_LEFT
+	Input.parse_input_event(down)
+	Input.flush_buffered_events()
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	Input.parse_input_event(up)
+	Input.flush_buffered_events()
+	# physics_frame resumes before the tick, so wait until that tick has fired.
+	await physics_frame
+	await physics_frame
+	if player.ammo != player.MAG_SIZE - 1:
+		_fail("short fire click did not shoot, ammo=%d" % player.ammo)
+	else:
+		print("CLICK_OK")
+
 	# Fire rate gate.
 	player.ammo = 10
 	player.reloading = 0.0

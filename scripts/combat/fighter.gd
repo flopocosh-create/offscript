@@ -334,7 +334,9 @@ func _read_player_input() -> void:
 	if Input.is_action_just_pressed("jump"):
 		jump_buffer = JUMP_BUFFER
 	want_jump = jump_buffer > 0.0
-	want_fire = Input.is_action_pressed("fire")
+	# A click can land and lift before the next physics tick. Held fire still
+	# reads the button. The press itself has to count too, or that shot is lost.
+	want_fire = Input.is_action_pressed("fire") or Input.is_action_just_pressed("fire")
 	want_reload = Input.is_action_just_pressed("reload")
 	want_melee = Input.is_action_just_pressed("melee")
 	want_ability_q = Input.is_action_just_pressed("ability_q")
