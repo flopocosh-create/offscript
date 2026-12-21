@@ -178,7 +178,7 @@ static func add_viewmodel(camera: Camera3D, gun_name: String) -> Node3D:
 		# pushes gold, black, and ivory back up so they still read there.
 		if path.ends_with("view_tommy.glb"):
 			_grade_racketeer(model)
-		elif path.ends_with("view_patch.glb") or path.ends_with("view_static.glb"):
+		elif path.ends_with("view_patch.glb") or path.ends_with("view_static.glb") or path.ends_with("view_hex.glb") or path.ends_with("view_scatter.glb") or path.ends_with("view_sprayer.glb"):
 			_matte_hero(model)
 		# Installed viewmodels face Godot -Z, the camera forward.
 		gun.add_child(model)
